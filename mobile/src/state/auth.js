@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { api, getServer, getToken, loadSession, setServer } from '../lib/api';
-import { findServer, isLanAddress, ping, portOf } from '../lib/discover';
+import { findServer, hasNetwork, isLanAddress, ping, portOf } from '../lib/discover';
 import { sendCrashes } from '../lib/crashes';
 import * as repo from '../db/repo';
 import * as accounts from '../platform/auth/UserAuthService';
@@ -36,6 +36,17 @@ export function AuthProvider({ children }) {
     takeSettings(me.preferences).catch(() => {});
   }, []);
 
+  /** Open the app with this phone's saved copy of the account, so the profile and its totals still show. False if there is none. */
+  const openSaved = useCallback(async () => {
+    const saved = await repo.cacheGet('me').catch(() => null);
+    if (!saved?.value?.user) return false;
+    setUser(saved.value.user);
+    setSavedConfig(saved.value.savedConfig ?? null);
+    setOffline(true);
+    setStatus('in');
+    return true;
+  }, []);
+
   const refresh = useCallback(async () => {
     try {
       await loadAccount();
@@ -48,19 +59,10 @@ export function AuthProvider({ children }) {
         setStatus('out');
         return;
       }
-      // Server unreachable (no internet, server down): open the app with this phone's saved copy of
-      // the account, so the profile and its totals still show. Online rooms wait until it's back.
-      const saved = await repo.cacheGet('me').catch(() => null);
-      if (saved?.value?.user) {
-        setUser(saved.value.user);
-        setSavedConfig(saved.value.savedConfig ?? null);
-        setOffline(true);
-        setStatus('in');
-      } else {
-        setStatus((s) => (s === 'loading' ? 'offline' : s));
-      }
+      // Server unreachable (no internet, server down). Online rooms wait until it's back.
+      if (!(await openSaved())) setStatus((s) => (s === 'loading' ? 'offline' : s));
     }
-  }, [loadMeta, loadAccount]);
+  }, [loadMeta, loadAccount, openSaved]);
 
   const changeServer = useCallback(async (url) => {
     await setServer(url);
@@ -81,6 +83,7 @@ export function AuthProvider({ children }) {
   const wakeServer = useCallback(async () => {
     const url = getServer();
     if (!url || isLanAddress(url)) return false;
+    if (!(await hasNetwork())) { setReach('down'); return false; } // it isn't the server
     setReach('waking');
     const end = Date.now() + 90000;
     let ok = false;
@@ -154,6 +157,8 @@ export function AuthProvider({ children }) {
           if (getToken()) refresh();
           else setStatus((st) => (st === 'offline' ? 'out' : st));
         });
+        // Asking it for the account would only keep everybody waiting in front of an empty screen.
+        if (token && await openSaved()) return;
       }
       loadMeta();
       if (token) await refresh();
@@ -212,7 +217,7 @@ export function AuthProvider({ children }) {
   }, [user, logout]);
 
   return (
-    <AuthCtx.Provider value={{ status, offline, user, meta, savedConfig, setSavedConfig, server, changeServer, signIn, signUp, signInWithGoogle, rename, changePassword, setEmail, connectGoogle, disconnectGoogle, deleteAccount, logout, refresh, reach, checkServer, searchWifi, reconnect, searchProgress, searchResult }}>
+    <AuthCtx.Provider value={{ status, offline, user, meta, savedConfig, setSavedConfig, server, changeServer, signIn, signUp, signInWithGoogle, rename, changePassword, setEmail, connectGoogle, disconnectGoogle, deleteAccount, logout, refresh, loadMeta, reach, checkServer, searchWifi, reconnect, searchProgress, searchResult }}>
       {children}
     </AuthCtx.Provider>
   );

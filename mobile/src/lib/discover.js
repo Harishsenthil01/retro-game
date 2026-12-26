@@ -19,6 +19,16 @@ export function isLanAddress(url) {
   }
 }
 
+/** Is the phone on any network at all? If it can't be told, yes. */
+export async function hasNetwork() {
+  if (Platform.OS === 'web') return globalThis.navigator?.onLine !== false;
+  try {
+    return (await Network.getNetworkStateAsync()).isConnected !== false;
+  } catch {
+    return true;
+  }
+}
+
 export async function ping(base, timeout = 4000) {
   if (!base) return false;
   const ctrl = new AbortController();

@@ -1,10 +1,10 @@
 # On GitHub and Render
 
-Only when the user says so. The repository is [Harishsenthil01/retro-game](https://github.com/Harishsenthil01/retro-game) (public; `raja-rani-game` until 24 December 2026). The Render service is `raja-rani-game`, built from the `Dockerfile`; its address is built into the phone app, so the service keeps its name.
+Only when the user says so. The repository is [Harishsenthil01/retro-game](https://github.com/Harishsenthil01/retro-game) (public; `raja-rani-game` until 24 December 2026). The Render service is `retro-game` in the project *Retro Game* (`raja-rani-game` until 27 December 2026), built from the `Dockerfile`. Its address `raja-rani-game-r9p6.onrender.com` stayed the same when it was renamed. It is built into the phone app: never make a new service instead of this one.
 
 `npm test` passes first. Never public: `mobile/credentials/`, `server/data/`, `.env`, APKs. `.gitignore` leaves them out; look at the list of files anyway. The repository is public, so also look through the files for the user's own name, e-mail addresses and paths of this Mac.
 
-**"Git" alone means GitHub alone.** Render is set to deploy whatever arrives on `main` (*Auto-Deploy: On Commit*), although it didn't start by itself on 23 and 24 December 2026. So upload into a branch, and merge it into `main` only when the user agrees that the new server may go online with it.
+**"Git" alone means GitHub alone.** Render doesn't deploy by itself: it knows the repository only by its public address (its GitHub app may only see another repository), so the deploy is started by hand. Still upload into a branch, and merge it into `main` only when everything is there.
 
 ## 1. The code to GitHub
 
@@ -31,7 +31,7 @@ If it is allowed, commit and push as the README says. If it says 403, git on thi
 
 ## 2. Render
 
-`dashboard.render.com` → `raja-rani-game`. In **Settings** the source has to be `Harishsenthil01 / retro-game`, branch `main`. In **Events** see whether the deploy started by itself; if not, **Manual Deploy → Deploy latest commit**. It takes about three minutes. Then check:
+`dashboard.render.com` → *Retro Game* → `retro-game`. In **Settings** the source has to be `Harishsenthil01 / retro-game`, branch `main`. Then **Manual Deploy → Deploy latest commit**. It takes about two minutes. The same account has another free service of the user's (loan-management-api); leave it alone. Both share 750 free hours a month, which is why the server rests at night (`server/src/platform/awake.js`). Then check:
 
 - `https://raja-rani-game-r9p6.onrender.com/api/health` answers with `"db":"postgres"`,
 - `/api/meta` lists every game,

@@ -1,12 +1,13 @@
 import { useCallback, useState } from 'react';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { RotateCcw, WifiOff } from 'lucide-react-native';
+import { RotateCcw } from 'lucide-react-native';
 import { useLanguage } from '../../../platform/language/TranslationProvider';
 import { Btn, Empty, Header, IconBtn, Page, Spinner } from '../../../kit';
 import RulesForm from '../../../games/wwe/Rules';
 import { useWwe } from '../../../games/wwe/state';
 import { api } from '../../../lib/api';
 import { fail, success } from '../../../lib/haptics';
+import { NoConnection } from '../../../platform/ConnectionNotice';
 import { useAuth } from '../../../state/auth';
 import { useToast } from '../../../state/toast';
 import { useSkin } from '../../../games/wwe/skin';
@@ -19,7 +20,7 @@ export default function Create() {
   const { game, table } = useWwe();
   const { meta, offline } = useAuth();
   const editing = Boolean(room);
-  if (!meta && offline) return <Page header={<Header title={tr('wwe.set.match')} />}><Empty icon={WifiOff} title={tr('common.offline')} text={tr('common.offline.create')} /></Page>;
+  if (!meta && offline) return <Page header={<Header title={tr('wwe.set.match')} />}><NoConnection /></Page>;
   // The form starts from the server's rules (or the room's), so it waits until they are here.
   if (!meta || (editing && table === undefined)) return <Page header={<Header title={tr('wwe.set.match')} />}><Spinner /></Page>;
   if (!game) return <Page header={<Header title={tr('wwe.set.match')} />}><Empty title={tr('common.new.missing')} text={tr('common.new.missing.text', { game: tr(`common.game.${gameId}`) })} /></Page>;
