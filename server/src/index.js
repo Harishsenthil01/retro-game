@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createApp } from './app.js';
+import { stayAwake } from './platform/awake.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const port = Number(process.env.PORT) || 4000;
@@ -13,6 +14,7 @@ server.listen(port, '0.0.0.0', () => {
   if (process.env.NODE_ENV === 'production' && !process.env.JWT_SECRET) {
     console.warn('JWT_SECRET is not set; using a secret stored in the database.');
   }
+  stayAwake();
 });
 
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => process.exit(0));

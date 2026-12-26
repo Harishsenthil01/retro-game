@@ -18,7 +18,7 @@ export const useRoom = () => useContext(RoomCtx);
  * `room:state` after every change and the app only renders it.
  */
 export function RoomProvider({ children }) {
-  const { user, logout, server, offline, refresh } = useAuth();
+  const { user, logout, server, offline, refresh, loadMeta } = useAuth();
   const toast = useToast();
   const [socket, setSocket] = useState(null);
   const [connected, setConnected] = useState(false);
@@ -71,6 +71,9 @@ export function RoomProvider({ children }) {
       setRoom(undefined);
     };
   }, [user?.id, user?.username, server]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Connected, for the first time or again: ask what the server can do, which may be more than before.
+  useEffect(() => { if (connected) loadMeta(); }, [connected, loadMeta]);
 
   // The internet is back after the app started without it: load the account again by itself.
   useEffect(() => { if (connected && offline) refresh(); }, [connected, offline, refresh]);

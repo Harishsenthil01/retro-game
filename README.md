@@ -369,7 +369,7 @@ Both work as soon as the server has the settings for them; the app doesn't have 
    ```
 
 4. **Project settings → General:** *Public-facing name* is `Retro Game` (the emails say it), and choose a support email.
-5. On the same page copy the **Web API Key**. On [dashboard.render.com](https://dashboard.render.com): `raja-rani-game` → **Environment** → add `FIREBASE_API_KEY` with it, and save. The server restarts by itself. This key only names the project; it [isn't a secret](https://firebase.google.com/docs/projects/api-keys).
+5. On the same page copy the **Web API Key**. On [dashboard.render.com](https://dashboard.render.com): `retro-game` → **Environment** → add `FIREBASE_API_KEY` with it, and save. The server restarts by itself. This key only names the project; it [isn't a secret](https://firebase.google.com/docs/projects/api-keys).
 
 Tell people to look in the spam folder the first time: the emails come from an address of Firebase's. One of your own domain can be set in the same *Templates* page.
 
@@ -399,7 +399,7 @@ In the [Google Cloud console](https://console.cloud.google.com), signed in with 
    Nothing has to be copied from this one. Google uses it to recognise the app.
 3. **Clients → Create client → Web application.** Leave the addresses empty. Copy its **Client ID** (it ends in `.apps.googleusercontent.com`).
 4. **Audience → Publish app,** so that everybody can sign in and not only test users. The app asks for name, email and picture only, which needs no review by Google. Showing the app's name and logo in Google's window does need their short *brand verification*.
-5. On [dashboard.render.com](https://dashboard.render.com): `raja-rani-game` → **Environment** → add `GOOGLE_CLIENT_ID` with the client ID from step 3, and save. The server restarts by itself.
+5. On [dashboard.render.com](https://dashboard.render.com): `retro-game` → **Environment** → add `GOOGLE_CLIENT_ID` with the client ID from step 3, and save. The server restarts by itself.
 
 If Google's window closes and nothing happens, the package name or the SHA-1 in step 2 is wrong. An app from the Play Store is signed with a key of Google's; its SHA-1 (Play Console → *App integrity*) needs an Android client of its own. An iPhone app needs a third client, **iOS**, with the bundle ID `com.rajarani.game`: add its client ID to `GOOGLE_CLIENT_ID` on Render too, and give it to the build as `GOOGLE_IOS_CLIENT_ID`. Without it, an iPhone doesn't show the Google button.
 
@@ -426,7 +426,7 @@ Nothing here happens by itself. Do the steps in this order, because the new app 
 
 **1. Test.** `npm test` must pass.
 
-**2. Put the code on GitHub.** The Render service `raja-rani-game` is connected to the repository [Harishsenthil01/retro-game](https://github.com/Harishsenthil01/retro-game) (called `raja-rani-game` until 24 December 2026). It is public and holds the server, the website and the phone app. The signing key (`mobile/credentials/`), the local database (`server/data/`) and the APKs are left out by `.gitignore`; keep it that way.
+**2. Put the code on GitHub.** The Render service `retro-game` (called `raja-rani-game` until 27 December 2026; its address kept the old name, because it is built into the app) is connected to the repository [Harishsenthil01/retro-game](https://github.com/Harishsenthil01/retro-game) (called `raja-rani-game` until 24 December 2026). It is public and holds the server, the website and the phone app. The signing key (`mobile/credentials/`), the local database (`server/data/`) and the APKs are left out by `.gitignore`; keep it that way.
 
 If this folder has fallen behind GitHub, for example after an upload through the website, join them first. No file changes, here or there:
 
@@ -454,9 +454,9 @@ If the push is refused because git is signed in with another GitHub account, upl
 git ls-files -co --exclude-standard | rsync -a --files-from=- ./ ~/Desktop/retro-game-upload/
 ```
 
-On GitHub, signed in as the owner, choose **Add file → Upload files** and drag in everything from that folder, at most 100 files at a time. Below it choose **Create a new branch**, and merge the pull request when everything is there: Render deploys whatever arrives on `main`, and this way it never gets half of it. Never drag in the project folder itself: it also holds the local database and the signing key.
+On GitHub, signed in as the owner, choose **Add file → Upload files** and drag in everything from that folder, at most 100 files at a time. Below it choose **Create a new branch**, and merge the pull request when everything is there: Render builds what is on `main`, and this way it never gets half of it. Never drag in the project folder itself: it also holds the local database and the signing key.
 
-**3. Deploy.** On [dashboard.render.com](https://dashboard.render.com) open `raja-rani-game` → **Events** and see whether the deploy has started by itself. If not: **Manual Deploy → Deploy latest commit**. The new database tables are created on the first start, and all matches from before are added up once; existing accounts and scores stay as they are. Check that `https://raja-rani-game-r9p6.onrender.com/api/health` answers.
+**3. Deploy.** On [dashboard.render.com](https://dashboard.render.com) open the project *Retro Game* → `retro-game` → **Manual Deploy → Deploy latest commit**. It doesn't start by itself, because Render knows the repository only as a public one. The new database tables are created on the first start, and all matches from before are added up once; existing accounts and scores stay as they are. Check that `https://raja-rani-game-r9p6.onrender.com/api/health` answers.
 
 Phones with the older app keep working with the new server. Their *History* pages are empty from then on, because matches aren't kept any more.
 
@@ -488,7 +488,7 @@ Phones with the older app keep working with the new server. Their *History* page
 | `GOOGLE_CLIENT_ID` | Switches on *Continue with Google*: the ID of the **Web application** client. Several with commas between them. |
 | `FIREBASE_API_KEY` | Switches on the emails for a forgotten password and for confirming an address: the **Web API Key** of the Firebase project. |
 
-Free hosting sleeps when nobody plays, and the first connection then takes up to a minute; the app says so and waits. Rooms are saved to the database, so a restart restores games in progress.
+**Staying awake.** Render puts a free server to sleep after 15 minutes without a visitor, and waking it takes up to a minute; the app says so, opens meanwhile, and goes on by itself. So that this hardly ever happens, the server visits itself every 10 minutes (`server/src/platform/awake.js`), except from 3 to 6 at night by the clock in India. That pause matters: all free services of a Render account share 750 hours a month, day and night would be up to 744, and beyond 750 Render stops every one of them until the next month. With the pause it is about 650. `REST_HOURS` in the service's environment changes it (`3-6`; empty for never). A paid server doesn't sleep at all. Rooms are saved to the database, so a restart restores games in progress.
 
 ## The phone app (Android and iOS)
 
@@ -595,7 +595,7 @@ The full recipe, with everything a new game must keep and what it must have of i
 npm test
 ```
 
-811 tests: the rules of all five games (thousands of random matches: no card ever lost or doubled, every Bingo sheet right after every call, one penalty card for every round), real games over live connections, privacy of cards and sheets, turn order and double taps, timeouts, ties, reconnecting, restoring rooms after a restart, deleted accounts and database failures, the fixed 200 cards, the places on the table for every screen and number of players, Pass & Play with the phone's real database code, whole matches against one to nine computers on every level, Google sign-in and the links for a new password (with stand-ins for Google and Firebase), the matches of earlier versions added up exactly once, players who disappear in every possible way, the cricketers and their figures, card sets of your own, the contrast of all card colours, whole matches of all five games under the eyes of a referee, deleting an account, the voice line with its iPhone part, and the three languages. Set `TEST_DATABASE_URL` to run the multiplayer tests against an external PostgreSQL server, and `FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099` to run `server/test/sign-in.test.js` against Firebase's own test tool.
+815 tests: the rules of all five games (thousands of random matches: no card ever lost or doubled, every Bingo sheet right after every call, one penalty card for every round), real games over live connections, privacy of cards and sheets, turn order and double taps, timeouts, ties, reconnecting, restoring rooms after a restart, deleted accounts and database failures, the fixed 200 cards, the places on the table for every screen and number of players, Pass & Play with the phone's real database code, whole matches against one to nine computers on every level, Google sign-in and the links for a new password (with stand-ins for Google and Firebase), the matches of earlier versions added up exactly once, players who disappear in every possible way, the cricketers and their figures, card sets of your own, the contrast of all card colours, whole matches of all five games under the eyes of a referee, deleting an account, the voice line with its iPhone part, and the three languages. Set `TEST_DATABASE_URL` to run the multiplayer tests against an external PostgreSQL server, and `FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099` to run `server/test/sign-in.test.js` against Firebase's own test tool.
 
 **A referee for every game.** All five games are also played under the eyes of a referee that shares no code with the game. It knows the rules as they are written for the players, works out every move by itself and compares it with what every phone was told. The results of the last full test are in [docs/testing](docs/testing), one report for each game:
 

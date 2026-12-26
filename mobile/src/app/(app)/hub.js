@@ -2,7 +2,8 @@ import { useCallback, useState } from 'react';
 import { Animated, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowRight, WifiOff } from 'lucide-react-native';
+import { ArrowRight } from 'lucide-react-native';
+import ConnectionNotice, { useConnection } from '../../platform/ConnectionNotice';
 import { language, tr } from '../../platform/language';
 import LanguageDropdown from '../../platform/language/LanguagePicker';
 import { useLanguage } from '../../platform/language/TranslationProvider';
@@ -14,7 +15,7 @@ import { useToast } from '../../state/toast';
 import { api } from '../../lib/api';
 import { useArrive } from '../../lib/motion';
 import { tap } from '../../lib/haptics';
-import { Avatar, Notice, Page, T, useKit } from '../../kit';
+import { Avatar, Page, T, useKit } from '../../kit';
 import { RetroScreen } from '../../platform/Screen';
 import { Wordmark } from '../../platform/Brand';
 import { useCurtain } from '../../platform/Curtain';
@@ -28,7 +29,8 @@ export default function Hub() {
 }
 
 function Dashboard() {
-  const { user, meta, offline, reconnect } = useAuth();
+  const { user, meta, offline } = useAuth();
+  const waking = useConnection() === 'waking';
   const curtain = useCurtain();
   const toast = useToast();
   const { width } = useWindowDimensions();
@@ -47,12 +49,12 @@ function Dashboard() {
   const wide = width >= 760;
   return (
     <Page maxWidth={920} header={<Top user={user} />} contentStyle={{ paddingTop: 4 }}>
-      {offline && <Notice icon={WifiOff} tone="bad" title={tr('common.offline')} text={tr('common.offline.rooms')} onPress={reconnect} />}
+      <ConnectionNotice />
 
       <View style={wide && { flexDirection: 'row', flexWrap: 'wrap', gap: 16 }}>
         {GAMES.map((g, i) => (
           <View key={g.id} style={[wide ? { flexGrow: 1, flexBasis: '45%' } : i > 0 && { marginTop: 16 }]}>
-            <Tile game={g} order={i} code={rooms[g.id]} on={isOn(g, meta)} offline={offline} known={!!meta} onPress={() => enter(g)} onResume={() => openGame(curtain, g, rooms[g.id])} />
+            <Tile game={g} order={i} code={rooms[g.id]} on={isOn(g, meta)} offline={offline && !waking} known={!!meta} onPress={() => enter(g)} onResume={() => openGame(curtain, g, rooms[g.id])} />
           </View>
         ))}
       </View>

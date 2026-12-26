@@ -2,7 +2,7 @@
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
-import { ChevronRight, CloudOff, Plus, SlidersHorizontal, Smartphone, WifiOff } from 'lucide-react-native';
+import { ChevronRight, CloudOff, Plus, SlidersHorizontal, Smartphone } from 'lucide-react-native';
 import { Btn, CodeInput, Header, Link, Notice, Page, Panel, Row, Sheet, T, useKit } from '../kit';
 import { activeMatch } from '../db/repo';
 import { gameById } from '../games/registry';
@@ -10,6 +10,7 @@ import { api } from '../lib/api';
 import { fail, success, tap } from '../lib/haptics';
 import { useAuth } from '../state/auth';
 import { useToast } from '../state/toast';
+import ConnectionNotice from './ConnectionNotice';
 import { tr } from './language';
 import { useLanguage } from './language/TranslationProvider';
 
@@ -41,7 +42,7 @@ export function RoomResume({ base, table, Resume }) {
 export default function FriendsPage({ id, base, event = id, live, limits, rules, choice, Resume, resume, pass = `${base}/pass`, unfinished: stopped = lastRound, Deco, ornament, leaving = tr('common.leave.playing') }) {
   const k = useKit();
   const toast = useToast();
-  const { offline, meta, reconnect } = useAuth();
+  const { offline, meta } = useAuth();
   const { table, connected, send, game } = live;
   const [unfinished, setUnfinished] = useState(null); // the round a match on this phone stopped at
   const [code, setCode] = useState('');
@@ -75,7 +76,7 @@ export default function FriendsPage({ id, base, event = id, live, limits, rules,
 
   return (
     <Page header={<Header title={tr('computer.mode.friends')} sub={tr('computer.friends.sub')} />}>
-      {offline && <Notice icon={WifiOff} tone="bad" title={tr('common.offline')} text={tr('common.offline.rooms')} onPress={reconnect} />}
+      <ConnectionNotice />
       {!offline && !!meta && !game && <Notice icon={CloudOff} title={tr('common.rooms.soon')} text={tr('common.rooms.soon.text')} />}
       {resume ?? <RoomResume base={base} table={table} Resume={Resume} />}
 
