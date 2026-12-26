@@ -27,12 +27,14 @@ export function Size({ value, set, modes }) {
   );
 }
 
-/** The clock. `local`: on one phone it can be off. */
-export function Timer({ value, set, local }) {
+const TIMES = [0, 15, 20, 30, 45, 60]; // 0: off
+
+/** The clock. The same for friends, against computers and on one phone. */
+export function Timer({ value, set }) {
   return (
     <View style={{ gap: 9 }}>
       <T v="bold">{tr('common.turnTime')}</T>
-      <View style={{ flexDirection: 'row', gap: 7 }}>{(local ? [0, 15, 20, 30, 60] : [15, 20, 30, 45, 60]).map((n) => <Chip even key={n} label={n ? tr('common.sec', { n }) : tr('common.off')} on={value.turnSeconds === n} onPress={() => set({ turnSeconds: n })} />)}</View>
+      <View style={{ flexDirection: 'row', gap: 7 }}>{TIMES.map((n) => <Chip even={n ? 1 : 1.45} key={n} label={n ? tr('common.sec', { n }) : tr('common.off')} on={value.turnSeconds === n} onPress={() => set({ turnSeconds: n })} />)}</View>
     </View>
   );
 }

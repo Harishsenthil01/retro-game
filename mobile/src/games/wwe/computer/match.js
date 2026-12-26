@@ -1,6 +1,6 @@
 /**
  * WWE Cards against the computer: how the shared match host (platform/computer/soloMatch.js) plays it. Cricket Cards
- * is played by the same rules and gets a host of its own (games/cricket/phone.js).
+ * is played by the same rules and gets a host of its own (games/cricket/match.js).
  */
 import { createSoloMatch } from '../../../platform/computer/soloMatch.js';
 import { LIMITS, PACE, sanitizeConfig } from '../local/config.js';
@@ -10,23 +10,28 @@ import { strengths, WWEAIAdapter } from './WWEAIAdapter.js';
 
 const KEEP_LOG = 30;
 
-export const createSolo = (id) => createSoloMatch({
+/**
+ * limits  those of the game (local/config.js, LIMITS)
+ * readMs  how long you get to read your new card before a computer plays; 0: it plays straight away
+ */
+export const createSolo = (id, { limits = LIMITS, readMs = 0 } = {}) => createSoloMatch({
   id,
-  minPlayers: LIMITS.minPlayers,
-  maxPlayers: LIMITS.maxPlayers,
+  minPlayers: limits.minPlayers,
+  maxPlayers: limits.maxPlayers,
   adapter: new WWEAIAdapter(),
   grace: PACE.graceMs,
   /** `deck`: { id, name, attributes, cards } (see local/cards.js). */
   create({ ids, rules, deck }) {
-    const clock = rules.turnSeconds;
-    const { config, errors } = sanitizeConfig({ ...rules, maxPlayers: undefined, turnSeconds: clock || undefined });
+    const { config, errors } = sanitizeConfig({ ...rules, maxPlayers: undefined }, limits);
     if (errors.length) throw new PlayError(errors[0]);
-    if (clock === 0) config.turnSeconds = 0;
-    const match = createMatch({ playerIds: ids, cards: deck.cards, attributes: deck.attributes, config });
-    const set = { id: deck.id, name: deck.name };
+    const match = createMatch({ playerIds: ids, cards: deck.cards, attributes: deck.attributes, config, limits });
+    const set = { id: deck.id, name: deck.name, format: deck.format };
     return { match, config, extra: { ...strengths(deck), set } };
   },
   step: (m) => (m.phase === 'deal' ? PACE.dealMs : m.phase === 'reveal' ? PACE.revealMs + m.showdown.plays.length * PACE.cardMs : null),
+  readMs,
+  // The card you hold, once for each comparison it can be used in.
+  read: (m, id) => (readMs && m.phase === 'choose' && m.contenders.includes(id) ? `${m.round}.${m.tieBreak}.${m.decks[id][0]}` : null),
   go: (m) => (m.phase === 'deal' ? begin(m) : advance(m)),
   turnOf: (m) => (m.phase === 'choose' ? m.callerId : null),
   play: (m, id, move) => callStat(m, { userId: id, turn: m.turn, ...(typeof move === 'string' ? { stat: move } : move) }),
@@ -54,7 +59,7 @@ export const createSolo = (id) => createSoloMatch({
     set: { ...extra.set, attributes: match.attributes },
     paused: held,
     thinking,
-    minPlayers: LIMITS.minPlayers,
+    minPlayers: limits.minPlayers,
     players: players.map((p) => ({ userId: p.id, username: p.name, computer: !!p.computer, hue: p.hue, ready: true, online: true })),
     waiting: null,
     match: { ...view, names: Object.fromEntries(players.map((p) => [p.id, p.name])), startedAt, finishedAt },

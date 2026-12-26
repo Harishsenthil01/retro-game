@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { Animated, Easing, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Eye, Play, Smartphone } from 'lucide-react-native';
+import { Eye, Smartphone } from 'lucide-react-native';
 import Text from '../../lib/Text';
 import { Avatar, Btn, T } from '../../kit';
 import { bump, warn } from '../../lib/haptics';
@@ -17,8 +17,7 @@ export default function Handover({ table }) {
   const { take } = useWwe();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
-  const { waiting, match, config } = table;
-  const open = config.openCards; // nothing to hide: this only shows after a break
+  const { waiting, match } = table;
   const { name } = seatHelpers(table);
   // Why it is their turn. It stands under their name and is read with it: "Hari / Won 5 cards and picks…"
   const cards = tr('common.cards', { n: waiting.cards ?? 0 });
@@ -37,8 +36,8 @@ export default function Handover({ table }) {
           <T v="muted">{tr(waiting.kind === 'held' ? 'common.hand.back' : waiting.same ? 'common.hand.same' : 'common.hand.pass')}</T>
           <Text style={[s.name, { fontSize: fit(who, room - 8, 58), lineHeight: fit(who, room - 8, 58) * 1.12 }]} numberOfLines={1}>{who}</Text>
           <T v="bold" style={{ textAlign: wide ? 'left' : 'center' }}>{why}</T>
-          <Btn title={open ? tr('computer.resume') : tr('wwe.hand.show', { name: first.slice(0, 14) })} icon={open ? Play : Eye} size="lg" style={{ alignSelf: 'stretch', marginTop: 11 }} onPress={() => { bump(); take(); }} />
-          <T v="small" style={{ marginTop: 3 }}>{tr(open ? 'wwe.hand.countOpen' : 'wwe.hand.count', { cards: tr('common.cards', { n: match.counts[table.me] }) })}</T>
+          <Btn title={tr('wwe.hand.show', { name: first.slice(0, 14) })} icon={Eye} size="lg" style={{ alignSelf: 'stretch', marginTop: 11 }} onPress={() => { bump(); take(); }} />
+          <T v="small" style={{ marginTop: 3 }}>{tr('wwe.hand.count', { cards: tr('common.cards', { n: match.counts[table.me] }) })}</T>
         </View>
       </Animated.View>
     </View>

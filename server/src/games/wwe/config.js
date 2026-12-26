@@ -2,30 +2,26 @@
 // every incoming config passes through. Nothing here knows about sockets or the database.
 // The app runs a copy of this file for Pass & Play: after a change, run `npm run copy-rules`.
 
+/** Cricket Cards is played at the same table, with the same limits. */
 export const LIMITS = {
   minPlayers: 2,
   maxPlayers: 8,
   minCardsEach: 2, // the smallest deck a player can start with
-  maxDeck: 48, // the most cards one match is played with; a bigger set is dealt from at random
-  turnSeconds: { min: 10, max: 120 },
+  maxDeck: 52, // the most cards one match is played with; a bigger set is dealt from at random
+  turnSeconds: { min: 10, max: 120 }, // or 0: no clock
   maxRounds: { min: 5, max: 500 },
 };
 
 /** How long each step of a match is shown, in ms. */
 export const PACE = {
   dealMs: 6200, // the cards are shuffled and dealt, and everyone sees who was picked to start
-  revealMs: 4800, // the cards meet in the middle, are compared and go to the winner
+  revealMs: 4000, // the cards meet in the middle, are compared, the winner lights up for a second, and they go there
   cardMs: 300, // they turn over one by one, so every card adds a little
   graceMs: 800, // after the clock reaches zero: online, a tap made just in time may still be on its way
 };
 
 /** Every rule the host can choose, with the words the app shows. The first option is the default. */
 export const RULES = {
-  timeoutRule: [
-    { id: 'random', name: 'Random stat', desc: 'A random stat from their card is called.' },
-    { id: 'pass', name: 'Lose the turn', desc: 'The next player calls instead. If everyone runs out of time, a random stat is called.' },
-    { id: 'forfeit', name: 'Lose the card', desc: 'Their top card goes to the pot and the next player calls.' },
-  ],
   tieRule: [
     { id: 'repick', name: 'Next card, new stat', desc: 'The cards go to the pot. Everyone plays their next card and the same player calls again.' },
     { id: 'same', name: 'Next card, same stat', desc: 'The cards go to the pot. Everyone’s next card is compared on the same stat straight away.' },
@@ -41,16 +37,21 @@ export const RULES = {
   ],
 };
 
+/**
+ * There is one rule for whoever is too slow: the next player calls. Apps up to 2.1.1 show it as something to choose, so they
+ * are still sent a list with that one in it, and whatever they ask for (also open cards, which are gone) is passed over.
+ */
+export const ROOM_RULES = { ...RULES, timeoutRule: [{ id: 'pass', name: 'Lose the turn', desc: 'The next player calls instead.' }] };
+
 export function defaultConfig() {
   return {
     setId: null, // null = the built-in set
     maxPlayers: LIMITS.maxPlayers,
     turnSeconds: 45,
-    timeoutRule: 'random',
+    timeoutRule: 'pass', // fixed, see ROOM_RULES
     tieRule: 'repick',
     nextTurn: 'winner',
     leftover: 'deal',
-    openCards: false, // false: a card is seen only by its owner until the stat is called
     cardLimit: 0, // 0 = as many of the set's enabled cards as a match takes (maxDeck)
     maxRounds: 0, // 0 = play until one player has every card
   };
@@ -58,7 +59,7 @@ export function defaultConfig() {
 
 const int = (v) => (Number.isFinite(Number(v)) ? Math.round(Number(v)) : NaN);
 
-export function sanitizeConfig(raw) {
+export function sanitizeConfig(raw, limits = LIMITS) {
   const errors = [];
   const base = defaultConfig();
   const src = raw && typeof raw === 'object' ? raw : {};
@@ -76,18 +77,17 @@ export function sanitizeConfig(raw) {
     if ((zeroOk && n === 0) || (n >= lo && n <= hi)) config[key] = n;
     else errors.push(message);
   };
-  number('maxPlayers', LIMITS.minPlayers, LIMITS.maxPlayers, `Players must be between ${LIMITS.minPlayers} and ${LIMITS.maxPlayers}.`);
-  number('turnSeconds', LIMITS.turnSeconds.min, LIMITS.turnSeconds.max, `The turn timer must be ${LIMITS.turnSeconds.min} to ${LIMITS.turnSeconds.max} seconds.`);
-  const fewest = LIMITS.minPlayers * LIMITS.minCardsEach;
-  number('cardLimit', fewest, LIMITS.maxDeck, `A match uses ${fewest} to ${LIMITS.maxDeck} cards.`, true);
-  number('maxRounds', LIMITS.maxRounds.min, LIMITS.maxRounds.max, `A round limit must be ${LIMITS.maxRounds.min} to ${LIMITS.maxRounds.max} rounds.`, true);
+  number('maxPlayers', limits.minPlayers, limits.maxPlayers, `Players must be between ${limits.minPlayers} and ${limits.maxPlayers}.`);
+  number('turnSeconds', limits.turnSeconds.min, limits.turnSeconds.max, `The turn timer must be ${limits.turnSeconds.min} to ${limits.turnSeconds.max} seconds.`, true);
+  const fewest = limits.minPlayers * limits.minCardsEach;
+  number('cardLimit', fewest, limits.maxDeck, `A match uses ${fewest} to ${limits.maxDeck} cards.`, true);
+  number('maxRounds', limits.maxRounds.min, limits.maxRounds.max, `A round limit must be ${limits.maxRounds.min} to ${limits.maxRounds.max} rounds.`, true);
 
   for (const key of Object.keys(RULES)) {
     if (src[key] === undefined) continue;
     if (RULES[key].some((o) => o.id === src[key])) config[key] = src[key];
     else errors.push('That rule is not available.');
   }
-  if (src.openCards !== undefined) config.openCards = Boolean(src.openCards);
 
   return { config, errors };
 }

@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { app, missing, openSqlite, phoneCode } from './phone.js';
-import { Referee, WINS, fairDeal, fairPlaces, told } from './referee.js';
+import { FULL, Referee, WINS, fairDeal, fairPlaces, told } from './referee.js';
 
 const opts = { skip: missing };
 const ME = 1; // the person, in a match against computers
@@ -24,16 +24,16 @@ before(async () => {
   const db = await openSqlite(join(dir, 'game.db'));
   await phoneCode({ sqlite: () => db });
   repo = await import(app('db/repo.js'));
-  const { createLocalMatch } = await import(app('games/wwe/local/match.js'));
-  const { createSolo } = await import(app('games/wwe/computer/match.js'));
+  const { localGame, ...wwe } = await import(app('games/wwe/local/match.js'));
+  const { solo } = await import(app('games/wwe/computer/match.js'));
+  const cricket = await import(app('games/cricket/match.js'));
   const { BUILT_IN } = await import(app('games/wwe/local/superstars.js'));
   const { ORIGINALS, deckOf } = await import(app('games/cricket/local/players.js'));
   const { writeStat } = await import(app('games/cricket/local/formats.js'));
+  for (const s of [solo, cricket.host]) Object.assign(s.times, { factor: 0.0002, wait: () => 0 });
   const make = (id, game, deck, written) => {
-    const local = createLocalMatch(game);
-    const solo = createSolo(game);
-    Object.assign(solo.times, { factor: 0.0002, wait: () => 0 });
-    G[id] = { game, deck, local, solo, written, rules: { ...local.localGame.defaultConfig, setId: deck.id, turnSeconds: 0 } };
+    const [local, against] = game === 'wwe' ? [{ localGame, ...wwe }, solo] : [cricket.match, cricket.host];
+    G[id] = { game, deck, local, solo: against, written, rules: { ...local.localGame.defaultConfig, setId: deck.id, turnSeconds: 0 } };
   };
   make('wwe', 'wwe', { id: null, name: BUILT_IN.name, attributes: BUILT_IN.attributes, cards: BUILT_IN.cards.map((c) => ({ ...c, id: c.no })) }, (card, attr) => card.stats[attr.key]);
   for (const id of ['ipl', 'odi']) {
@@ -54,7 +54,7 @@ const breath = () => new Promise((r) => { setImmediate(r); });
 /** What the referee needs, and what it says about a finished match. */
 function judge(id, { dealt, seen, me, names, where, level, hidden, rules, started }) {
   const { deck, written } = G[id];
-  const size = rules.cardLimit || 48;
+  const size = rules.cardLimit || FULL[id];
   fairDeal({ seats: dealt.seats, piles: dealt.decks, pot: dealt.pot, first: dealt.callerId, leftover: rules.leftover, size });
   const all = new Map(deck.cards.map((c) => [c.id, { name: c.name, figures: Object.fromEntries(deck.attributes.map((a) => [a.key, written(c, a)])) }]));
   assert.deepEqual(deck.attributes.map((a) => a.key), Object.keys(WINS[id]), 'the stats that are played');

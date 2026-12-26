@@ -2,7 +2,7 @@
 // Bots sign in as bot_1, bot_2, …, join, get ready and play sensibly: they stay under the highest card if
 // they can, get rid of high cards when they cut, and don't lead a suit that somebody has just cut.
 import { io } from 'socket.io-client';
-import { highest, playable, strength, suitOf } from '../src/games/ace/deck.js';
+import { highest, playable, rested, strength, suitOf } from '../src/games/ace/deck.js';
 
 const [code, count = '3', url = 'http://localhost:4000'] = process.argv.slice(2);
 if (!code) {
@@ -23,7 +23,7 @@ async function signIn(name) {
 /** `empty`: the suits each of the others has run out of, as far as the bot has seen. */
 function choose({ hand, pile, table, counts, turnId }, empty) {
   const lead = table.length ? suitOf(table[0].card) : null;
-  const cards = [...playable(hand, lead, pile)].sort((a, b) => strength(a) - strength(b));
+  const cards = [...(lead ? playable(hand, lead) : rested(hand, pile))].sort((a, b) => strength(a) - strength(b));
   if (!lead) {
     const cutters = (suit) => Object.keys(counts).filter((id) => counts[id] && Number(id) !== turnId && empty[id]?.has(suit)).length;
     return cards.sort((a, b) => cutters(suitOf(a)) - cutters(suitOf(b)) || strength(a) - strength(b))[0];

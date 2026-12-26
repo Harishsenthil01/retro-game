@@ -12,7 +12,7 @@ import { tap } from '../lib/haptics';
 import { tr } from '../platform/language';
 
 export const RULE_ICON = { swap: ArrowLeftRight, reshuffle: Shuffle, penalty: CircleMinus };
-const TIMERS = [0, 20, 30, 45, 60, 90];
+export const TIMERS = [0, 20, 30, 45, 60, 90]; // 0: off. The same for friends, against computers and on one phone.
 
 /** Mirrors the server's validation so problems show before saving. */
 export function configProblems(cfg, limits) {

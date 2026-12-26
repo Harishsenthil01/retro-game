@@ -56,6 +56,13 @@ export class AceRooms extends GameRooms {
       return;
     }
     const choosing = m.phase === 'play';
+    if (choosing && !room.config.turnSeconds) {
+      // No clock: whoever has the turn may think as long as they like. Whoever isn't there still has to come back in time (platform/absence.js).
+      this.clearTimer(room, 'clock');
+      Object.assign(m, { opened: null, deadline: null });
+      room.clock = null;
+      return;
+    }
     const clock = this.stepClock(room, `${m.phase}:${m.round}:${m.turn}`, choosing ? room.config.turnSeconds * 1000 : stepMs(m, this.timing), choosing ? m.turnId : null);
     m.opened = clock?.opened ?? null; // with the deadline, tells a phone that joins late how far along this step is
     m.deadline = clock?.ends ?? null;

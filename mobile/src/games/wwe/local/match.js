@@ -4,7 +4,7 @@
  * every step, so closing the app never loses it.
  *
  * createLocalMatch('wwe') makes this for WWE Cards. Cricket Cards is played at the same table, so it makes one of its
- * own (games/cricket/phone.js). `standard`: rules that game starts from instead of the usual ones.
+ * own (games/cricket/match.js). `standard`: rules that game starts from instead of the usual ones, `limits`: its own limits.
  *
  * The phone goes from hand to hand. On someone's turn their card stays hidden, and their clock doesn't
  * start, until they say they have the phone.
@@ -17,9 +17,9 @@ import { PlayError } from './host';
 
 const KEEP_LOG = 30;
 
-export function createLocalMatch(GAME, standard) {
+export function createLocalMatch(GAME, standard, limits = LIMITS) {
   /** What the server tells the app about the game when it is played online. */
-  const localGame = { minPlayers: LIMITS.minPlayers, maxPlayers: LIMITS.maxPlayers, limits: LIMITS, rules: RULES, defaultConfig: { ...defaultConfig(), ...standard } };
+  const localGame = { minPlayers: limits.minPlayers, maxPlayers: limits.maxPlayers, limits, rules: RULES, defaultConfig: { ...defaultConfig(), ...standard } };
 
   /**
    * The match on the table, or null:
@@ -82,7 +82,7 @@ export function createLocalMatch(GAME, standard) {
       status: m.phase === 'done' ? 'finished' : 'playing',
       config,
       set: { ...set, attributes: m.attributes },
-      minPlayers: LIMITS.minPlayers,
+      minPlayers: limits.minPlayers,
       players: players.map((p) => ({ userId: p.id, username: p.name, ready: true, online: true })),
       waiting: waiting ? reason(s) : null,
       match: {
@@ -121,11 +121,10 @@ export function createLocalMatch(GAME, standard) {
 
   /** The match went on: keep what happened, start the next clock and show it. */
   function moved() {
-    const { match: m, id, config } = state;
+    const { match: m, id } = state;
     if (m.log.length > KEEP_LOG * 2) m.log.splice(0, m.log.length - KEEP_LOG);
     const done = m.phase === 'done';
-    // With open cards there is nothing to hide, so nobody has to take the phone first.
-    state = { ...state, ready: m.phase === 'choose' && config.openCards, held: false, left: null, finishedAt: done ? Date.now() : null };
+    state = { ...state, ready: false, held: false, left: null, finishedAt: done ? Date.now() : null };
     arm();
     const now = JSON.parse(JSON.stringify(state)); // as it is at this moment: saving may take a while
     save(() => (done ? repo.dropMatch(id) : repo.saveMatch(id, now)));
@@ -139,12 +138,10 @@ export function createLocalMatch(GAME, standard) {
    * `deck`: { id, name, attributes, cards } (see cards.js).
    */
   async function startMatch({ players, rules, deck }) {
-    const clock = rules.turnSeconds;
-    const { config, errors } = sanitizeConfig({ ...rules, turnSeconds: clock || undefined });
+    const { config, errors } = sanitizeConfig(rules, limits);
     if (errors.length) throw new PlayError(errors[0]);
-    if (clock === 0) config.turnSeconds = 0; // on one phone the clock may be off
-    const match = createMatch({ playerIds: players.map((p) => p.id), cards: deck.cards, attributes: deck.attributes, config });
-    const set = { id: deck.id, name: deck.name };
+    const match = createMatch({ playerIds: players.map((p) => p.id), cards: deck.cards, attributes: deck.attributes, config, limits });
+    const set = { id: deck.id, name: deck.name, format: deck.format };
     const next = { players, config, set, match, ready: false, holder: null, held: false, left: null, told: 0, startedAt: Date.now(), finishedAt: null };
     const id = await repo.createMatch({ game: GAME, state: next });
     clearTimeout(timer);

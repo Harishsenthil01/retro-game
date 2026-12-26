@@ -17,7 +17,7 @@
 
 const stat = (key, name, better, format = 'number') => ({ key, name, unit: '', better, format, none: 'N/A' });
 
-const CAREER = [
+const BATTING = [
   stat('matches', 'Matches', 'high'),
   stat('runs', 'Runs', 'high'),
   stat('top', 'Highest score', 'high', 'score'),
@@ -25,17 +25,20 @@ const CAREER = [
   stat('strike', 'Strike rate', 'high', 'decimal'),
   stat('hundreds', 'Centuries', 'high'),
   stat('fifties', 'Half-centuries', 'high'),
+];
+const BOWLING = [
   stat('wickets', 'Wickets', 'high'),
   stat('bowling', 'Bowling average', 'low', 'decimal'),
   stat('economy', 'Economy rate', 'low', 'decimal'),
+  stat('perWicket', 'Balls per wicket', 'low', 'decimal'), // what scorecards call a bowler's strike rate
   stat('best', 'Best bowling', 'high', 'bowling'),
-  stat('catches', 'Catches', 'high'),
 ];
+const CATCHES = stat('catches', 'Catches', 'high');
 
 /** `id` is what a room's rules keep (config.setId), `key` is what the players' figures are filed under. */
 export const FORMATS = [
-  { id: 1, key: 'ipl', name: 'IPL', attributes: [...CAREER, stat('sixes', 'Sixes', 'high')] },
-  { id: 2, key: 'odi', name: 'ODI / World Cup', attributes: CAREER },
+  { id: 1, key: 'ipl', name: 'IPL', attributes: [...BATTING, stat('fours', 'Fours', 'high'), stat('sixes', 'Sixes', 'high'), ...BOWLING, CATCHES, stat('awards', 'Match awards', 'high')] },
+  { id: 2, key: 'odi', name: 'ODI / World Cup', attributes: [...BATTING, ...BOWLING, stat('fives', 'Five-wicket hauls', 'high'), CATCHES] },
 ];
 export const formatOf = (id) => FORMATS.find((f) => f.id === Number(id) || f.key === id) ?? null;
 

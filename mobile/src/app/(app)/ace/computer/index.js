@@ -12,7 +12,7 @@ const { limits, defaultConfig } = localGame;
 const Rules = ({ value, set }) => (
   <>
     <Rounds value={value} set={set} limits={limits} />
-    <Panel><Timer value={value} set={set} local /></Panel>
+    <Panel><Timer value={value} set={set} /></Panel>
   </>
 );
 

@@ -47,7 +47,7 @@ function judge({ seats, rules, hands, seen, me, where, level, started, more }) {
   log.push({
     game: 'ace', where, level, players: seats.length, rules: Object.fromEntries(Object.entries(rules).filter(([k, v]) => k !== 'maxPlayers' && standard[k] !== v)), ms: Date.now() - started, rounds: referee.log.length, laps: referee.lines.length,
     cards: referee.lines.reduce((x, l) => x + l.cards.length, 0), cuts: referee.lines.filter((l) => l.kind === 'cut').length, moments: seen.length, reason: referee.result.reason, winners: referee.result.winnerIds.map(at), ...more,
-    log: referee.log.map((x) => ({ round: x.round, penalty: costs(x.round), winner: at(x.winnerId), loser: at(x.loserId), laps: x.laps, out: x.out, ends: x.ends })),
+    log: referee.log.map((x) => ({ round: x.round, penalty: costs(x.card), winner: at(x.winnerId), loser: at(x.loserId), laps: x.laps, ends: x.ends })),
     lines: referee.lines.filter((l) => l.round === 1).map((l) => ({ lap: l.lap, cards: l.cards.map(([id, card]) => [at(id), card]), kind: l.kind, cut: at(l.cutId), high: at(l.highId) })),
   });
   return referee;
@@ -139,11 +139,6 @@ for (const n of [2, 3, 4, 5, 6, 7, 8]) test(`one phone: ${n} players, four round
 test('one phone: 52 rounds', opts, async () => { assert.equal((await pass(2, { rounds: 52 })).referee.log.length, 52); });
 test('one phone: with a clock that runs out now and then', opts, async () => { assert.ok((await pass(4, { turnSeconds: 10, rounds: 2, misses: 0.15 })).clock > 0); });
 test('one phone: the app is closed and opened again in the middle, many times', opts, async () => { assert.ok((await pass(3, { rounds: 3, breaks: 0.15 })).pauses > 0); });
-for (const [what, rules] of [
-  ['two penalty cards put a player out', { rounds: 40, limit: 'cards', limitCards: 2 }],
-  ['two of the same suit put a player out', { rounds: 40, limit: 'set', limitSet: 'suit' }],
-  ['three penalty cards end the match', { rounds: 40, limit: 'cards', limitCards: 3, atLimit: 'end' }],
-]) test(`one phone: ${what}`, opts, async () => { assert.equal((await pass(4, rules)).referee.result.reason, rules.atLimit ? 'limit' : 'last_player'); });
 
 /* ---------- against the computer */
 
@@ -222,7 +217,7 @@ async function against(count, level, { breaks = 0, skips = false, ...change } = 
   assert.deepEqual([...new Set(wrong)], []);
   const seats = Object.keys(truth.hands).map(Number);
   const referee = judge({ seats: truth.seats, rules, hands, seen, me: () => ME, where: 'against the computer', level, started, more: { decided: decided.length, mine, pauses } });
-  // What a computer decided is what was played, and no card came straight back after a cut.
+  // What a computer decided is what was played, and no computer led a card straight after it was cut. (People may.)
   const played = new Set(referee.lines.flatMap((l) => l.cards.map(([id, card]) => `${l.round} ${l.lap} ${id} ${card}`)));
   for (const d of decided) assert.ok(played.has(`${d.round} ${d.lap} ${d.me} ${d.card}`), `computer ${d.me} decided ${d.card} in round ${d.round}, lap ${d.lap}`);
   for (const [i, l] of referee.lines.entries()) {
@@ -230,7 +225,7 @@ async function against(count, level, { breaks = 0, skips = false, ...change } = 
     if (l.kind !== 'cut' || next?.round !== l.round) continue;
     const [id, card] = next.cards[0];
     const before = l.cards.map(([, x]) => x);
-    if (before.includes(card)) assert.equal(card, before.at(-1), `${id} leads ${card} straight after it was cut`);
+    if (id !== ME && before.includes(card)) assert.equal(card, before.at(-1), `${id} leads ${card} straight after it was cut`);
   }
   assert.equal(seats.length, count + 1);
   await solo.settled();
@@ -244,4 +239,3 @@ for (const level of ['easy', 'medium', 'hard']) {
   test(`against 3 computers, ${level}: closed and opened again in the middle`, opts, async () => { assert.ok((await against(3, level, { rounds: 2, breaks: 0.08 })).pauses > 0); });
 }
 for (const level of ['easy', 'medium', 'hard']) test(`against 3 computers, ${level}: safe, and on to the result at once`, opts, async () => { let n = 0; for (let i = 0; i < 40 && n < 3; i++) n += (await against(3, level, { rounds: 4, skips: true })).skipped; assert.ok(n >= 3); });
-test('against 4 computers: two penalty cards put a player out', opts, async () => { assert.equal((await against(4, 'medium', { rounds: 40, limit: 'cards', limitCards: 2 })).referee.result.reason, 'last_player'); });

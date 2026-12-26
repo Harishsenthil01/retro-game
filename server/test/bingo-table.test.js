@@ -12,11 +12,14 @@ before(async () => {
   layout = await import(app('games/bingo/layout.js'));
 });
 
-// Wide and high, in points: small and large phones, upright and sideways, a tablet and a window on a computer.
-const SCREENS = [[320, 640], [360, 640], [360, 740], [375, 667], [393, 852], [411, 914], [600, 960], [820, 1180], [897, 1225], [640, 320], [667, 375], [740, 360], [760, 360], [852, 393], [914, 411], [1180, 820], [1280, 720]];
+// Wide and high, in points. Paper Bingo is played upright, so first of all small and large phones that way, as they are and
+// without the strips at the top and the bottom that belong to the phone; then tablets, and windows on a computer.
+const SCREENS = [[320, 590], [360, 590], [360, 686], [375, 640], [393, 780], [411, 850], [320, 640], [360, 640], [360, 740], [375, 667], [393, 852], [411, 914], [600, 960], [820, 1180], [897, 1225], [640, 320], [667, 375], [740, 360], [760, 360], [852, 393], [914, 411], [1180, 820], [1280, 720]];
 const MODES = [{ size: 5, numbers: 25 }, { size: 6, numbers: 36 }, { size: 7, numbers: 49 }, { size: 8, numbers: 64 }];
 
 const apart = (a, b) => a.x + a.w <= b.x + 0.5 || b.x + b.w <= a.x + 0.5 || a.y + a.h <= b.y + 0.5 || b.y + b.h <= a.y + 0.5;
+/** A name tag with the picture that sticks out over its top. */
+const whole = (r) => ({ ...r, y: r.y - (r.over ?? 0), h: r.h + (r.over ?? 0) });
 const inside = (r, W, H) => r.x >= -0.5 && r.y >= -0.5 && r.x + r.w <= W + 0.5 && r.y + r.h <= H + 0.5;
 
 for (const mode of MODES) {
@@ -25,11 +28,11 @@ for (const mode of MODES) {
       for (let others = 1; others <= 7; others++) {
         const t = layout.tableLayout(W, H, { others, ...mode });
         assert.equal(t.seats.length, others, 'everyone has a seat');
-        const places = Object.entries({ sheet: t.sheet, note: t.note, say: t.say, pad: t.pad, caption: t.caption, ...Object.fromEntries(t.seats.map((r, i) => [`seat ${i + 1}`, r])) });
+        const places = Object.entries({ sheet: t.sheet, note: t.note, say: t.say, ...(t.pad && { pad: t.pad }), caption: t.caption, ...Object.fromEntries(t.seats.map((r, i) => [`seat ${i + 1}`, whole(r)])) });
         const where = `${W} × ${H}, ${others + 1} players`;
         for (const [name, r] of places) assert.ok(inside(r, W, H) && r.w > 0 && r.h > 0, `${where}: ${name} is outside the screen ${JSON.stringify(r)}`);
         places.forEach(([a, ra], i) => places.slice(i + 1).forEach(([b, rb]) => assert.ok(apart(ra, rb), `${where}: ${a} and ${b} overlap ${JSON.stringify([ra, rb])}`)));
-        const slips = Array.from({ length: mode.numbers }, (_, i) => layout.slipRect(t, i + 1));
+        const slips = t.pad ? Array.from({ length: mode.numbers }, (_, i) => layout.slipRect(t, i + 1)) : [];
         for (const [i, r] of slips.entries()) assert.ok(inside(r, W, H), `${where}: the slip ${i + 1} is outside the screen`);
         const last = layout.cellRect(t, mode.size, mode.numbers - 1);
         assert.ok(last.x + last.w <= t.sheet.x + t.sheet.w && last.y + last.h <= t.sheet.me.y, `${where}: the numbers stay on the sheet, over the name`);
@@ -38,20 +41,33 @@ for (const mode of MODES) {
   });
 }
 
-// Phones turn sideways for a match, so upright is only seen in a browser window. A number can be tapped on
-// the slips and on the sheet: at least one of the two is a comfortable size.
-test('5 × 5: the numbers are large enough to tap', opts, () => {
-  for (const [W, H] of SCREENS) {
+// Every number is on your own sheet, so it can always be called there; the slips are an extra where there is room for them.
+test('upright on a phone: the boxes on your sheet are large, on every size of sheet and with up to 8 players', opts, () => {
+  for (const [W, H] of SCREENS.filter(([w, h]) => w < h)) {
+    const least = H < 680 ? 28 : 38; // on the smallest phones 8 × 8 with 8 players has to do with a little less
     for (let others = 1; others <= 7; others++) {
-      const t = layout.tableLayout(W, H, { others, ...MODES[0] });
-      const slip = Math.min(t.slip.w, t.slip.h);
-      const where = `${W} × ${H}, ${others + 1} players: a slip is ${slip.toFixed()}, a box on the sheet ${t.sheet.cell}`;
-      assert.ok(Math.max(slip, t.sheet.cell) >= (W > H ? 36 : 29) && Math.min(slip, t.sheet.cell) >= 25, where);
+      for (const mode of MODES) {
+        const t = layout.tableLayout(W, H, { others, ...mode });
+        const where = `${W} × ${H}, ${others + 1} players, ${mode.size} × ${mode.size}: a box is ${t.sheet.cell}`;
+        assert.ok(t.sheet.cell >= least, where);
+        if (t.pad) assert.ok(Math.min(t.slip.w, t.slip.h) >= 28, `${where}, a slip ${Math.min(t.slip.w, t.slip.h).toFixed()}`);
+        else assert.ok(t.sheet.cell * mode.size > W * 0.72 || t.sheet.y + t.sheet.h > H - 32, `${where}: without slips the sheet takes all the room there is`);
+      }
     }
   }
 });
 
-test('bigger sheets, played sideways on a phone: a box or a slip is still wide enough for a finger', opts, () => {
+test('sideways, in a window or on a tablet: 5 × 5 is large enough to tap', opts, () => {
+  for (const [W, H] of SCREENS.filter(([w, h]) => w > h)) {
+    for (let others = 1; others <= 7; others++) {
+      const t = layout.tableLayout(W, H, { others, ...MODES[0] });
+      const slip = Math.min(t.slip.w, t.slip.h);
+      assert.ok(Math.max(slip, t.sheet.cell) >= 36 && Math.min(slip, t.sheet.cell) >= 25, `${W} × ${H}, ${others + 1} players: a slip is ${slip.toFixed()}, a box on the sheet ${t.sheet.cell}`);
+    }
+  }
+});
+
+test('sideways, bigger sheets: a box or a slip is still wide enough for a finger', opts, () => {
   for (const [W, H] of SCREENS.filter(([w, h]) => w > h)) {
     for (let others = 1; others <= 7; others++) {
       for (const mode of MODES.slice(1)) {

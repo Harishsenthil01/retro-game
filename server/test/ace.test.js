@@ -110,8 +110,8 @@ test('the app is told about Ace in Cards, next to the other games', async () => 
   const { body } = await api('/meta');
   assert.equal(body.games.ace.name, 'Ace in Cards');
   assert.deepEqual([body.games.ace.minPlayers, body.games.ace.maxPlayers], [2, 8]);
-  assert.deepEqual(body.games.ace.defaultConfig, { maxPlayers: 5, rounds: 4, turnSeconds: 20, limit: 'none', limitCards: 3, limitSet: 'pair', atLimit: 'out' });
-  assert.ok(body.games.ace.rules.limitSet.every((x) => x.name && x.desc && Object.keys(x).length === 3));
+  assert.deepEqual(body.games.ace.defaultConfig, { maxPlayers: 5, rounds: 4, turnSeconds: 20, limit: 'none' });
+  assert.deepEqual(body.games.ace.rules, { limit: [], limitSet: [], atLimit: [] }, 'apps up to 2.1.1 list these');
   assert.equal(body.games.wwe.name, 'WWE Cards');
   assert.equal(body.games.bingo.name, 'Paper Bingo');
   assert.ok(body.defaultConfig.roles.length >= 5);
@@ -136,6 +136,7 @@ test('rooms: a code to join with, a limit of players, and only the host is in ch
   assert.match((await host.emit('ace:config', { config: { rounds: 53 } })).error, /between 1 and 52/);
   assert.ok((await host.emit('ace:config', { config: { maxPlayers: 4, rounds: 12, limit: 'cards', limitCards: 2 } })).ok);
   await until(() => c.state.config.rounds === 12);
+  assert.equal(c.state.config.limit, 'none', 'an older app can’t set a limit either');
   assert.equal((await api(`/lobby/${code}`, { token: d.token })).body.game, 'ace');
   assert.ok((await host.emit('ace:kick', { userId: c.id })).ok);
   await until(() => c.kicked);
@@ -156,8 +157,9 @@ for (const n of [2, 3, 4, 5, 8]) {
     assert.equal(result.reason, 'rounds');
     assert.equal(result.rounds, 2);
     assert.deepEqual(log.map((x) => x.round), [1, 2]);
-    for (const x of log) assert.deepEqual(penalties[x.loserId].filter((r) => r === x.round), [x.round], 'one penalty card a round, for its loser');
-    assert.equal(Object.values(penalties).flat().length, 2);
+    assert.ok(penalties[log[1].loserId].includes(log[1].card), 'the last loser has the card they took');
+    const cards = Object.values(penalties).flat();
+    assert.equal(new Set(cards).size, cards.length, 'no card is with two players');
 
     // Everybody was sent the same thing at every step, apart from their own cards.
     const shared = (s) => { const { hand, pile, ...rest } = s.match; return JSON.stringify([s.status, rest]); };
@@ -238,40 +240,55 @@ test('the result of a round: the host can go on at once, but only one round furt
   }
 });
 
-test('elimination: only when the host has set a limit. Whoever is out watches the rest', async () => {
-  const { players, r } = await started(3, { rounds: 52, limit: 'cards', limitCards: 1, atLimit: 'out' });
-  const [a, b, c] = players;
-  nearlyOver(r, b.id);
-  app.games.ace.rooms.broadcast(r);
-  await until(() => players.every((p) => p.state.match.lap === 9));
-  while (r.match.round === 1) await one(players, (p) => allowed(p)[0]);
-  await until(() => players.every((p) => p.state.match.round === 2 && p.state.match.phase === 'play'));
-  assert.deepEqual(b.state.match.out, [{ userId: b.id, round: 1, why: 'limit' }]);
-  assert.deepEqual(b.state.match.hand, []);
-  assert.equal(b.state.match.counts[a.id] + b.state.match.counts[c.id] + b.state.match.table.length + b.state.match.waste, 52);
-  await playOut(players);
-  assert.equal(a.state.match.result.reason, 'last_player');
-  assert.equal(a.state.match.result.standings.at(-1).userId, b.id);
-  assert.equal(a.state.match.result.winnerIds.length, 1);
+test('without a clock everybody has all the time they want, and whoever leaves still can’t hold the others up', async () => {
+  const { players, r } = await started(3, { rounds: 1, turnSeconds: 0 });
+  assert.equal(players[0].state.config.turnSeconds, 0);
+  const { rooms } = app.games.ace;
+  for (let i = 0; i < 12; i++) {
+    const p = turnOf(players);
+    if (!p) { await new Promise((ok) => setTimeout(ok, 2)); continue; }
+    assert.equal(p.state.match.deadline, null, 'no time runs');
+    assert.ok(!rooms.timers?.get?.(r.code)?.clock, 'and nothing is waiting to play for them');
+    await one(players);
+  }
+  await until(() => turnOf(players));
+  const thinking = turnOf(players);
+  const { turn } = r.match;
+  await new Promise((ok) => setTimeout(ok, 120));
+  assert.equal(r.match.turn, turn, 'nobody plays a card for them');
+  // They close the app: when their time to come back is over, the others go on.
+  const before = rooms.absence.timing.backMs;
+  rooms.absence.timing.backMs = 60;
+  try {
+    thinking.socket.close();
+    const others = players.filter((p) => p !== thinking);
+    await until(() => r.match.out.some((o) => o.userId === thinking.id), 4000, 'for them to be taken out');
+    await until(() => others.every((p) => p.state.match.out.length === 1));
+    await playOut(others);
+    assert.ok(['rounds', 'last_player'].includes(others[0].state.match.result.reason));
+  } finally {
+    rooms.absence.timing.backMs = before;
+  }
   close(players);
 });
 
 test('a finished match is added up for everybody, and isn’t kept', async () => {
   const { players } = await started(3, { rounds: 2 });
   await playOut(players);
-  const { result, penalties } = players[0].state.match;
+  const { result, penalties, log } = players[0].state.match;
+  const lost = (p) => log.filter((x) => x.loserId === p.id).length;
   await app.games.ace.rooms.settled();
   for (const p of players) {
     const games = (await api('/stats', { token: p.token })).body.games;
     assert.equal(games.ace.played, 1);
     assert.equal(games.ace.wins, result.winnerIds.includes(p.id) ? 1 : 0);
-    assert.equal(games.ace.details.find((d) => d.label === 'Penalty cards').value, penalties[p.id].length);
+    assert.equal(games.ace.details.find((d) => d.label === 'Penalty cards').value, lost(p));
     assert.equal(games.ace.details.find((d) => d.label === 'Matches without one').value, penalties[p.id].length ? 0 : 1);
     assert.equal(games.bingo.played, 0);
     // Only app 2.0.0 asks for these two.
     assert.deepEqual((await api('/ace/history', { token: p.token })).body, { matches: [] });
     const { stats } = (await api('/ace/stats', { token: p.token })).body;
-    assert.deepEqual([stats.rounds, stats.roundsLost, stats.collected], [2, penalties[p.id].length, {}]);
+    assert.deepEqual([stats.rounds, stats.roundsLost, stats.collected], [2, lost(p), {}]);
     assert.ok(stats.most >= 17);
   }
   assert.deepEqual(await app.store.sql.one("SELECT (SELECT count(*)::int FROM matches WHERE game = 'ace') AS m, (SELECT count(*)::int FROM match_rounds) AS r"), { m: 0, r: 0 });

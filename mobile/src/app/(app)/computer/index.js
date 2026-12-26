@@ -5,6 +5,7 @@ import { useLanguage } from '../../../platform/language/TranslationProvider';
 import { RoleChip } from '../../../components/RoleCard';
 import { defaultConfig, LIMITS, WRONG_GUESS_RULES } from '../../../game/config';
 import { HowSheet } from '../../../games/raja-rani/HowTo';
+import { TIMERS } from '../../../components/ConfigEditor';
 import Resume from '../../../games/raja-rani/Resume';
 import { COURT, rulesFor, solo } from '../../../games/raja-rani/computer/match';
 import { Chip, Link, Option, Panel, Row, Stepper, T } from '../../../kit';
@@ -26,7 +27,7 @@ function Rules({ value, set, players }) {
           <Stepper label={tr('raja.rounds')} value={value.rounds} min={1} max={LIMITS.maxRounds} onChange={(rounds) => set({ rounds })} />
         </Row>
         <T v="bold">{tr('raja.time')}</T>
-        <View style={{ flexDirection: 'row', gap: 7 }}>{[0, 20, 30, 45, 60].map((n) => <Chip even key={n} label={n ? tr('common.sec', { n }) : tr('common.off')} on={value.turnSeconds === n} onPress={() => set({ turnSeconds: n })} />)}</View>
+        <View style={{ flexDirection: 'row', gap: 7 }}>{TIMERS.map((n) => <Chip even={n ? 1 : 1.45} key={n} label={n ? tr('common.sec', { n }) : tr('common.off')} on={value.turnSeconds === n} onPress={() => set({ turnSeconds: n })} />)}</View>
         {guests.length > 0 && (
           <View style={{ gap: 8 }}>
             <T v="small">{tr('raja.court', { n: players })}</T>

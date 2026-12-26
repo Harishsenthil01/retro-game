@@ -291,7 +291,7 @@ export function Chip({ label, on, onPress, icon: Icon, even }) {
       accessibilityRole="radio"
       accessibilityState={{ selected: !!on }}
       accessibilityLabel={label}
-      style={({ pressed }) => [s.chip, even && { flex: 1, minWidth: 0, justifyContent: 'center', paddingHorizontal: 3 }, { borderRadius: corner(k, 7, RADIUS.chip), backgroundColor: on ? k.c.accent : k.c.well, borderColor: on ? k.c.accent : k.c.line2, opacity: pressed ? 0.75 : 1 }]}
+      style={({ pressed }) => [s.chip, even && { flex: Number(even), minWidth: 0, justifyContent: 'center', paddingHorizontal: 3 }, { borderRadius: corner(k, 7, RADIUS.chip), backgroundColor: on ? k.c.accent : k.c.well, borderColor: on ? k.c.accent : k.c.line2, opacity: pressed ? 0.75 : 1 }]}
     >
       {Icon && <Icon size={15} color={on ? k.c.accentInk : k.c.muted} />}
       <Line style={{ fontFamily: k.f.numSemi, fontSize: 15.5, color: on ? k.c.accentInk : k.c.text }}>{label}</Line>

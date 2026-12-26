@@ -129,7 +129,7 @@ export default function PassHome() {
         <T v="h2">{tr('common.match')}</T>
         {parts.Formats && <parts.Formats value={deck.id ?? phone.firstSets[0].id} sets={sets} onChange={setFormat} />}
         <DeckSize value={rules} set={setRules} cards={deck.cards.length} limits={limits} players={Math.max(minPlayers, picked.length)} />
-        <Pace value={rules} set={setRules} local />
+        <Pace value={rules} set={setRules} />
         <Link title={tr('wwe.set.more')} icon={SlidersHorizontal} onPress={() => router.push(`${base}/pass/rules`)} />
       </Panel>
 

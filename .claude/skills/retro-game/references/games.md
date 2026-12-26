@@ -84,7 +84,7 @@ A change here must not reach the other games, and the other way round.
 4. The number shows large in the middle, flies to every player and is crossed out on all sheets at the same moment. **Nobody marks by hand.**
 5. Rows, columns and the 2 diagonals count, each one once. One number can complete several, and all of them count. Every line crosses out the next letter.
 6. **Five lines win on a 5 × 5 sheet, and the match stops there.** If two get there on the same number they share the win (or, by the host's choice: most lines, or whoever called it).
-7. **Out of time** (30 seconds, the host can set 10–120): a tap before zero always counts; otherwise the game calls a random free number.
+7. **Out of time** (30 seconds, the host can set 10–120, or no clock at all): a tap before zero always counts; otherwise the game calls a random free number.
 8. A player who leaves is out and the others play on; the last one left wins. When the host ends a match early, most lines win, and with no lines at all nobody wins.
 
 **What is secret.** Everything about the others, until the end. A phone gets its own player's sheet, lines and letters, and nothing about how far anybody else is: `progress` is 0 for them and `gained` leaves them out (`viewMatch`), on one phone and against computers too. Their name tags show only picture and name. Every call takes equally long from the first one on that can complete a line. When the match is over, everyone sees how many lines each player had, and the winner's sheet. The user: "only my details I can view while playing".

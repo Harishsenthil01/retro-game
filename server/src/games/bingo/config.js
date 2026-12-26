@@ -18,14 +18,14 @@ export const LIMITS = {
   minPlayers: 2,
   maxPlayers: 8,
   roomName: 24, // letters
-  turnSeconds: { min: 10, max: 120 },
+  turnSeconds: { min: 10, max: 120 }, // or 0: no clock
 };
 
 /** How long each step is shown, in ms. */
 export const PACE = {
   startMs: 6600, // everyone gets a sheet, the numbers are written in, and the pencil picks who starts
   callMs: 2300, // the number goes to the top and is crossed out on every sheet
-  lineMs: 1100, // more when somebody completes a line
+  lineMs: 900, // more from the first call on that can complete a line
   winMs: 3200, // and more when that is the last one
   graceMs: 800, // after the clock reaches zero: online, a tap made just in time may still be on its way
 };
@@ -71,7 +71,8 @@ export function sanitizeConfig(raw) {
     else errors.push(message);
   };
   number('maxPlayers', { min: LIMITS.minPlayers, max: LIMITS.maxPlayers }, `Players must be between ${LIMITS.minPlayers} and ${LIMITS.maxPlayers}.`);
-  number('turnSeconds', LIMITS.turnSeconds, `The turn timer must be ${LIMITS.turnSeconds.min} to ${LIMITS.turnSeconds.max} seconds.`);
+  if (src.turnSeconds === 0) config.turnSeconds = 0;
+  else number('turnSeconds', LIMITS.turnSeconds, `The turn timer must be ${LIMITS.turnSeconds.min} to ${LIMITS.turnSeconds.max} seconds.`);
 
   for (const [key, options] of [['mode', MODES], ...Object.entries(RULES)]) {
     if (src[key] === undefined) continue;

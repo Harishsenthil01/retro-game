@@ -158,7 +158,7 @@ async function play(people, { config = {}, clock, misses = 0, leavers = [], away
   const entry = {
     game: 'ace', where: 'online', players: n, rules: { ...config, ...(clock && { turnSeconds: clock }) }, rematch: Boolean(rematch), ms, rounds: referee.log.length, laps: referee.lines.length, cards: referee.lines.reduce((x, l) => x + l.cards.length, 0), cuts,
     taps: count.taps, missed: count.missed, refused: count.refused, moments, leavers: leavers.map((l) => l.who + 1), away: away ? { who: away.who + 1, ms: away.ms } : null, reason: referee.result.reason, winners: referee.result.winnerIds.map(who),
-    log: referee.log.map((x) => ({ round: x.round, penalty: costs(x.round), winner: who(x.winnerId), loser: who(x.loserId), order: x.order.map(who), laps: x.laps, out: x.out, ends: x.ends })),
+    log: referee.log.map((x) => ({ round: x.round, penalty: costs(x.card), winner: who(x.winnerId), loser: who(x.loserId), order: x.order.map(who), laps: x.laps, ends: x.ends })),
   };
   log.push(entry);
   if (process.env.ROUND_SHOW) console.log(`ace ${n} players ${JSON.stringify(entry.rules)}${rematch ? ' again' : ''}: ${entry.rounds} rounds, ${entry.cards} cards, ${cuts} cuts, ${entry.refused} refused, ${ms} ms, ${entry.reason}, won by ${entry.winners}`);
@@ -185,34 +185,20 @@ describe('Ace in Cards, card by card', { concurrency: 4 }, () => {
     });
   }
 
-  test('all 52 rounds: every penalty card is given once, in the fixed order', async () => {
+  test('all 52 rounds: the penalty cards move, and none is ever with two players', async () => {
     const people = await crowd(3);
     const { referee } = await play(people, { config: { rounds: 52 } });
-    assert.deepEqual(referee.log.map((x) => costs(x.round)).slice(0, 12), ['AS', 'AC', 'AD', 'AH', 'KS', 'KC', 'KD', 'KH', 'QS', 'QC', 'QD', 'QH']);
-    assert.equal(new Set(referee.log.map((x) => costs(x.round))).size, 52);
-    for (const { round } of referee.log) assert.equal(penaltyFor(round), costs(round));
+    assert.equal(referee.log.length, 52);
+    assert.ok(referee.log.some((x) => x.from !== null) && referee.log.some((x) => x.back !== null), 'cards were taken over and given back');
+    for (const { card } of referee.log) assert.equal(penaltyFor(card), costs(card));
     await goHome(people);
   });
 
-  const LIMITS = [
-    ['one card puts a player out', 5, { rounds: 20, limit: 'cards', limitCards: 1 }, 'last_player'],
-    ['two cards put a player out', 4, { rounds: 40, limit: 'cards', limitCards: 2 }, 'last_player'],
-    ['three cards end the match', 4, { rounds: 40, limit: 'cards', limitCards: 3, atLimit: 'end' }, 'limit'],
-    ['two of a kind put a player out', 4, { rounds: 52, limit: 'set', limitSet: 'pair' }, null],
-    ['three of a kind end the match', 2, { rounds: 52, limit: 'set', limitSet: 'three', atLimit: 'end' }, null],
-    ['four of a kind end the match', 2, { rounds: 30, limit: 'set', limitSet: 'four', atLimit: 'end' }, null],
-    ['two of the same suit put a player out', 5, { rounds: 52, limit: 'set', limitSet: 'suit' }, 'last_player'],
-    ['one of every suit ends the match', 3, { rounds: 52, limit: 'set', limitSet: 'every', atLimit: 'end' }, null],
-  ];
-  for (const [what, n, config, reason] of LIMITS) {
-    test(`the host’s limit: ${what}`, async () => {
-      const people = await crowd(n);
-      const r = await play(people, { config });
-      if (reason) assert.equal(r.reason, reason);
-      else assert.ok(['limit', 'last_player', 'rounds'].includes(r.reason));
-      await goHome(people);
-    });
-  }
+  test('without a clock', async () => {
+    const people = await crowd(4);
+    assert.equal((await play(people, { config: { turnSeconds: 0, rounds: 2 } })).reason, 'rounds');
+    await goHome(people);
+  });
 
   test('the clock plays a card that is allowed when somebody is too slow', async () => {
     const people = await crowd(4);

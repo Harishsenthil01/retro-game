@@ -1,11 +1,11 @@
 /** The people at the table: everyone round the edges, and your own line at the bottom. */
 import { memo, useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Easing, StyleSheet, View } from 'react-native';
 import Text from '../../lib/Text';
 import { Avatar } from '../../kit';
 import { MicButton, TalkBadge } from '../../kit/Voice';
 import { useVoice } from '../../state/voice';
-import { CardBack, MiniCard } from './Card';
+import { CardBack } from './Card';
 import { themed } from './skin';
 import Fit from '../../lib/Fit';
 
@@ -67,9 +67,8 @@ export function Halo({ x = 0, y = 0, w, h = w, round = w, color }) {
  * An opponent: picture, name, and the pile their cards come from.
  * cards   how many lie in the pile right now (a card in the middle isn't in it)
  * count   how many they hold in all
- * card    their top card, when it lies face up on the pile ("Open cards"); a tap opens it large
  */
-export const Seat = memo(function Seat({ id, seat, name, cards, count, card, onView, online, missing, active, out, dealing }) {
+export const Seat = memo(function Seat({ id, seat, name, cards, count, online, missing, active, out, dealing }) {
   const { c, f, s, tr } = useLook();
   const { face, pile, side } = seat;
   const left = out?.reason === 'left';
@@ -93,7 +92,6 @@ export const Seat = memo(function Seat({ id, seat, name, cards, count, card, onV
       ) : !dealing && (
         <>
           <Pile rect={pile} cards={cards} />
-          {card && <Pressable onPress={() => onView(card)} hitSlop={4} accessibilityRole="button" accessibilityLabel={tr('wwe.seat.card', { name, card: card.name })} style={{ position: 'absolute', left: pile.x, top: pile.y }}><MiniCard card={card} width={pile.w} height={pile.h} /></Pressable>}
           <Count at={seat.count} count={count} size={bar ? 18 : 16} aside={bar ? 30 : 0} />
         </>
       )}

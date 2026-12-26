@@ -5,6 +5,7 @@ import { Check, ChevronRight, CircleHelp, Play, Plus, RotateCcw, Settings2, Smar
 import { useLanguage } from '../../platform/language/TranslationProvider';
 import Text from '../../lib/Text';
 import { Avatar, Btn, Chip, Empty, Field, Header, Page, Panel, Row, Sheet, Spinner, Stepper, T } from '../../components/ui';
+import { TIMERS } from '../../components/ConfigEditor';
 import { RoleChip } from '../../components/RoleCard';
 import * as repo from '../../db/repo';
 import { HowSheet } from '../../games/raja-rani/HowTo';
@@ -19,7 +20,6 @@ import { C, F } from '../../lib/theme';
 import { fail, success, tap } from '../../lib/haptics';
 import { tr } from '../../platform/language';
 
-const TIMERS = [0, 30, 45, 60];
 
 /** Pass & Play home: pick who's playing, set the rounds and rules, or carry on with the game that is waiting. */
 export default function OfflineHome() {

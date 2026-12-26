@@ -8,25 +8,27 @@ import fs from 'node:fs';
 import { createApp } from '../src/app.js';
 import { writeStat } from '../src/games/cricket/formats.js';
 import { BUILT_IN } from '../src/games/wwe/superstars.js';
-import { Referee, WINS, compare, fairDeal, fairPlaces, strength, told } from './referee.js';
+import { FULL, Referee, WINS, compare, fairDeal, fairPlaces, strength, told } from './referee.js';
 import { closeSockets, connect } from './sockets.js';
 
 delete process.env.DATABASE_URL;
 const quick = { dealMs: 2, revealMs: 2, cardMs: 0, graceMs: 0, hostAwayMs: 9000, backMs: 1500, lobbyBackMs: 9000 };
 const TIMING = { wwe: quick, cricket: quick };
-const FULL = 48; // cards in a match, unless the host chooses fewer
 
 /** The cricketers' figures as they are printed, read from the list itself: { no: { name, ipl: {…}, odi: {…} } }. */
-const PRINTED = ['matches', 'runs', 'top', 'average', 'strike', 'hundreds', 'fifties', 'wickets', 'bowling', 'economy', 'best', 'catches', 'sixes'];
+const PRINTED = {
+  ipl: ['matches', 'runs', 'top', 'average', 'strike', 'hundreds', 'fifties', 'fours', 'sixes', 'wickets', 'bowling', 'economy', 'perWicket', 'best', 'catches', 'awards'],
+  odi: ['matches', 'runs', 'top', 'average', 'strike', 'hundreds', 'fifties', 'wickets', 'bowling', 'economy', 'perWicket', 'best', 'fives', 'catches'],
+};
 const source = fs.readFileSync(new URL('../src/games/cricket/players.js', import.meta.url), 'utf8');
 const rows = new Function(`return [${source.split('const PLAYERS = [')[1].split('\n];')[0]}]`)();
-const figures = (row, n) => Object.fromEntries(PRINTED.slice(0, n).map((key, i) => [key, row[i + 2] ?? null]));
-const cricketers = (format, n) => new Map(rows.filter((p) => p[format]).map((p) => [p.no, { name: p.name, figures: figures(p[format], n) }]));
+const figures = (row, format) => { assert.equal(row.length, PRINTED[format].length + 2); return Object.fromEntries(PRINTED[format].map((key, i) => [key, row[i + 2]])); };
+const cricketers = (format) => new Map(rows.filter((p) => p[format]).map((p) => [p.no, { name: p.name, figures: figures(p[format], format) }]));
 
 const GAMES = {
   wwe: { title: 'WWE Cards', event: 'wwe', config: {}, set: 'Superstars', cards: new Map(BUILT_IN.cards.map((c) => [c.no, { name: c.name, figures: c.stats }])) },
-  ipl: { title: 'Cricket Cards, IPL', event: 'cricket', config: { setId: 1 }, set: 'IPL', cards: cricketers('ipl', 13) },
-  odi: { title: 'Cricket Cards, ODI / World Cup', event: 'cricket', config: { setId: 2 }, set: 'ODI / World Cup', cards: cricketers('odi', 12) },
+  ipl: { title: 'Cricket Cards, IPL', event: 'cricket', config: { setId: 1 }, set: 'IPL', cards: cricketers('ipl') },
+  odi: { title: 'Cricket Cards, ODI / World Cup', event: 'cricket', config: { setId: 2 }, set: 'ODI / World Cup', cards: cricketers('odi') },
 };
 
 let app, base;
@@ -114,7 +116,7 @@ async function play(id, { n, config = {}, clock, misses = 0, leaver, away, remat
       const m = s.match;
       if (m.phase === 'choose') {
         // Nothing in the message may name a card that isn't face up here. A look at some of them is enough.
-        if (p.seen.length % 7 === 0 && !s.config.openCards) {
+        if (p.seen.length % 7 === 0) {
           const text = JSON.stringify(s);
           for (const c of Object.values(dealt.cards)) if (c.id !== m.cards[p.id]?.id && text.includes(`"${c.name}"`)) wrong.push(`${p.username} was sent ${c.name} without having it on top`);
         }
@@ -148,9 +150,10 @@ async function play(id, { n, config = {}, clock, misses = 0, leaver, away, remat
 
   // The deal.
   const rules = room.config;
+  assert.equal(rules.openCards, undefined, 'an older app can’t open the cards');
   assert.deepEqual(dealt.seats, people.map((p) => p.id), 'they sit in the order they came');
-  assert.equal(new Set(Object.values(dealt.decks).flat()).size + dealt.pot.length, rules.cardLimit || FULL);
-  fairDeal({ seats: dealt.seats, piles: dealt.decks, pot: dealt.pot, first: dealt.first, leftover: rules.leftover, size: rules.cardLimit || FULL });
+  assert.equal(new Set(Object.values(dealt.decks).flat()).size + dealt.pot.length, rules.cardLimit || FULL[id]);
+  fairDeal({ seats: dealt.seats, piles: dealt.decks, pot: dealt.pot, first: dealt.first, leftover: rules.leftover, size: rules.cardLimit || FULL[id] });
   // Every card is one of this game and format, with the figures that are printed for it, and no others.
   const card = (cardId) => game.cards.get(dealt.cards[cardId].no);
   for (const c of Object.values(dealt.cards)) {
@@ -188,7 +191,7 @@ async function play(id, { n, config = {}, clock, misses = 0, leaver, away, remat
   fairPlaces(result, referee);
   if (!rules.maxRounds && !leaver && !(away && !away.ms)) {
     assert.equal(result.reason, 'all_cards');
-    assert.equal(referee.has(result.winnerId), rules.cardLimit || FULL, 'the winner has every card');
+    assert.equal(referee.has(result.winnerId), rules.cardLimit || FULL[id], 'the winner has every card');
   }
   for (const p of stays) assert.deepEqual(p.state.match.result, JSON.parse(JSON.stringify(result)), 'everybody sees the same final table');
 
@@ -215,15 +218,15 @@ async function leaveAll(id) {
 /* ---------- the matches */
 
 const RULES = [
-  ['when nobody taps, the clock picks a stat', { n: 4, config: { cardLimit: 32 }, clock: 0.02, misses: 0.6 }],
-  ['out of time, the turn is lost', { n: 3, config: { timeoutRule: 'pass', cardLimit: 30 }, clock: 0.02, misses: 0.7 }],
-  ['out of time, the card is lost', { n: 5, config: { timeoutRule: 'forfeit', cardLimit: 40 }, clock: 0.02, misses: 0.5 }],
+  ['out of time, the turn is lost', { n: 3, config: { cardLimit: 30 }, clock: 0.02, misses: 0.7 }],
+  ['out of time, with a rule from an older app: the turn is lost all the same', { n: 5, config: { timeoutRule: 'forfeit', cardLimit: 40 }, clock: 0.02, misses: 0.5 }],
+  ['without a clock', { n: 4, config: { turnSeconds: 0, cardLimit: 24 } }],
   ['a tie: the same stat on the next card', { n: 4, config: { tieRule: 'same' } }],
   ['a tie: only the tied players go on', { n: 6, config: { tieRule: 'tied' } }],
   ['the turn goes round the table', { n: 3, config: { nextTurn: 'rotate' } }],
   ['the cards left over go to the pot', { n: 7, config: { leftover: 'pot' } }],
   ['a round limit: most cards wins', { n: 4, config: { maxRounds: 12 } }],
-  ['a small deck with open cards', { n: 3, config: { cardLimit: 14, openCards: true } }],
+  ['a small deck, and the host asks for open cards', { n: 3, config: { cardLimit: 14, openCards: true } }],
   ['somebody leaves in the middle', { n: 5, leaver: { who: 2, turn: 6 } }],
   ['the player who opened the room leaves in the middle', { n: 4, leaver: { who: 0, turn: 5 } }],
   ['a broken connection: the match waits, and they go on with the same cards', { n: 4, away: { who: 1, turn: 4, ms: 120 } }],
@@ -245,8 +248,8 @@ describe('round by round', { concurrency: 3 }, () => {
       for (const [what, options] of RULES) {
         test(`${game.title}: ${what}`, async () => {
           const { clock, skipped, reason, lines, out } = await play(id, structuredClone(options));
-          const { timeoutRule, maxRounds } = options.config ?? {};
-          if (options.misses) assert.ok(timeoutRule ? skipped > 0 : clock > 0, 'the time ran out now and then');
+          const { maxRounds } = options.config ?? {};
+          if (options.misses) assert.ok(skipped > 0, 'the time ran out now and then');
           if (maxRounds) assert.deepEqual([reason, lines.at(-1).round], ['round_limit', maxRounds]);
           if (options.leaver) assert.ok(out.includes(options.leaver.who + 1));
           if (options.away && !options.away.ms) assert.ok(out.includes(options.away.who + 1));

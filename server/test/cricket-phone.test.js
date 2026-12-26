@@ -1,5 +1,5 @@
-// Cricket Cards on one phone (mobile/src/games/cricket/phone.js): IPL and ODI matches by the phone's copy of the rules,
-// and how good the computers are at them.
+// Cricket Cards on one phone (mobile/src/games/cricket/match.js): IPL and ODI matches by the phone's copy of the rules,
+// the time to read your card before a computer plays, and how good the computers are.
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -8,19 +8,19 @@ import { join } from 'node:path';
 import { app, missing, openSqlite, phoneCode } from './phone.js';
 
 const opts = { skip: missing };
-let dir, repo, cricket, wwe, players, formats, engine, adapter;
+let dir, repo, cricket, host, wweSolo, players, formats, engine, adapter;
 before(async () => {
   if (missing) return;
   dir = mkdtempSync(join(tmpdir(), 'phone-cricket-'));
   const db = await openSqlite(join(dir, 'game.db'));
   await phoneCode({ sqlite: () => db });
   repo = await import(app('db/repo.js'));
-  wwe = await import(app('games/wwe/local/match.js'));
+  ({ match: cricket, host } = await import(app('games/cricket/match.js')));
+  ({ solo: wweSolo } = await import(app('games/wwe/computer/match.js')));
   formats = await import(app('games/cricket/local/formats.js'));
   players = await import(app('games/cricket/local/players.js'));
   engine = await import(app('games/wwe/local/engine.js'));
   adapter = await import(app('games/wwe/computer/WWEAIAdapter.js'));
-  cricket = wwe.createLocalMatch('cricket', { setId: formats.FORMATS[0].id });
   const real = globalThis.setTimeout;
   globalThis.setTimeout = (fn, ms, ...rest) => real(fn, ms / 1000, ...rest); // time runs a thousand times faster in here
 });
@@ -71,6 +71,101 @@ test('a match on this phone waits where it was left, apart from one of WWE Cards
   cricket.closeTable();
 });
 
+/* ---------- against the computer: time to read */
+
+const ME = 1;
+const owner = { id: 21, name: 'Anbu' };
+const breath = () => new Promise((r) => { setImmediate(r); });
+async function wait(done, what) {
+  for (const end = Date.now() + 8000; !done(); await breath()) if (Date.now() > end) throw new Error(`timed out waiting ${what}`);
+}
+/** A match against `count` computers, up to the first moment with something to read. The person plays the first stat on their own turns. */
+async function reading(s, { count = 2, level = 'medium', turnSeconds = 45, key = 'ipl' } = {}) {
+  await s.start({ owner, count, level, rules: { setId: 1, turnSeconds }, deck: key === 'wwe' ? await wweDeck() : deck(key) });
+  await s.open({ owner: owner.id });
+  return next(s);
+}
+async function next(s) {
+  let turn = 0;
+  await wait(() => {
+    const { match, reading: r, status } = s.currentTable();
+    if (r || status === 'finished') return true;
+    if (match.phase === 'choose' && match.callerId === ME && match.turn !== turn) { ({ turn } = match); s.play({ stat: match.callable[0], turn }); }
+    return false;
+  }, 'for something to read');
+  return s.currentTable();
+}
+async function wweDeck() {
+  const { BUILT_IN } = await import(app('games/wwe/local/superstars.js'));
+  return { id: null, name: BUILT_IN.name, attributes: BUILT_IN.attributes, cards: BUILT_IN.cards.map((c) => ({ ...c, id: c.no })) };
+}
+
+test('15 seconds to read your new card before a computer plays: the same with every clock and on every level', opts, async () => {
+  for (const [i, turnSeconds] of [0, 20, 30, 40, 45, 60, 90].entries()) {
+    const level = ['easy', 'medium', 'hard'][i % 3];
+    const t = await reading(host, { turnSeconds, level, count: 1 + (i % 7), key: i % 2 ? 'odi' : 'ipl' });
+    assert.equal(t.config.turnSeconds, turnSeconds);
+    assert.equal(t.reading.deadline - t.reading.opened, 15_000, `${turnSeconds} s, ${level}`);
+    const { match } = t;
+    assert.ok(match.phase === 'choose' && match.callerId !== ME, 'it is a computer’s turn');
+    assert.deepEqual([t.thinking, match.deadline], [null, null], 'which waits');
+    assert.deepEqual(Object.keys(match.cards), [String(ME)], 'your own card lies open, and nobody else’s');
+    host.close();
+  }
+});
+
+test('nobody plays while you read, and then the computer does', opts, async () => {
+  const t = await reading(host);
+  const { turn } = t.match;
+  const start = t.reading.opened;
+  let last = t;
+  await wait(() => { const now = host.currentTable(); if (now.reading) { assert.deepEqual([now.match.turn, now.match.phase], [turn, 'choose']); last = now; } return !now.reading; }, 'for the end of the 15 seconds');
+  assert.ok(Date.now() - start >= 13, `it was over after ${Date.now() - start} s`); // time runs a thousand times faster in here
+  assert.equal(last.match.turn, turn);
+  await wait(() => host.currentTable().match.phase === 'reveal', 'for the computer’s call');
+  assert.equal(host.currentTable().match.turn, turn, 'in the same turn');
+  host.close();
+});
+
+test('a break while you read keeps the time that is left; on your own turn and once you are out there is none', opts, async () => {
+  const t = await reading(host);
+  const real = Date.now;
+  try {
+    Date.now = () => t.reading.opened + 6000;
+    host.hold();
+    assert.deepEqual([host.currentTable().paused, host.currentTable().reading], [true, null]);
+    Date.now = () => t.reading.opened + 60_000;
+    host.carryOn();
+    const { reading: r } = host.currentTable();
+    assert.deepEqual([r.deadline - Date.now(), r.deadline - r.opened], [9000, 15_000]);
+  } finally { Date.now = real; }
+  // To the end: reading is only ever offered for a computer's turn, with a card you haven't had on your own turn just before.
+  let turns = 0;
+  for (let i = 0; i < 2000 && host.currentTable().status !== 'finished'; i++) {
+    const now = await next(host);
+    if (!now.reading) break;
+    turns++;
+    assert.ok(now.match.callerId !== ME && now.match.counts[ME] > 0 && !now.watching);
+    const { turn } = now.match;
+    await wait(() => host.currentTable().match.turn > turn || host.currentTable().status === 'finished', 'for the computer');
+  }
+  assert.ok(turns > 0 && host.currentTable().status === 'finished');
+  await host.settled();
+  host.close();
+});
+
+test('in WWE Cards the computers play as before', opts, async () => {
+  let any = false;
+  const stop = wweSolo.game.table;
+  wweSolo.game.table = (x) => { any ||= Boolean(x.reading); return stop(x); };
+  try {
+    const t = await reading(wweSolo, { key: 'wwe' });
+    assert.deepEqual([t.status, t.reading, any], ['finished', null, false]);
+  } finally { wweSolo.game.table = stop; }
+  await wweSolo.settled();
+  wweSolo.close();
+});
+
 /** How well two colours can be told apart, from 1 to 21, as the web's accessibility rules (WCAG) count it. */
 const part = (v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 const rgb = (hex) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16) / 255);
@@ -109,7 +204,7 @@ function duel(key, one, two, games) {
   let won = 0;
   for (let g = 0; g < games; g++) {
     const levels = g % 2 ? { 1: two, 2: one } : { 1: one, 2: two }; // they swap seats, so nobody gains by starting
-    const m = engine.createMatch({ playerIds: [1, 2], cards, attributes, config: { cardLimit: 40, maxRounds: 40, tieRule: 'repick', timeoutRule: 'random', nextTurn: 'winner', leftover: 'deal', openCards: false }, rng: (n) => Math.floor(rng() * n) });
+    const m = engine.createMatch({ playerIds: [1, 2], cards, attributes, config: { cardLimit: 40, maxRounds: 40, tieRule: 'repick', nextTurn: 'winner', leftover: 'deal' }, rng: (n) => Math.floor(rng() * n) });
     const minds = { 1: new adapter.WWEAIAdapter(), 2: new adapter.WWEAIAdapter() };
     const memory = { 1: minds[1].memory(), 2: minds[2].memory() };
     engine.begin(m);

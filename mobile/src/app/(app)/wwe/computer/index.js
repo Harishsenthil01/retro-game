@@ -35,7 +35,7 @@ function Rules({ value, set, players }) {
       <Panel>
         <T v="h2">{tr('computer.setup.rules')}</T>
         <DeckSize value={value} set={set} cards={chosen?.enabled ?? 0} limits={limits} players={players} />
-        <Pace value={value} set={set} local />
+        <Pace value={value} set={set} />
       </Panel>
       {!parts.Formats && sets.length > 1 && <Panel><CardSets value={value} set={set} sets={sets} /></Panel>}
       <MoreRules value={value} set={set} rules={rules} />

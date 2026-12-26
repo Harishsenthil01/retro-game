@@ -118,7 +118,7 @@ export default function PassHome() {
       </Panel>
 
       <Panel>
-        <Timer value={rules} set={setRules} local />
+        <Timer value={rules} set={setRules} />
         <T v="small">{tr('common.pass.clock')}</T>
       </Panel>
 

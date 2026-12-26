@@ -44,9 +44,9 @@ export default function Showdown({ clock, times, geo, table, order, name, seatOf
   return order.map((id, i) => (
     <PlayCard
       key={id} clock={clock} times={times} now={now} order={i} last={order.length}
-      start={id === sd.callerId ? (id === me ? geo.big : table.config.openCards ? geo.open : geo.caller) : id === me ? geo.hand : pileOf(id)}
+      start={id === sd.callerId ? (id === me ? geo.big : geo.caller) : id === me ? geo.hand : pileOf(id)}
       slot={slots[id]} middle={slots.centre} target={target}
-      card={match.cards[id]} attr={attr} open={id === me || table.config.openCards} fresh={geo.wide && (id === me || (id === sd.callerId && table.config.openCards))}
+      card={match.cards[id]} attr={attr} open={id === me} fresh={geo.wide && id === me}
       piled={id !== me && id !== sd.callerId} wins={sd.winnerId === id} tied={sd.tied.includes(id) && sd.winnerId === null} leads={leads[id]} label={shortName(name(id))}
     />
   ));

@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 import { router } from 'expo-router';
 import { Layers } from 'lucide-react-native';
-import { Chip, Link, Option, Panel, Row, Stepper, T, Toggle } from '../../kit';
+import { Chip, Link, Option, Panel, Row, Stepper, T } from '../../kit';
 import { choices } from '../../platform/language';
 import { deckSize } from './format';
 import { useSkin } from './skin';
@@ -61,14 +61,17 @@ export function DeckSize({ value, set, cards, limits, players }) {
   );
 }
 
-/** The clock, how long a match goes on, and whether the cards lie open. `local`: on one phone the clock can be off. */
-export function Pace({ value, set, local }) {
+const TIMES = [0, 20, 30, 45, 60, 90]; // 0: off
+
+/** The clock, and how long a match goes on. The same for friends, against computers and on one phone. */
+export function Pace({ value, set }) {
   const { tr } = useSkin();
   return (
     <>
       <View style={{ gap: 9 }}>
         <T v="bold">{tr('wwe.set.timer')}</T>
-        <Chips>{(local ? [0, 20, 30, 45, 60] : [20, 30, 40, 45, 60, 90]).map((n) => <Chip even key={n} label={n ? tr('common.sec', { n }) : tr('common.off')} on={value.turnSeconds === n} onPress={() => set({ turnSeconds: n })} />)}</Chips>
+        <Chips>{TIMES.map((n) => <Chip even={n ? 1 : 1.45} key={n} label={n ? tr('common.sec', { n }) : tr('common.off')} on={value.turnSeconds === n} onPress={() => set({ turnSeconds: n })} />)}</Chips>
+        <T v="small">{tr(value.turnSeconds ? 'wwe.set.timer.text' : 'wwe.set.timer.off')}</T>
       </View>
       <View style={{ gap: 9 }}>
         <T v="bold">{tr('wwe.set.until')}</T>
@@ -78,10 +81,6 @@ export function Pace({ value, set, local }) {
         </Chips>
         <T v="small">{value.maxRounds ? tr('wwe.set.until.limit') : tr('wwe.set.until.text')}</T>
       </View>
-      <Row>
-        <View style={{ flex: 1 }}><T v="bold">{tr('wwe.label.open')}</T><T v="small">{local ? tr('wwe.set.open.local') : tr('wwe.set.open.text')}</T></View>
-        <Toggle label={tr('wwe.label.open')} value={value.openCards} onChange={(openCards) => set({ openCards })} />
-      </Row>
     </>
   );
 }
@@ -91,7 +90,6 @@ export function MoreRules({ value, set, rules }) {
   const { tr } = useSkin();
   return (
     <>
-      <Choice title={tr('wwe.set.late')} rule="timeoutRule" options={rules.timeoutRule} value={value.timeoutRule} onChange={(timeoutRule) => set({ timeoutRule })} />
       <Choice title={tr('wwe.set.tie')} rule="tieRule" options={rules.tieRule} value={value.tieRule} onChange={(tieRule) => set({ tieRule })} />
       <Choice title={tr('wwe.set.next')} rule="nextTurn" options={rules.nextTurn} value={value.nextTurn} onChange={(nextTurn) => set({ nextTurn })} />
       <Choice title={tr('wwe.set.left')} rule="leftover" options={rules.leftover} value={value.leftover} onChange={(leftover) => set({ leftover })} />

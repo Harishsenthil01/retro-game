@@ -390,7 +390,7 @@ for (const n of [2, 3, 4, 5, 8]) {
     assert.equal(new Set(match.called).size, match.called.length);
 
     // Everybody was sent the same thing at every step, apart from their own sheet.
-    const shared = (s) => { const { mine, last, ...rest } = s.match; return JSON.stringify([s.status, { ...rest, last: last && { ...last, mine: null } }]); };
+    const shared = (s) => { const { mine, last, progress, ...rest } = s.match; return JSON.stringify([s.status, { ...rest, last: last && { ...last, mine: null, gained: null } }]); };
     const story = (p) => [...new Set(p.seen.filter((s) => s.match).map(shared))];
     for (const p of players.slice(1)) assert.deepEqual(story(p), story(players[0]));
 
@@ -401,6 +401,9 @@ for (const n of [2, 3, 4, 5, 8]) {
         const lines = fullLines(sheets[i], s.match.called, 5);
         assert.deepEqual([...s.match.mine.lines].sort((a, b) => a - b), lines);
         assert.equal(s.match.progress[p.id], lines.length);
+        if (s.match.phase === 'done') continue;
+        for (const other of players) if (other !== p) assert.equal(s.match.progress[other.id], 0, 'how far somebody else is');
+        assert.ok(Object.keys(s.match.last?.gained ?? {}).every((id) => Number(id) === p.id), 'who else has a new line');
       }
       // Nobody was ever sent someone else's sheet, or even a row of it, before the end. (The called
       // numbers are public, and could match a row by chance.)
@@ -522,6 +525,29 @@ test('out of time: a number is called for them and the game goes on', async () =
   close(players);
 });
 
+test('without a clock everybody has all the time they want, and whoever leaves still can’t hold the others up', async () => {
+  const { players, code } = await started(3, { turnSeconds: 0 });
+  const { rooms } = app.games.bingo;
+  const { match } = rooms.rooms.get(code);
+  const thinking = caller(players);
+  const { turn } = match;
+  await new Promise((r) => setTimeout(r, 120));
+  assert.deepEqual([match.turn, match.phase, match.deadline], [turn, 'choose', null], 'nobody calls for them, and no time runs');
+  const { timing } = rooms.absence;
+  const before = timing.backMs;
+  timing.backMs = 60;
+  try {
+    thinking.socket.close(); // they close the app: when their time to come back is over, the others go on
+    await until(() => match.out.some((o) => (o.userId ?? o) === thinking.id), 4000, 'for them to be taken out');
+    const others = players.filter((p) => p !== thinking);
+    await until(() => caller(others));
+    await playOut(others);
+  } finally {
+    timing.backMs = before;
+  }
+  close(players);
+});
+
 test('a number tapped before time ran out still counts when the network is slow', async () => {
   const { players, code } = await started(2);
   const { rooms } = app.games.bingo;
@@ -616,7 +642,8 @@ test('the host can stop it: most lines wins, and before the first number nothing
     assert.ok((await p.emit('bingo:call', { number: n, turn: p.state.match.turn })).ok);
     await until(() => players[0].state.match.phase === 'choose' && players[0].state.match.called.length === n);
   }
-  const lines = players[0].state.match.progress;
+  const lines = players[1].state.match.progress;
+  assert.equal(players[0].state.match.progress[players[1].id], 0, 'only the player knows');
   assert.ok((await players[0].emit('bingo:end')).ok);
   await until(() => players.every((p) => p.state.status === 'finished'));
   const { result } = players[0].state.match;

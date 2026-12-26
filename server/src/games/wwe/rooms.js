@@ -10,16 +10,17 @@ const TIMING = { ...PACE };
 const KEEP_LOG = 30;
 
 export class WweRooms extends GameRooms {
-  /** `game`: whose table this is. Cricket Cards plays at the same one, with cards of its own. */
-  constructor({ cards, game = 'wwe', timing = {}, ...rest }) {
+  /** `game`: whose table this is. Cricket Cards plays at the same one, with cards and `limits` of its own. */
+  constructor({ cards, game = 'wwe', limits = LIMITS, timing = {}, ...rest }) {
     super({ ...rest, game, timing: { ...TIMING, ...timing } });
     this.cards = cards;
+    this.limits = limits;
   }
 
   // ---------- hooks
 
   async settings(user, raw, room) {
-    const { config, errors } = sanitizeConfig(raw);
+    const { config, errors } = sanitizeConfig(raw, this.limits);
     if (errors.length) throw new PlayError(errors[0]);
     config.setId ??= this.cards.builtInId;
     // A new host may keep playing with the private set the previous host brought to this room.
@@ -64,6 +65,13 @@ export class WweRooms extends GameRooms {
     }
     const { dealMs, revealMs, cardMs, graceMs } = this.timing;
     const choosing = m.phase === 'choose';
+    if (choosing && !room.config.turnSeconds) {
+      // No clock: whoever has the turn may think as long as they like. Whoever isn't there still has to come back in time (platform/absence.js).
+      this.clearTimer(room, 'clock');
+      Object.assign(m, { opened: null, deadline: null });
+      room.clock = null;
+      return;
+    }
     const ms = choosing ? room.config.turnSeconds * 1000 : m.phase === 'deal' ? dealMs : revealMs + m.showdown.plays.length * cardMs;
     const clock = this.stepClock(room, `${m.phase}:${m.turn}`, ms, choosing ? m.callerId : null);
     m.opened = clock?.opened ?? null; // with the deadline, tells a phone that joins late how far along this step is
@@ -114,7 +122,7 @@ export class WweRooms extends GameRooms {
       if (room.players.length < LIMITS.minPlayers) throw new PlayError(`You need at least ${LIMITS.minPlayers} players to start.`);
       // Read the cards now, so the match uses the latest edits and only cards that are switched on.
       const { set, cards } = await this.cards.deck(room.config.setId, room.set.by);
-      const match = createMatch({ playerIds: room.players.map((p) => p.userId), cards, attributes: set.attributes, config: room.config });
+      const match = createMatch({ playerIds: room.players.map((p) => p.userId), cards, attributes: set.attributes, config: room.config, limits: this.limits });
       Object.assign(room, {
         match,
         clock: null,
@@ -179,7 +187,7 @@ export class WweRooms extends GameRooms {
   // ---------- views
 
   stateFor(room, viewerId) {
-    const { id, name, cards, attributes } = room.set;
+    const { id, name, cards, attributes, format } = room.set;
     return {
       game: this.game,
       code: room.code,
@@ -187,7 +195,7 @@ export class WweRooms extends GameRooms {
       hostId: room.hostId,
       status: room.status,
       config: room.config,
-      set: { id, name, cards, attributes },
+      set: { id, name, cards, attributes, format }, // format: only Cricket Cards has two, IPL and ODI
       minPlayers: LIMITS.minPlayers,
       players: room.players.map((p) => ({ userId: p.userId, username: p.username, ready: Boolean(p.ready), online: this.isOnline(p.userId), missing: this.absence.view(room, p.userId) })),
       news: room.news ?? null,

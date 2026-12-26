@@ -177,23 +177,22 @@ test('the clock only runs while someone has the phone, and then plays a card for
   local.closeTable();
 });
 
-test('several rounds, a limit, and stopping early', opts, async () => {
+test('several rounds, and stopping early', opts, async () => {
   const players = await people('Hari', 'Ravi', 'Priya');
-  await local.startMatch({ players, rules: { ...rules, rounds: 8, limit: 'cards', limitCards: 1, atLimit: 'out' } });
+  await local.startMatch({ players, rules: { ...rules, rounds: 8 } });
   await local.openTable();
   assert.equal(local.endNow(), false, 'nothing to keep before the first round is over');
   await local.settled();
   assert.equal(await repo.activeMatch('ace'), null);
 
-  await local.startMatch({ players, rules: { ...rules, rounds: 8, limit: 'cards', limitCards: 1, atLimit: 'out' } });
+  await local.startMatch({ players, rules: { ...rules, rounds: 8 } });
   await local.openTable();
   while (view?.match.phase !== 'result') { await until((t) => t.match.phase === 'play' || t.match.phase === 'result', 'a turn'); if (view.match.phase === 'play') one(); }
   const { loserId } = view.match.log[0];
-  assert.equal(view.match.log[0].out, true);
-  // The next round starts by itself, and whoever is out gets no cards.
+  // The next round starts by itself, and whoever lost has one penalty card and plays on.
   await until((t) => t.match.round === 2 && t.match.phase === 'play', 'the second round');
-  assert.equal(view.match.counts[loserId], 0);
-  assert.notEqual(view.me, loserId);
+  assert.ok(view.match.counts[loserId] > 0);
+  assert.deepEqual(view.match.penalties[loserId], [1]);
   assert.equal(local.endNow(), true);
   view = local.currentTable();
   assert.equal(view.status, 'finished');

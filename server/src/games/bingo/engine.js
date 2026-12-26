@@ -10,7 +10,8 @@
 //           crossed out if it has been called. So all sheets are always up to date, and nobody can
 //           cross out a number themselves.
 //   lines   userId -> their completed lines (see grid.js) in the order they got them, each only once.
-//           The first line crosses out the B, the second the I, and so on.
+//           The first line crosses out the B, the second the I, and so on. While the match runs, nobody
+//           is told how far the others are.
 
 import { LIMITS, modeOf } from './config.js';
 import { fullLines, isSheet, makeGrids, numbersOf } from './grid.js';
@@ -173,12 +174,15 @@ export function removePlayer(match, userId, why = 'left') {
   else openTurn(match, next);
 }
 
-/** How long the current step is shown, in ms. Null while a player is choosing: that is up to the turn timer. */
+/**
+ * How long the current step is shown, in ms. Null while a player is choosing: that is up to the turn timer. As soon as
+ * there can be a line, every call takes as long as one that completes a line: a longer wait would give it away.
+ */
 export function stepMs(match, pace) {
   if (match.phase === 'start') return pace.startMs;
   if (match.phase !== 'called') return null;
-  const { gained, winners } = match.last;
-  return pace.callMs + (Object.keys(gained).length ? pace.lineMs : 0) + (winners.length ? pace.winMs : 0);
+  const { n, winners } = match.last;
+  return pace.callMs + (n >= match.mode.size ? pace.lineMs : 0) + (winners.length ? pace.winMs : 0);
 }
 
 // ---------- the end
@@ -216,12 +220,14 @@ function finish(match, reason, winnerIds) {
 // ---------- what a player may see
 
 /**
- * The match as one player may see it. It is put together from nothing, so a sheet can't slip through:
- * the only one in it is the viewer's own. Of the others it says how many lines they have, not which,
- * because a line would give five of their numbers away. The winner's sheet is shown when it's over.
+ * The match as one player may see it. It is put together from nothing, so nothing about the others can slip through.
+ * While it runs, players only know about themselves: their sheet, their lines and their letters. `progress` is 0 for
+ * everybody else then, and `gained` doesn't name them. How many lines everybody has, and the winner's sheet, are shown
+ * when it's over.
  */
 export function viewMatch(match, viewerId) {
-  const count = (id) => match.lines[id].length;
+  const over = match.phase === 'done';
+  const count = (id) => (over || id === viewerId ? match.lines[id].length : 0);
   const sheet = (id) => ({ grid: match.grids[id], lines: match.lines[id] });
   const { last } = match;
   return {
@@ -245,11 +251,11 @@ export function viewMatch(match, viewerId) {
       callerId: last.callerId,
       cause: last.cause,
       winners: last.winners,
-      gained: Object.fromEntries(Object.entries(last.gained).map(([id, lines]) => [id, lines.length])),
+      gained: last.gained[viewerId] ? { [viewerId]: last.gained[viewerId].length } : {},
       mine: last.gained[viewerId] ?? [],
     },
     event: match.event,
     result: match.result,
-    sheets: match.phase === 'done' ? Object.fromEntries(match.result.winnerIds.map((id) => [id, sheet(id)])) : null,
+    sheets: over ? Object.fromEntries(match.result.winnerIds.map((id) => [id, sheet(id)])) : null,
   };
 }

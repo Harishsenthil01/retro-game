@@ -5,7 +5,7 @@ import { tr } from '../../platform/language';
 import { FORMATS, writeStat } from './local/formats';
 
 for (const format of ['decimal', 'score', 'bowling']) WRITERS[format] = (value) => writeStat({ format }, value);
-for (const a of FORMATS[0].attributes) STATS[a.name] = `cricket.stat.${a.key}`;
+for (const a of FORMATS.flatMap((x) => x.attributes)) STATS[a.name] = `cricket.stat.${a.key}`;
 
 /** What a figure is called on a card, where there is little room. */
 export const shortName = ({ key, name }) => tr(`cricket.short.${key}`, undefined, name);
@@ -22,6 +22,6 @@ export function calledFor(name) {
   return words.slice(words.length > 2 && /^(de|du|al|van|der|el|ul)$/i.test(words.at(-2)) ? -2 : -1).join(' ');
 }
 export const roleName = (role) => tr(`cricket.role.${role}`, undefined, role);
-/** 'ipl' or 'odi' of a room's rules (config.setId). Without one it is the IPL. */
-export const formatKey = (setId) => (FORMATS.find((f) => f.id === Number(setId)) ?? FORMATS[0]).key;
+/** 'ipl' or 'odi' of what is played with: a format, or a set of your own. Without one it is the IPL. */
+export const formatOfSet = (set) => set?.format ?? (FORMATS.find((f) => f.id === Number(set?.id)) ?? FORMATS[0]).key;
 export const formatName = (key, short) => tr(short && key === 'odi' ? 'cricket.format.odi.short' : `cricket.format.${key}`);

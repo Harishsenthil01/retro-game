@@ -228,6 +228,7 @@ An emulator can't show these:
 - **Ace in Cards: computers think of the cut.** If somebody after them is out of the suit they go low instead of throwing a high card on top, on every level.
 - **Ace in Cards:** the choice *Penalty limit* is gone: whoever loses a round gets the penalty card, in every match. The time for a turn can be off in online rooms too.
 - **Ace in Cards:** after a cut you can lead any card, also those you have just picked up. Computers still lead with one they had before.
+- **The same choices with friends, against computers and on one phone,** in every game. The time for a turn can now be off in Bingo rooms too.
 - **The home page** no longer has the card with your account. Your profile, the settings and signing out are behind your picture at the top.
 
 **2.1.1**

@@ -3,7 +3,7 @@
  * plates; ODI cards on white paper with the colours and the flag of the country, and the figures in a white table.
  *
  * Everything on them has to be readable without zooming in (guidelines.md, "Cricket cards"):
- * - No letters on the photo. The side, the format and the number stand in a bar over it, the name and the role under it.
+ * - No letters on the photo. The side stands in a bar over it, the name and the role under it.
  * - Letters always have a plain colour behind them, with a contrast of at least 4.5 to 1.
  * - A long name takes two lines instead of getting tiny, and a small card has the last name only.
  * Measurements are in hundredths of the card's width (`u`), so a card looks the same at any size.
@@ -22,6 +22,7 @@ import { real } from '../../lib/type';
 import { tr } from '../../platform/language';
 import { statParts, statText } from '../wwe/format';
 import { statName } from '../wwe/labels';
+import Mark, { MARK } from '../wwe/Mark';
 import { calledFor, roleName, shortName, tinyName } from './figures';
 import { FORMATS } from './local/formats';
 import { ORIGINALS } from './local/players';
@@ -57,10 +58,11 @@ export const Photo = memo(function Photo({ card, uri, small, room }) {
   const place = whole > room?.h ? { position: 'absolute', left: 0, top: -(whole - room.h) * 0.12, width: room.w, height: whole } : [StyleSheet.absoluteFill, { width: '100%', height: '100%' }];
   if (source) return <Image source={source} onError={source.uri === src ? () => setFailed(src) : undefined} style={place} resizeMode="cover" resizeMethod={small ? 'resize' : 'auto'} fadeDuration={0} />;
   const side = sideOf(card);
+  const seenOf = room ? Math.min(100, (112 * room.h) / room.w) : 100; // in a flat place the shoulders are cut off, not the head
   return (
     <View style={StyleSheet.absoluteFill}>
       <LinearGradient colors={['#dbe9f8', side.main]} style={StyleSheet.absoluteFill} />
-      <Svg width="100%" height="100%" viewBox="0 0 112 100" preserveAspectRatio="xMidYMax slice" style={StyleSheet.absoluteFill}>
+      <Svg width="100%" height="100%" viewBox={`0 ${Math.min(21, 100 - seenOf)} 112 ${seenOf}`} preserveAspectRatio="xMidYMin slice" style={StyleSheet.absoluteFill}>
         <Path d="M20 100C20 78 36 70 56 70S92 78 92 100Z" fill={side.deep} />
         <Circle cx="56" cy="48" r="19" fill="#c99a6d" />
         <Path d="M36 44C36 26 76 26 76 44Q92 45 94 50L60 47Z" fill={side.trim} />
@@ -72,7 +74,7 @@ export const Photo = memo(function Photo({ card, uri, small, room }) {
 /* ---------- marks */
 
 /** The team in letters on our own badge, or the country's flag. */
-export function Mark({ card, h }) {
+export function Badge({ card, h }) {
   const side = sideOf(card);
   const { team, country } = card.art ?? {};
   if (!isIpl(card) && FLAGS[country]) return <Image source={FLAGS[country]} style={{ width: h * 1.33, height: h, borderRadius: h * 0.12 }} accessibilityLabel={country} />;
@@ -88,24 +90,18 @@ export function Mark({ card, h }) {
 const cupsOf = (card) => (!isIpl(card) && card.art?.cups?.length ? card.art.cups.join(', ') : '');
 const sideName = (card) => (isIpl(card) ? teamName(card.art?.team) : card.art?.country) ?? '';
 
-/** The bar over the photo: the badge of the team or the flag, whose side it is, and the format with the card's number. */
+/** The bar over the photo: the badge of the team or the flag, and whose side it is. */
 function Bar({ card, w, h }) {
   const ipl = isIpl(card);
   const side = sideOf(card);
-  const tag = `${ipl ? 'IPL' : 'ODI'}${card.no > 1000 ? '' : ` ${card.no}`}`;
-  const font = Math.min(h * 0.6, 19);
-  const pill = widthOf(tag, F.num) * font * 1.06 + h * 0.44;
   const mark = ipl ? h * 0.82 * 1.62 : FLAGS[card.art?.country] ? h * 0.62 * 1.33 : 0;
   const who = sideName(card);
-  const size = fitted(who, F.num, w - mark - pill - h * 0.92, h * 0.66);
+  const size = fitted(who, F.num, w - mark - h * 0.9, h * 0.68);
   return (
-    <View style={{ width: w, height: h, flexDirection: 'row', alignItems: 'center', paddingLeft: h * 0.24, paddingRight: h * 0.14, gap: h * 0.26, backgroundColor: side.deep }}>
-      {mark > 0 && <Mark card={card} h={ipl ? h * 0.82 : h * 0.62} />}
+    <View style={{ width: w, height: h, flexDirection: 'row', alignItems: 'center', paddingHorizontal: h * 0.24, gap: h * 0.3, backgroundColor: side.deep }}>
+      {mark > 0 && <Badge card={card} h={ipl ? h * 0.82 : h * 0.62} />}
       <View style={{ flex: 1, minWidth: 0 }}>
         {(seen(size, F.num) >= READABLE || !mark) && <Text style={{ fontFamily: F.num, fontSize: size, lineHeight: h * 0.86, color: '#ffffff' }} numberOfLines={1}>{who}</Text>}
-      </View>
-      <View style={{ height: h * 0.74, width: pill, borderRadius: h * 0.18, alignItems: 'center', justifyContent: 'center', backgroundColor: ipl ? side.trim : PAPER }}>
-        <Text style={{ fontFamily: F.num, fontSize: font, lineHeight: h * 0.74, color: ipl ? DARK : INK }} numberOfLines={1}>{tag}</Text>
       </View>
     </View>
   );
@@ -169,9 +165,16 @@ function About({ card, w, h }) {
 
 /* ---------- figures */
 
-/** In two columns the batting is on the left and the bowling on the right, with the big scores in the last row, as on printed cards. */
-const PAIRED = ['matches', 'wickets', 'runs', 'bowling', 'top', 'economy', 'average', 'best', 'strike', 'catches', 'hundreds', 'fifties', 'sixes'];
-const LAST_ROW = ['hundreds', 'fifties', 'sixes'];
+/** On an upright card the batting is on the left and the bowling on the right, as on printed ones, … */
+const PAIRS = ['runs', 'wickets', 'average', 'bowling', 'strike', 'perWicket', 'top', 'best'];
+/** … and under them are two rows of smaller plates: the big scores, and everything else. Only short names fit there. */
+const BIG = ['hundreds', 'fifties', 'fours', 'sixes', 'fives'];
+const OTHER = ['matches', 'catches', 'economy', 'awards'];
+/** The figures of an upright card in these three parts. One that is new and in none of them joins the last. */
+const partsOf = (list) => {
+  const of = (keys) => keys.map((key) => list.find((a) => a.key === key)).filter(Boolean);
+  return { pairs: of(PAIRS), small: [of(BIG), [...of(OTHER), ...list.filter((a) => ![PAIRS, BIG, OTHER].some((keys) => keys.includes(a.key)))]].filter((row) => row.length) };
+};
 
 /** Every figure of the card's format, also one that isn't played (see played() in formats.js). A sample shows only what it is given. */
 const printed = (card, attributes) => (card.art?.brief ? attributes : FORMATS.find((x) => x.key === (card.art?.format ?? 'ipl')).attributes);
@@ -182,20 +185,20 @@ const widestOf = (format) => (widest[format] ??= Object.fromEntries(FORMATS.find
 
 /**
  * How to lay the figures out: the rows that keep names and numbers largest, and no plate too small for a finger. Where
- * they don't divide evenly the first rows get one more, so no plate is ever alone. `low`: a strip, where cricket's own
- * short forms (SR, HS) may be used if that makes them larger.
+ * they don't divide evenly the first rows get one more, so no plate is ever alone. `plan`: how many are in each row, if
+ * that is given. `low`: a strip, where cricket's own short forms (SR, HS) may be used if that makes them larger.
+ * There is always room for a star next to a name, so the letters are the same size on every card.
  */
-function layOut({ list, stats, format, w, h, gap, live, pairs, low }) {
+function layOut({ list, stats, format, w, h, gap, live, plan, low }) {
   const most = widestOf(format);
   const values = list.map((a) => Math.max(widthOf(statParts(a, stats?.[a.key])[0], F.num), most[a.key] ?? 0));
   const [lk, vk] = [seen(1, F.numSemi), seen(1, F.num)];
   const n = list.length;
-  const tail = pairs ? list.filter((a) => LAST_ROW.includes(a.key)).length : 0;
-  const plans = pairs ? [[...Array.from({ length: Math.ceil((n - tail) / 2) }, () => 2), ...(tail ? [tail] : [])]]
+  const plans = plan ? [plan]
     : [2, 3, 4, 5, 6].filter((rows) => rows <= n / 2).map((rows) => Array.from({ length: rows }, (_, i) => Math.floor(n / rows) + (i < n % rows ? 1 : 0)));
   let best = null;
   for (const name of low ? [shortName, tinyName] : [shortName]) {
-    const labels = list.map((a) => widthOf(name(a), F.numSemi));
+    const labels = list.map((a) => widthOf(name(a), F.numSemi) + MARK);
     for (const rows of plans) {
       const wide = (w - gap * (rows[0] - 1)) / rows[0];
       const ch = (h - gap * (rows.length - 1)) / rows.length;
@@ -204,7 +207,7 @@ function layOut({ list, stats, format, w, h, gap, live, pairs, low }) {
       const rooms = rows.flatMap((count) => Array.from({ length: count }, () => (w - gap * (count - 1)) / count - pad * 2 - 3));
       const tight = (f) => Math.min(...rooms.map((room, i) => room / f(i)));
       const over = { line: false, label: Math.min(ch * 0.31 / lk, 14.5 / lk, tight((i) => labels[i] * 1.05)), value: Math.min(ch * 0.46 / vk, 28 / vk, tight((i) => values[i] * 1.05)) };
-      const [L, V] = [Math.min(ch * 0.48, 15) / lk, Math.min(ch * 0.66, 26) / vk];
+      const [L, V] = [Math.min(ch * 0.43, 15) / lk, Math.min(ch * 0.68, 26) / vk];
       const k = Math.min(1, tight((i) => labels[i] * L * 1.05 + 5 + values[i] * V * 1.05));
       const beside = { line: true, label: L * k, value: V * k };
       for (const way of [over, beside]) {
@@ -221,7 +224,7 @@ function layOut({ list, stats, format, w, h, gap, live, pairs, low }) {
  * One figure. On your turn it is a raised button, and a light runs across all of them, so it's plain that they can be
  * tapped. state: 'picked' once it has been called, 'other' for the ones that weren't.
  */
-function Figure({ attr, value, w, size, radius, card, onPick, state, order }) {
+function Figure({ attr, value, mark, w, size, radius, card, onPick, state, order }) {
   const ipl = isIpl(card);
   const side = sideOf(card);
   const picked = state === 'picked';
@@ -247,7 +250,10 @@ function Figure({ attr, value, w, size, radius, card, onPick, state, order }) {
     <>
       <LinearGradient colors={colours} style={StyleSheet.absoluteFill} />
       {live && <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: ipl ? '#ffffff' : side.main, opacity: glow.interpolate({ inputRange: [0, 1], outputRange: [0, 0.24] }) }]} />}
-      <Text style={{ fontFamily: F.numSemi, fontSize: size.label, lineHeight: seen(size.label, F.numSemi) * 1.26, color: ink }} numberOfLines={1}>{size.name(attr)}</Text>
+      <View style={s.label}>
+        <Text style={{ flexShrink: 1, fontFamily: F.numSemi, fontSize: size.label, lineHeight: seen(size.label, F.numSemi) * 1.26, color: ink }} numberOfLines={1}>{size.name(attr)}</Text>
+        {!none && <Mark mark={mark} size={size.label} star={picked ? '#221000' : ipl ? '#ffce47' : '#c47600'} dot={picked ? '#221000' : ipl ? '#ff8b96' : '#c9384f'} />}
+      </View>
       <Text style={{ fontFamily: F.num, fontSize: size.value, lineHeight: seen(size.value, F.num) * 1.2, color: picked ? '#221000' : none ? (ipl ? 'rgba(255,255,255,0.8)' : 'rgba(13,33,55,0.74)') : ipl ? FIGURE : INK }} numberOfLines={1}>{statParts(attr, value)[0]}</Text>
     </>
   );
@@ -266,19 +272,17 @@ function Figure({ attr, value, w, size, radius, card, onPick, state, order }) {
   );
 }
 
-function Figures({ card, attributes, w, h, gap, radius, onPick, can, picked, again, pairs, low }) {
-  const list = useMemo(() => {
-    const all = printed(card, attributes);
-    return pairs ? [...all].sort((a, b) => PAIRED.indexOf(a.key) - PAIRED.indexOf(b.key)) : all;
-  }, [card, attributes, pairs]);
-  const size = layOut({ list, stats: card.stats, format: isIpl(card) ? 'ipl' : 'odi', w, h, gap, live: Boolean(onPick), pairs, low });
+/** `list`: the figures to show, all of the card's without it; `plan`: how many in each row; `from`: how many come before these. */
+function Figures({ card, attributes, list: some, plan, from = 0, w, h, gap, radius, onPick, can, picked, again, low }) {
+  const list = useMemo(() => some ?? printed(card, attributes), [some, card, attributes]);
+  const size = layOut({ list, stats: card.stats, format: isIpl(card) ? 'ipl' : 'odi', w, h, gap, live: Boolean(onPick), plan, low });
   const playable = (a) => attributes.some((x) => x.key === a.key);
   const open = (a) => onPick && playable(a) && (!can || can.includes(a.key)) && !blank(card.stats?.[a.key]);
   const widths = size.rows.flatMap((count) => Array.from({ length: count }, () => (w - gap * (count - 1)) / count - 0.01));
   return (
     <View style={{ width: w, height: h, flexDirection: 'row', flexWrap: 'wrap', gap }}>
       {list.map((a, i) => (
-        <Figure key={a.key} attr={a} value={card.stats?.[a.key]} w={widths[i]} size={size} radius={radius} card={card} order={i} onPick={open(a) ? onPick : null} state={picked === a.key ? 'picked' : picked && !again ? 'other' : null} />
+        <Figure key={a.key} attr={a} value={card.stats?.[a.key]} mark={card.marks?.[a.key]} w={widths[i]} size={size} radius={radius} card={card} order={from + i} onPick={open(a) ? onPick : null} state={picked === a.key ? 'picked' : picked && !again ? 'other' : null} />
       ))}
     </View>
   );
@@ -288,7 +292,7 @@ function Figures({ card, attributes, w, h, gap, radius, onPick, can, picked, aga
 
 const spoken = (card, attributes) => [
   card.name, roleName(card.subtitle), isIpl(card) ? teamName(card.art?.team) : card.art?.country, cupsOf(card) && tr('cricket.card.cup.label', { years: cupsOf(card) }),
-  ...printed(card, attributes).map((a) => `${statName(a)} ${statText(a, card.stats?.[a.key])}`),
+  ...printed(card, attributes).map((a) => `${statName(a)} ${statText(a, card.stats?.[a.key])}${card.marks?.[a.key] > 0 ? ` (${tr('wwe.mark.star')})` : ''}`),
 ].filter(Boolean).join(', ');
 
 /** The body of a card: a coloured one with thin stripes for the IPL, white paper with a coloured frame for ODIs. */
@@ -326,17 +330,18 @@ function Portrait({ card, w, h, bar, round, line, uri }) {
 export function TrumpCard({ card, attributes, width, height = width * RATIO, onPick, can, picked, uri, style }) {
   const u = width / 100;
   const ipl = isIpl(card);
-  const count = printed(card, attributes);
-  const tail = count.filter((a) => LAST_ROW.includes(a.key)).length;
-  const rows = Math.ceil((count.length - tail) / 2) + (tail ? 1 : 0);
+  const { pairs, small } = useMemo(() => partsOf(printed(card, attributes)), [card, attributes]);
+  const rows = Math.ceil(pairs.length / 2);
   const gap = (onPick ? 1.5 : 1.1) * u;
-  const rowH = Math.max(8.6 * u, onPick ? Math.min(42, (height * 0.6) / rows) : 0);
+  // The small plates have the name over the figure, so they are higher than the large ones.
+  const [rowH, lowH] = onPick ? [Math.max(8.6 * u, Math.min(42, (height * 0.6) / (rows + small.length * 1.2))), Math.max(12.2 * u, Math.min(48, (height * 0.6) / (rows + small.length * 1.2) * 1.2))] : [8.6 * u, 12.2 * u];
   const w = width - 6 * u;
-  const figures = rows * rowH + (rows - 1) * gap;
+  const [upper, lower] = [rows * rowH + (rows - 1) * gap, small.length * lowH + (small.length - 1) * gap];
+  const figures = upper + (small.length ? gap + lower : 0);
   const head = height - 6 * u - figures - 1.8 * u; // what is left over the figures
   const [bar, name, about] = [9.6 * u, 12 * u, 6.9 * u];
   const photo = head - name - about - 0.9 * u;
-  const across = w / (photo - bar) < 1.95;
+  const across = w / (photo - bar) < 2.2;
   const line = (ipl ? 0.6 : 1) * u;
   const [pw, side] = [Math.min(w * 0.56, head * SHAPE), 1.6 * u];
   return (
@@ -361,7 +366,9 @@ export function TrumpCard({ card, attributes, width, height = width * RATIO, onP
         </View>
       )}
       <View style={{ height: 1.8 * u }} />
-      <Figures card={card} attributes={attributes} w={w} h={figures} gap={gap} radius={ipl ? 2 * u : 1 * u} onPick={onPick} can={can} picked={picked} pairs />
+      <Figures card={card} attributes={attributes} list={pairs} plan={Array.from({ length: rows }, (_, i) => Math.min(2, pairs.length - i * 2))} w={w} h={upper} gap={gap} radius={ipl ? 2 * u : 1 * u} onPick={onPick} can={can} picked={picked} />
+      {small.length > 0 && <View style={{ height: gap }} />}
+      {small.length > 0 && <Figures card={card} attributes={attributes} list={small.flat()} plan={small.map((row) => row.length)} from={pairs.length} w={w} h={lower} gap={gap} radius={ipl ? 2 * u : 1 * u} onPick={onPick} can={can} picked={picked} />}
     </Stock>
   );
 }
@@ -373,7 +380,7 @@ export function SplitCard({ card, attributes, width, height, onPick, can, picked
   const inner = { w: width - edge * 2, h: height - edge * 2 };
   const low = width > height * 3; // your card while others play: a low strip
   const left = Math.min(inner.w * (low ? 0.25 : 0.34), inner.h * (low ? 1.3 : 0.98));
-  const bar = low ? 0 : Math.max(16, Math.min(30, inner.h * 0.112));
+  const bar = low ? 0 : Math.max(16, Math.min(30, inner.h * 0.12));
   const name = low ? Math.max(19, inner.h * 0.27) : Math.max(24, Math.min(52, inner.h * 0.18));
   const about = low ? 0 : Math.max(15, Math.min(24, inner.h * 0.088));
   const gap = low ? 3 : 5;
@@ -412,7 +419,7 @@ export function MiniCard({ card, attr, hide, width, height = width * RATIO, tone
       <View style={{ flex: 1, overflow: 'hidden', borderRadius: 4.6 * u, backgroundColor: side.deep, borderWidth: line, borderColor: side.main }}>
         {bar > 0 && (
           <View style={{ height: bar, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 3 * u }}>
-            {!ipl && FLAGS[card.art?.country] && <Mark card={card} h={bar * 0.58} />}
+            {!ipl && FLAGS[card.art?.country] && <Badge card={card} h={bar * 0.58} />}
             <Text style={{ fontFamily: F.num, fontSize: fitted(ipl ? card.art?.team ?? 'IPL' : sideName(card), F.num, inner.w - (ipl ? 6 * u : 20 * u), bar * 0.84), lineHeight: bar * 0.96, color: ipl ? side.trim : '#ffffff' }} numberOfLines={1}>{ipl ? card.art?.team ?? 'IPL' : sideName(card)}</Text>
           </View>
         )}
@@ -446,6 +453,7 @@ const s = StyleSheet.create({
   shadow: { shadowColor: '#000', shadowOpacity: 0.5, shadowRadius: 11, shadowOffset: { width: 0, height: 7 }, elevation: 9 },
   flat: { borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(0,0,0,0.4)' },
   figure: { overflow: 'hidden' },
+  label: { flexDirection: 'row', alignItems: 'center', maxWidth: '100%' },
   line: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   over: { alignItems: 'center', justifyContent: 'center' },
 });
