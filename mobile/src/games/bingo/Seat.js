@@ -5,9 +5,9 @@ import Text from '../../lib/Text';
 import { Avatar } from '../../kit';
 import { MicButton, TalkBadge } from '../../kit/Voice';
 import { useVoice } from '../../state/voice';
+import { shortName } from '../../platform/computer/AIPlayerFactory';
 import { tr } from '../../platform/language';
 import { Cross } from './Paper';
-import Letters, { lettersWidth } from './Letters';
 import { fitLabel } from './fit';
 import { INK, NOTE, PAPER, RED } from './theme';
 
@@ -24,44 +24,35 @@ function Marked() {
     run.start();
     return () => run.stop();
   }, [a]);
-  return <Animated.View pointerEvents="none" style={{ position: 'absolute', right: -11, bottom: -13, width: 30, height: 30, borderRadius: 15, backgroundColor: '#fff', borderWidth: 1.5, borderColor: INK, opacity: a, transform: [{ scale: a }] }}><View style={{ position: 'absolute', left: 3, top: 3 }}><Cross size={21} color={RED} on={on} seed={3} /></View></Animated.View>;
+  return <Animated.View pointerEvents="none" style={{ position: 'absolute', right: -7, top: -11, width: 25, height: 25, borderRadius: 13, backgroundColor: '#fff', borderWidth: 1.5, borderColor: INK, opacity: a, transform: [{ scale: a }] }}><View style={{ position: 'absolute', left: 2, top: 2 }}><Cross size={18} color={RED} on={on} /></View></Animated.View>;
 }
 
 /**
- * word    BINGO, or longer for a bigger sheet
- * count   their complete lines, which is how many letters are crossed out
+ * Somebody else: a name tag with their picture on its upper edge (`seat`: see layout.js). How far they are is not on it,
+ * and this phone doesn't know it either: that shows when the match is over.
+ * short   computers go by their short name: the picture says that they are one
  * marked  the number that has just been crossed out on their sheet, for a moment
  */
-export const Seat = memo(function Seat({ id, seat, name, word, count, online, missing, active, left, marked, index = 0 }) {
+/** How much room the name has on a tag. */
+export const nameRoom = ({ w, bar }) => (bar ? w - 56 : w - 12);
+export const Seat = memo(function Seat({ id, seat, name, short, online, missing, active, left, marked, index = 0 }) {
   const { x, y, w, h, bar } = seat;
-  // The picture sticks on a corner of the tag, so the name and the letters both get its full width.
-  const face = bar ? 28 : Math.min(33, h * 0.42);
-  const long = lettersWidth(word) + 0.1;
-  const size = bar ? Math.min(16, 101 / long) : Math.min(22, (w - 14) / long, h * 0.3);
-  const room = bar ? w - face - size * long - 36 : w - face - 8;
-  const font = fitLabel(name, room, w > 125 || bar ? 15 : 14, 8.6);
-  const title = <Text style={{ fontFamily: f.uiBold, fontSize: font, lineHeight: 19, color: INK, textAlign: bar ? 'left' : 'center' }} numberOfLines={1}>{name}</Text>;
-  const letters = left ? <Text style={{ fontFamily: f.uiBold, fontSize: 13, color: c.faint }}>{tr('bingo.seat.left')}</Text> : <Letters small word={word} count={count} size={size} />;
+  const face = bar ? 26 : seat.face;
+  const gone = left && tr('bingo.seat.left');
+  const shown = short ? shortName(name) : name;
+  const font = fitLabel(shown, nameRoom(seat), bar || h > 38 ? 15 : 14, 8.6);
+  const picture = !left && <Avatar name={name} size={face} ring={bar ? undefined : INK} online={online ? undefined : false} missing={missing} />;
+  const title = <Text style={{ fontFamily: f.uiBold, fontSize: font, lineHeight: 19, color: INK, textAlign: 'center' }} numberOfLines={1}>{shown}</Text>;
   return (
     <View
-      style={[paper, { position: 'absolute', left: x, top: y, width: w, height: h, backgroundColor: active ? NOTE : '#fffdf6', opacity: left ? 0.6 : 1, transform: [{ rotate: `${bar ? 0 : (index % 2 ? 1 : -1) * 0.9}deg` }], boxShadow: active ? '0px 0px 0px 4px rgba(255,224,102,0.55), 2px 5px 8px rgba(60,35,10,0.4)' : '2px 4px 6px rgba(60,35,10,0.32)' }, bar ? { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 8 } : { alignItems: 'center', justifyContent: 'center', gap: h > 70 ? 6 : 2, paddingHorizontal: 5 }]}
+      style={[paper, { position: 'absolute', left: x, top: y, width: w, height: h, backgroundColor: active ? NOTE : '#fffdf6', opacity: left ? 0.6 : 1, transform: [{ rotate: `${bar ? 0 : (index % 2 ? 1 : -1) * 0.9}deg` }], boxShadow: active ? '0px 0px 0px 4px rgba(255,224,102,0.55), 2px 5px 8px rgba(60,35,10,0.35)' : '2px 4px 7px rgba(60,35,10,0.35)' }, bar || left ? { flexDirection: bar ? 'row' : 'column', alignItems: 'center', justifyContent: 'center', gap: bar ? 7 : 0, paddingHorizontal: 5 } : { justifyContent: 'flex-end', paddingHorizontal: 4, paddingBottom: 1 }]}
       accessible
-      accessibilityLabel={[name, left ? tr('common.leftMatch') : tr('bingo.seat.letters', { n: Math.min(count, word.length) }), active && tr('common.hasTurn'), !online && !left && tr('common.offline.tag')].filter(Boolean).join(', ')}
+      accessibilityLabel={[name, left && tr('common.leftMatch'), active && tr('common.hasTurn'), !online && !left && tr('common.offline.tag')].filter(Boolean).join(', ')}
     >
-      {bar ? (
-        <>
-          <Avatar name={name} size={face} online={online ? undefined : false} missing={left ? null : missing} />
-          <View style={{ flex: 1, minWidth: 0 }}>{title}</View>
-          {letters}
-        </>
-      ) : (
-        <>
-          <View style={{ position: 'absolute', left: -6, top: -7 }}><Avatar name={name} size={face} ring={INK} online={online ? undefined : false} missing={left ? null : missing} /></View>
-          <View style={{ alignSelf: 'stretch', paddingLeft: face - 10 }}>{title}</View>
-          {letters}
-        </>
-      )}
-      <TalkBadge userId={id} size={22} style={{ position: 'absolute', left: bar ? 22 : face - 15, top: -11 }} />
+      {bar ? picture : <View style={{ position: 'absolute', left: (w - face) / 2 - 2, top: -seat.over - 2 }}>{picture}</View>}
+      {title}
+      {gone && <Text style={{ fontFamily: f.uiBold, fontSize: 11, lineHeight: 14, color: c.faint }} numberOfLines={1}>{gone}</Text>}
+      <TalkBadge userId={id} size={22} style={{ position: 'absolute', left: bar ? 22 : w / 2 + face / 2 - 9, top: bar ? -11 : -seat.over - 7 }} />
       {marked != null && !left && <Marked key={marked} />}
     </View>
   );

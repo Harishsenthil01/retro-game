@@ -8,6 +8,13 @@
 
 Everything that was run passed, after the fixes below. 2 were **not run**: they need a new build, and none was wanted now. 2 are **blocked**: they need things that aren't on this Mac. Nothing is claimed about these.
 
+## Changed since this test (27 December 2026)
+
+- **The host's limit is gone.** Rows 14 and the matches with a limit below describe the version tested on 25 December. The rule now is the same in every match: the loser gets the penalty card, and nobody is put out.
+- **Computers go low when a later player is sure to cut.** Tested with the case you described, on all three levels, and in thousands of rounds: on Easy a computer went on top in 26 % of such turns before, now never.
+- **The time for a turn can be off in online rooms.** Tested with three phones: nobody is hurried, and whoever closes the app is taken out when their time to come back is over.
+- The Ace in Cards tests were run again after this and passed. The other games weren't tested again.
+
 ## The two faults you reported
 
 ### The same card again
@@ -17,6 +24,8 @@ Everything that was run passed, after the fixes below. 2 were **not run**: they 
 **What was wrong.** No card was ever there twice: the cards on the table go back into the hand of whoever played the highest card of the suit, that is how a player gets stuck with cards and loses. But the computer then led the very same card again, into the same cut, up to 21 times in a row on Medium: it simply led its lowest card and didn't remember that the next player has none of that suit.
 
 **What changed**
+
+> Changed on 26 December 2026: people may now lead with a card they have just taken. Points 1 and 3 hold for computers and for the clock only.
 
 1. **A rule for everybody, checked by the server:** whoever takes a pile leads with a card they already had. The cards they have just taken wait one turn. Only if there is nothing else in the hand, the card that cut is played.
 2. **Computers remember who has run out of a suit,** on every level, and don't lead it to them as long as they have another one.

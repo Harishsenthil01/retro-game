@@ -6,7 +6,7 @@ import { useLanguage } from '../../../../platform/language/TranslationProvider';
 import Text from '../../../../lib/Text';
 import { Avatar, Btn, Empty, Field, Header, IconBtn, Page, Panel, Row, Sheet, Spinner, T } from '../../../../kit';
 import Resume from '../../../../games/ace/Resume';
-import { Limit, Rounds, Timer } from '../../../../games/ace/Rules';
+import { Rounds, Timer } from '../../../../games/ace/Rules';
 import { HowSheet } from '../../../../games/ace/Sheets';
 import { GAME, localGame, settled, startMatch } from '../../../../games/ace/local/match';
 import { readRules, saveRules } from '../../../../games/ace/local/rules';
@@ -18,7 +18,7 @@ import { useToast } from '../../../../state/toast';
 import { tr } from '../../../../platform/language';
 
 const { c, f } = CLUB;
-const { minPlayers, maxPlayers, rules: RULES, limits } = localGame;
+const { minPlayers, maxPlayers, limits } = localGame;
 const LAST = 'ace.pass.players';
 
 /** Ace in Cards on one phone: who plays, the rules, a match to finish, and what was played here before. */
@@ -114,8 +114,6 @@ export default function PassHome() {
         <Timer value={rules} set={setRules} local />
         <T v="small">{tr('common.pass.clock')}</T>
       </Panel>
-
-      <Limit value={rules} set={setRules} rules={RULES} limits={limits} />
 
       <HowSheet open={how} onClose={() => setHow(false)} local />
       <EditPlayer player={editing} onClose={() => setEditing(null)} onDone={load} />

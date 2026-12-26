@@ -8,7 +8,6 @@ import { Avatar, Btn } from '../../kit';
 import { bump, warn } from '../../lib/haptics';
 import { reducedMotion, useArrive } from '../../lib/motion';
 import { tr } from '../../platform/language';
-import Letters from './Letters';
 import { Notebook, StickyNote, Tape } from './Paper';
 import { fitTitle } from './fit';
 import { inWords } from './labels';
@@ -45,7 +44,6 @@ export default function Handover({ table }) {
           <Tape w={70} turn={-3} style={{ top: -11, left: room / 2 - 36 }} />
           <Text style={s.line}>{tr(waiting.kind === 'held' ? 'common.hand.back' : waiting.same ? 'common.hand.same' : 'common.hand.pass')}</Text>
           <Text style={{ fontFamily: f.display, fontSize: size, lineHeight: size * 1.24, color: INK, textAlign: 'center' }} numberOfLines={1}>{who}</Text>
-          <Letters word={match.mode.letters} count={match.progress[table.me]} size={22} small />
           <Text style={[s.line, { color: INK, marginTop: 2 }]}>{why}</Text>
           <Btn title={tr(first.length > 9 ? 'common.hand.me' : 'bingo.hand.show', { name: first.slice(0, 18) })} icon={Eye} size={room < 340 ? 'md' : 'lg'} style={{ alignSelf: 'stretch', marginTop: 9, marginBottom: 5 }} onPress={() => { bump(); take(); }} />
           <Text style={s.small}>{tr('common.hand.away')}</Text>

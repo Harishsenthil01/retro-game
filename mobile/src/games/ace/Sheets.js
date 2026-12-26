@@ -6,6 +6,7 @@ import { useToast } from '../../state/toast';
 import { StopSheet } from '../../platform/computer/SoloPlay';
 import { tr } from '../../platform/language';
 import HowTo from './HowTo';
+import { shortName } from '../../platform/computer/AIPlayerFactory';
 import { Collections, Rounds, Sequence, rowsOf } from './Penalties';
 import { seatHelpers, useAce } from './state';
 
@@ -67,7 +68,7 @@ export function BoardSheet({ open, onClose, table }) {
   const { match } = table;
   const helpers = seatHelpers(table);
   const done = match.log.length;
-  const loser = (round) => { const x = match.log.find((e) => e.round === round); return x && helpers.name(x.loserId); };
+  const owner = (n) => { const id = match.seats.find((x) => match.penalties[x].includes(n)); return id === undefined ? undefined : shortName(helpers.name(id)); };
   return (
     <Sheet open={open} onClose={onClose} title={tr('ace.penaltyTitle')} scroll>
       <T v="muted">{tr(done === 0 ? 'ace.sheet.first' : match.phase === 'result' ? 'ace.sheet.done' : 'ace.sheet.playing', { done, rounds: match.rounds, round: match.round })}</T>
@@ -77,7 +78,7 @@ export function BoardSheet({ open, onClose, table }) {
             <Collections rows={rowsOf(match, helpers)} width={width} />
             <View style={{ gap: 9 }}>
               <T v="h2">{tr('ace.sheet.order')}</T>
-              <Sequence round={match.round} rounds={match.rounds} loser={loser} width={width} playing={match.phase !== 'result'} />
+              <Sequence rounds={match.rounds} owner={owner} width={width} />
             </View>
             {done > 0 && <View><T v="h2">{tr('ace.sheet.rounds')}</T><Rounds log={[...match.log].reverse()} name={helpers.name} /></View>}
           </>

@@ -11,7 +11,7 @@ import { INK, NOTE, PAPER, RED } from './theme';
 const Slip = memo(function Slip({ n, rect, on, live, chosen, onPick, wave, at }) {
   const { x, y, w, h } = rect;
   const size = Math.min(h * 0.62, w * 0.52, 30);
-  const look = on ? { backgroundColor: 'rgba(255,253,246,0.5)', borderColor: 'rgba(43,42,90,0.3)' } : live ? { backgroundColor: NOTE, borderColor: INK, boxShadow: '0px 3px 0px #2b2a5a' } : { backgroundColor: '#fffdf6', borderColor: 'rgba(43,42,90,0.55)' };
+  const look = on ? { backgroundColor: '#ded5c3', borderColor: 'rgba(43,42,90,0.3)' } : live ? { backgroundColor: NOTE, borderColor: INK, boxShadow: '0px 3px 0px #2b2a5a' } : { backgroundColor: '#fffdf6', borderColor: 'rgba(43,42,90,0.55)' };
   const jump = { inputRange: [at, at + 0.12, at + 0.3], extrapolate: 'clamp' };
   const high = on ? 0 : 1; // a called one stays where it is
   return (

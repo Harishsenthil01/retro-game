@@ -155,7 +155,8 @@ export default function OfflineHome() {
         <Row gap={8} style={{ flexWrap: 'wrap' }}>
           {Object.entries(localMeta.rules).map(([id, r]) => <Chip key={id} label={tr(`raja.wrong.${id}`, undefined, r.label)} on={cfg.wrongGuessRule === id} onPress={() => updateCfg({ wrongGuessRule: id })} />)}
         </Row>
-        <T v="small" style={{ marginTop: 6 }}>{tr(`raja.wrong.${cfg.wrongGuessRule}.text`, undefined, localMeta.rules[cfg.wrongGuessRule]?.description)}</T>
+        <T v="small" style={{ marginTop: 6 }}>{tr(`raja.wrong.${cfg.wrongGuessRule}.text`, { money: money(cfg.penaltyAmount) }, localMeta.rules[cfg.wrongGuessRule]?.description)}</T>
+        {cfg.wrongGuessRule === 'penalty' && <Row gap={12} style={{ justifyContent: 'space-between', alignItems: 'center', marginTop: 10 }}><View style={{ flex: 1 }}><T v="bold">{tr('raja.cfg.penalty')}</T><T v="small">{tr('raja.cfg.penalty.text')}</T></View><Stepper label={tr('raja.cfg.penalty')} value={cfg.penaltyAmount} min={0} max={5000} step={50} format={money} onChange={(penaltyAmount) => updateCfg({ penaltyAmount })} /></Row>}
         <T v="bold" style={{ marginTop: 12, marginBottom: 8 }}>{tr('raja.cfg.timer')}</T>
         <Row gap={8} style={{ flexWrap: 'wrap' }}>
           {TIMERS.map((t) => <Chip key={t} label={t ? tr('common.sec', { n: t }) : tr('common.off')} on={cfg.turnSeconds === t} onPress={() => updateCfg({ turnSeconds: t })} />)}

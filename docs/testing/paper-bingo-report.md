@@ -8,6 +8,21 @@
 
 Everything that was run passed, after the fixes below. 1 was **not run**: it needs a new build, and none was wanted now. 2 are **blocked**: they need things that aren't on this Mac. Nothing is claimed about these.
 
+## 26 December 2026: what has changed since, and how it was tested
+
+Everything below this section is from 25 December. On the 26th the match became upright, nobody sees any more how far the others are, and the desk was drawn anew. The rules are the same. **This is in the code only: there is no build with it, and it wasn't tried on Android or on a real phone.**
+
+| Tested | Result | How |
+|---|---|---|
+| Nobody is told how far the others are | Passed | 52,511 views of the table in 232 matches (143 in rooms, 49 on one phone, 40 against computers): each phone and each computer only got its own lines and letters. Everybody's lines came with the result. |
+| The time doesn't give it away | Passed | A call takes equally long, whether it completes a line for somebody or not |
+| The rules are as before | Passed | In the same matches 6,896 numbers and 5,086 lines, compared with the referee's own sheets; 11,773 forbidden calls refused |
+| Real screens, upright | Passed | Whole matches on 4 phones (5 × 5) and 3 phones (6 × 6), every number called by tapping, 1,000 things compared: the own letters are right, there is no other word BINGO on the screen, and no name tag says more than the name. |
+| Everything has its place | Passed | 23 screens from 320 × 590 to 1280 × 720, all four sizes, 2 to 8 players: nothing overlaps. On a phone of 360 × 686 points and larger the boxes are 38 points or more. |
+| Looked at | Passed | 2 to 8 players, 5 × 5 to 8 × 8, in English, Tamil and Hindi, on small and large phones, on a tablet, in a wide window, on one phone with its page between two players, and the result |
+| All automatic tests | Passed | 818 of 818 |
+| Android, iPhone, real phones | **Not run** | No build was wanted |
+
 ## Test cases
 
 | # | Tested | Result | How |

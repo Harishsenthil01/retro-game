@@ -2,14 +2,14 @@
 
 One APK, shared with everyone. Each phone runs it on its own: no Mac, no development server, no shared Wi-Fi. For Google Play and for iPhones see [STORES.md](STORES.md).
 
-> **The newest APK is `retro-game-2.1.0.apk`,** in the project folder, built on 25 December 2026. It is signed with the same key as before and installs over 2.0.0. **The code is already at 2.1.1** ([what changed](#6-what-changed)); that APK still has to be built, as described in section 2.
+> **The newest APK is `retro-game-2.2.0.apk`,** in the project folder, built on 27 December 2026 from this code ([what changed](#6-what-changed)). It is signed with the same key as before and installs over 2.1.0 and 2.0.0. There is no APK of 2.1.1: what it had is in this one.
 >
-> **Put the new server online before you share it.** The one that is online is still 2.0.0. With it, the new app can sign in, play Raja Rani, WWE Cards and Ace in Cards with friends, and play every game on one phone and against the computer. **Cricket Cards and Paper Bingo with friends need the new server,** and so do Google sign-in, the emails, part of the repaired voice chat, and in rooms the corrections of 2.1.1 (against computers and on one phone they will be in the app). The steps are in the [README](../README.md#releasing).
+> **The new server is online since 27 December 2026.** It works with the APKs 2.0.0 and 2.1.0 too. Everything that is decided on the server, such as the rules in rooms, is already new for them; the new screens come with the APK 2.2.0.
 >
-> `retro-game-2.0.0.apk` is the one before it, with the first four games, and `raja-rani-1.2.0.apk` the one before that, with Raja Rani only.
+> `retro-game-2.1.0.apk` is the one before it. `retro-game-2.0.0.apk` came before that, with the first four games, and `raja-rani-1.2.0.apk` before that, with Raja Rani only.
 
 ```
-                 retro-game-2.1.1.apk  (same file for everyone)
+                 retro-game-2.2.0.apk  (same file for everyone)
                  /                                         \
    Phone A                                            Phone B
    Raja Rani, WWE Cards, Paper Bingo,                 Raja Rani, WWE Cards, Paper Bingo,
@@ -44,7 +44,7 @@ CI=1 npx expo prebuild --platform android --no-install
 cd android && ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
 ```
 
-The finished file is `mobile/android/app/build/outputs/apk/release/app-release.apk`. Copy it out as `retro-game-2.1.1.apk`. The last option makes the file smaller by leaving out the parts that only emulators on Intel computers need.
+The finished file is `mobile/android/app/build/outputs/apk/release/app-release.apk`. Copy it out as `retro-game-2.2.0.apk`. The last option makes the file smaller by leaving out the parts that only emulators on Intel computers need.
 
 Before sharing it, check that:
 
@@ -53,7 +53,7 @@ Before sharing it, check that:
 - It installs over the version people have, and the earlier Pass & Play games are still there.
 - *Continue with Google* opens Google's window. It only works in an APK signed with the release key, because Google knows the app by its package name and that key (README, *Switch on Google*).
 
-**The version** is already set for this release: `version` 2.1.1 (what people see) and `android.versionCode` 8. For the one after it raise both in `app.json`; the `versionCode` must go up every time.
+**The version** is already set for this release: `version` 2.2.0 (what people see) and `android.versionCode` 9. For the one after it raise both in `app.json`; the `versionCode` must go up every time.
 
 **For Google Play** the last command is `./gradlew bundleRelease` instead. The bundle is in `mobile/android/app/build/outputs/bundle/release/`.
 
@@ -199,7 +199,7 @@ WWE Cards and Cricket Cards have reports of their own: [wwe-cards-report.md](../
 
 An emulator can't show these:
 
-- [ ] Two phones hear each other over mobile data, with version 2.1.1 on both and the new server.
+- [ ] Two phones hear each other over mobile data, with version 2.2.0 on both and the new server.
 - [ ] An Android phone and an iPhone in one voice chat.
 - [ ] Voice with a headset, and with a phone call in between.
 - [ ] Signing in with a real Google account, once the client IDs are set.
@@ -212,6 +212,23 @@ An emulator can't show these:
 1.1.0 to 1.2.0 were checked on an Android 16 emulator: launch without a development server, airplane mode, data kept after a forced close and after an update, private storage, sign-up and rooms against a test server, connecting over mobile data only, and tapping through every Raja Rani screen without a crash.
 
 ## 6. What changed
+
+**2.2.0** (27 December 2026)
+- **Cricket Cards: more figures.** 16 on an IPL card and 14 on an ODI card. New are fours, balls per wicket, match awards and five-wicket hauls. Six wrong ODI figures are corrected, and bowling rates need enough overs to count.
+- **WWE Cards:** up to 52 cards in a match. *Open cards* is gone, and whoever runs out of time loses the turn: the next player picks, also in Cricket Cards. The turn timer can be off in online rooms of both games.
+- **Stars and dots** in Cricket Cards and WWE Cards: what a card is good at and what it is weak at can be seen at a glance.
+- **Cricket Cards: 15 seconds to read your card** before a computer plays. After the cards are compared they go to the winner sooner, also in WWE Cards.
+- **Cricket Cards: sets of your own,** with the players you choose and players you add.
+- **Cricket Cards:** up to 52 cards in a match. The choice *Open cards* and the numbers on the cards are gone.
+- **Paper Bingo stays upright** while you play. Your sheet fills the phone, with boxes about one and a half times as large as before.
+- **Paper Bingo: only you see your letters.** How far the others are shows when the match is over, for friends and for computers.
+- **Paper Bingo:** a table of dark walnut.
+- **Raja Rani: a new table** with royal playing cards (gold frame, a jewel for every role, name and amount on them) standing in a curve round you like a court, name strips, a clear panel in the middle and a labelled progress bar. Computers no longer accuse somebody whose card is known to be another one, also after swaps. The three rules for a wrong guess have plainer names and texts, and the fine can be set on every setup page.
+- **Ace in Cards: penalty cards move.** The loser of a round takes the first card of the order they don't have, from whoever has it; the winner gets rid of one.
+- **Ace in Cards: computers think of the cut.** If somebody after them is out of the suit they go low instead of throwing a high card on top, on every level.
+- **Ace in Cards:** the choice *Penalty limit* is gone: whoever loses a round gets the penalty card, in every match. The time for a turn can be off in online rooms too.
+- **Ace in Cards:** after a cut you can lead any card, also those you have just picked up. Computers still lead with one they had before.
+- **The home page** no longer has the card with your account. Your profile, the settings and signing out are behind your picture at the top.
 
 **2.1.1**
 - **Ace in Cards: a card never comes straight back.** A computer led a card, it was cut, and the computer led the same card again. Now the cards somebody has just had to take wait one turn, for people and computers alike, and computers remember who has run out of a suit. The table says that the pile goes back into the hand.

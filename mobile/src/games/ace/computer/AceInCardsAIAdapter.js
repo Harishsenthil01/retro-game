@@ -3,16 +3,19 @@
  *
  *   easy    any card it may play
  *   medium  the rules of thumb everybody learns: get rid of high cards while that is safe, stay under the
- *           highest card on the table, cut with the highest card, and don't lead a suit somebody has run out of
+ *           highest card on the table, cut with the highest card, count whether everybody can still follow, and
+ *           lead low where a later player will cut, so that somebody in between has to take the pile
  *   hard    remembers which cards are out, who took which pile and who has run out of a suit, and thinks
  *           through what each of its cards could lead to
  *
  * It only knows its own hand. What the others hold it can work out as far as an attentive player could. On every level
- * it has seen who couldn't follow a suit, and doesn't lead that suit to them as long as it has another one.
+ * it has seen who couldn't follow a suit, and thinks of the cut that is coming: it doesn't lead that suit to them as long
+ * as it has another one, and if they still have to play it goes under the highest card on the table, or else as low as it can.
  */
 import { GameSpecificAIAdapter, best } from '../../../platform/computer/GameSpecificAIAdapter.js';
-import { DECK, SUITS, highest, playable, strength, suitOf } from '../local/deck.js';
+import { DECK, SUITS, highest, playable, rested, strength, suitOf } from '../local/deck.js';
 
+const PASS = 10; // what it is worth to hand the pile to somebody else, against getting rid of a high card
 const DEALS = 26; // how many ways the hidden cards could lie are looked at for one decision
 
 const leadOf = (table) => (table.length ? suitOf(table[0].card) : null);
@@ -31,21 +34,57 @@ function toCome({ seats, table, counts, turnId }) {
  */
 const cutAfter = (card, later, none) => later.findIndex((id) => none[id]?.[suitOf(card)]);
 
-/** The rules of thumb. `last`: nobody plays after this card, so nobody can cut any more. `later`, `none`: only when leading. */
-function sensible({ hand, legal = hand, table, lap, last, later = [], none = {} }) {
+/**
+ * Is somebody after me sure to cut this suit? Yes if one of them has shown to be out of it, or if fewer cards of it are
+ * left with the others (`left`) than there are players to come. The first turn of a round can't be cut.
+ */
+const cutComes = ({ suit, later, none, lap, left = Infinity }) => lap > 1 && later.length > 0 && (left < later.length || later.some((id) => none[id]?.[suit]));
+
+/** What to choose from when the cut is coming: what stays under the highest card, or else only the lowest one. Whoever is highest takes it all. */
+function duck(cards, table) {
+  const top = strength(highest(table).card);
+  const under = cards.filter((card) => strength(card) < top);
+  return under.length ? under : [lowest(cards)];
+}
+
+/** How many cards of a suit the others still have, as far as I have seen the cards go: not those in my hand, on the table or out of the round. */
+const leftOf = (suit, { hand, table, out }) => 13 - [...hand, ...table.map((x) => x.card), ...out].filter((card) => suitOf(card) === suit).length;
+
+/**
+ * How likely one of the players before the cut has to go over this card, and so takes the pile. `chance` looks at how many
+ * higher cards are about and how many of all the hidden cards those players have.
+ */
+function handsOn(card, { later, none, counts, hand, table, out }) {
+  const k = cutAfter(card, later, none);
+  if (k < 1 || !counts) return 0;
+  const seen = new Set([...hand, ...out, ...table.map((x) => x.card)]);
+  const higher = DECK.filter((x) => suitOf(x) === suitOf(card) && strength(x) > strength(card) && !seen.has(x)).length;
+  const sum = (ids) => ids.reduce((n, id) => n + counts[id], 0);
+  return 1 - (1 - sum(later.slice(0, k)) / sum(later)) ** higher;
+}
+
+/** The rules of thumb. `last`: nobody plays after this card, so nobody can cut any more. `later`, `none`: who comes after, and what they have run out of. */
+function sensible({ hand, legal = hand, table, lap, last, later = [], none = {}, out = [], counts = null }) {
   const lead = leadOf(table);
   if (!lead) {
     // Early on everybody still has every suit, so a high card is safe to get rid of. Later a low one is.
     const count = (card) => hand.filter((x) => suitOf(x) === suitOf(card)).length;
     // A suit that the next player cuts comes straight back, with one card more. If others play before that, one of
     // them may have a higher card and take it all: then a low one is the best bet.
-    const risk = (card) => { const k = cutAfter(card, later, none); return k < 0 ? 0 : k === 0 ? 40 : 14 + strength(card); };
+    const risk = (card) => {
+      const k = cutAfter(card, later, none);
+      if (k < 0) return 0;
+      if (k === 0) return 40;
+      const on = handsOn(card, { later, none, counts, hand, table, out });
+      return (14 + strength(card)) * (1 - on) - PASS * on;
+    };
     if (lap <= 3) return best(legal, (card) => strength(card) + count(card) * 0.1 - risk(card), () => 0);
     return best(legal, (card) => -strength(card) + count(card) * 0.2 - risk(card), () => 0);
   }
   const mine = playable(hand, lead);
   if (suitOf(mine[0]) !== lead) return strongest(mine);
   if (last || lap === 1) return strongest(mine);
+  if (cutComes({ suit: lead, later, none, lap, left: leftOf(lead, { hand, table, out }) })) return strongest(duck(mine, table));
   const top = strength(highest(table).card);
   const under = mine.filter((card) => strength(card) < top);
   if (under.length) return strongest(under);
@@ -80,7 +119,7 @@ export class AceInCardsAIAdapter extends GameSpecificAIAdapter {
   }
 
   legal(view, me) {
-    return view.phase === 'play' && view.turnId === me && view.hand ? playable(view.hand, leadOf(view.table), view.pile) : [];
+    return view.phase === 'play' && view.turnId === me && view.hand ? playable(view.hand, leadOf(view.table)) : [];
   }
 
   choose({ view, me, legal, memory, level, rng }) {
@@ -89,10 +128,16 @@ export class AceInCardsAIAdapter extends GameSpecificAIAdapter {
     const { none } = memory;
     // On no level a suit is led that the very next player is known to cut, as long as there is another one. (Now and
     // then it would be the better move by a hair, but to everybody at the table it looks like not paying attention.)
-    const calm = table.length ? legal : legal.filter((card) => cutAfter(card, later, none) !== 0);
-    const cards = calm.length ? calm : legal;
+    // Nor does it lead one of the cards it has just had to take: people took that for the same card played twice.
+    // And if somebody after it is known to cut, it doesn't throw a card on top that it would get straight back.
+    const lead = leadOf(table);
+    const own = table.length ? legal : rested(legal, view.pile);
+    let calm;
+    if (!table.length) calm = own.filter((card) => cutAfter(card, later, none) !== 0);
+    else calm = suitOf(legal[0]) === lead && cutComes({ suit: lead, later, none, lap }) ? duck(legal, table) : legal;
+    const cards = calm.length ? calm : own;
     if (level === 'easy') return cards[Math.floor(rng() * cards.length)];
-    const rule = sensible({ hand, legal: cards, table, lap, last: !later.length, later, none });
+    const rule = sensible({ hand, legal: cards, table, lap, last: !later.length, later, none, out: memory.out, counts: view.counts });
     if (level === 'medium' || lap === 1) return rule;
     return think({ view, me, legal: cards, memory, later, rng }) ?? rule;
   }
@@ -124,7 +169,7 @@ function think({ view, me, legal, memory, later, rng }) {
   const options = legal.filter((card, i) => !(i && suitOf(legal[i - 1]) === suitOf(card) && above(legal[i - 1]) === above(card)));
   return best(options, (card) => {
     let cost = 0;
-    for (const deal of deals) cost += outcome({ card, me, hand, table, lap, later, deal, danger, last: !later.length });
+    for (const deal of deals) cost += outcome({ card, me, hand, table, lap, later, deal, danger, memory });
     return -cost / deals.length;
   }, rng);
 }
@@ -156,7 +201,7 @@ function guess({ others, counts, held, hidden, none, rng }) {
 }
 
 /** What this card costs if the cards lie like this and the others play sensibly. */
-function outcome({ card, me, hand, table, lap, later, deal, danger }) {
+function outcome({ card, me, hand, table, lap, later, deal, danger, memory }) {
   const played = [...table, { userId: me, card }];
   const lead = leadOf(played);
   let cut = suitOf(card) !== lead;
@@ -164,7 +209,7 @@ function outcome({ card, me, hand, table, lap, later, deal, danger }) {
     const id = later[i];
     const theirs = deal[id];
     if (!theirs?.length) continue;
-    const answer = sensible({ hand: theirs, table: played, lap, last: i === later.length - 1 });
+    const answer = sensible({ hand: theirs, table: played, lap, last: i === later.length - 1, later: later.slice(i + 1), none: memory.none });
     played.push({ userId: id, card: answer });
     cut = suitOf(answer) !== lead;
   }

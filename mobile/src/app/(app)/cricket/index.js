@@ -1,8 +1,8 @@
 import { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { MiniCard } from '../../../games/cricket/Card';
-import { Formats } from '../../../games/cricket/Deco';
-import { formatKey } from '../../../games/cricket/figures';
+import { Tiles } from '../../../games/cricket/Deco';
+import { formatOfSet } from '../../../games/cricket/figures';
 import { FORMATS } from '../../../games/cricket/local/formats';
 import { phone, startWith } from '../../../games/cricket/phone';
 import { fanOf } from '../../../games/cricket/samples';
@@ -20,16 +20,17 @@ export default function CricketHome() {
   const { table, rules, saveRules } = useWwe();
   const [sets, setSets] = useState(phone.firstSets);
   useFocusEffect(useCallback(() => { phone.allSets().then(setSets).catch(() => {}); }, []));
-  const setId = rules.setId ?? FORMATS[0].id;
+  const chosen = sets.find((s) => s.id === rules.setId) ?? sets[0]; // a format, or a set of your own that was played with last
+  const format = formatOfSet(chosen);
   const choose = (id) => {
     saveRules({ ...rules, setId: id, cardLimit: 0 });
     startWith(id).catch(() => {});
   };
   return (
     <GameHome
-      id="cricket" game={phone.localGame} base="/cricket" hero={<Hero format={formatKey(setId)} />} table={table} Resume={Resume} HowSheet={HowSheet}
-      choice={<Formats value={setId} sets={sets} onChange={choose} title={false} />}
-      short={[tr('wwe.short.1'), tr('cricket.short.2'), tr('wwe.short.3'), tr('wwe.short.4')]} cards={{ title: tr('cricket.manager'), to: '/cricket/players' }}
+      id="cricket" game={phone.localGame} base="/cricket" hero={<Hero format={format} />} table={table} Resume={Resume} HowSheet={HowSheet}
+      choice={<Tiles value={FORMATS.find((f) => f.key === format).id} sets={sets.filter((s) => !s.mine)} onChange={choose} title={false} />}
+      short={[tr('wwe.short.1'), tr('cricket.short.2'), tr('wwe.short.3'), tr('wwe.short.4')]} cards={{ title: tr('cricket.manager'), to: '/cricket/sets' }}
     />
   );
 }

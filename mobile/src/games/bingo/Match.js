@@ -1,4 +1,7 @@
-/** A match in progress: the desk, everyone's name tags, your sheet and the numbers. */
+/**
+ * A match in progress: the desk, everyone's name tags, your sheet and the numbers. The only game that stays upright: the
+ * sheet is as wide as the phone then, and its boxes are large.
+ */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, BackHandler, Easing, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -10,21 +13,21 @@ import { IconBtn } from '../../kit';
 import { SoundButton } from '../../kit/Voice';
 import { fail, mark, success, tap } from '../../lib/haptics';
 import { reducedMotion } from '../../lib/motion';
-import { useSideways } from '../../lib/orientation';
 import { useBackdrop } from '../../platform/Backdrop';
 import { useToast } from '../../state/toast';
 import { tr } from '../../platform/language';
 import Confetti from './Confetti';
 import Grid from './Grid';
 import Handover from './Handover';
-import Letters from './Letters';
+import Letters, { lettersWidth } from './Letters';
 import Say, { CalledNote } from './Middle';
 import { Desk, Pencil, Squares, StickyNote, Tape } from './Paper';
-import { MyLine, Seat } from './Seat';
+import { MyLine, Seat, nameRoom } from './Seat';
 import { CallsSheet, HowSheet, LeaveSheet } from './Sheets';
 import Slips from './Slips';
 import { HandOut, WhoStarts } from './Start';
 import { ClockKeeper, useMoments, useSeconds, useStepClock } from './clock';
+import { fitLabel } from './fit';
 import { cellRect, centre, slipRect, tableLayout, TITLE } from './layout';
 import { listNames } from './labels';
 import { callTimes, startTimes, track } from './motion';
@@ -43,7 +46,6 @@ export default function Match({ table }) {
   const { width, height } = useWindowDimensions();
   const [box, setBox] = useState(null);
   const [open, setOpen] = useState(null); // 'leave', 'calls' or 'how'
-  useSideways();
 
   // Waiting for your turn must not let the screen go dark.
   useEffect(() => {
@@ -103,17 +105,20 @@ function Table({ table, W, H, onCalls }) {
   const at = seats.indexOf(me);
   const others = useMemo(() => [...seats.slice(at + 1), ...seats.slice(0, at)], [seats, at]);
   const geo = useMemo(() => tableLayout(W, H, { others: others.length, size, numbers }), [W, H, others.length, size, numbers]);
+  const short = others.some((id, i) => fitLabel(realName(id), nameRoom(geo.seats[i]), 15, 1) < 11.5); // all of them or none
   const seatOf = useCallback((id) => (id === me ? geo.sheet.me : geo.seats[others.indexOf(id)]), [geo, me, others]);
   /** Where the pencil lies when it is this player's turn. */
   const spotOf = useCallback((id) => {
     if (id === me) return { x: geo.sheet.x - 1, y: geo.sheet.me.y - 44, w: 74, turn: -87 }; // along the edge of your sheet, pointing at your name
     const r = seatOf(id);
-    return r.bar ? { x: r.x + r.w - 4, y: r.y + r.h - 1, w: 58, turn: 28 } : { x: r.x + r.w - 17, y: r.y + 1, w: 58, turn: -32 };
+    if (r.bar) return { x: r.x + r.w - 2, y: r.y + r.h - 3, w: 58, turn: 28 };
+    // Beside the picture, on the side with more room, and never on the name.
+    return r.right ? { x: r.x + 7, y: r.y - 5, w: 52, turn: 212 } : { x: r.x + r.w - 7, y: r.y - 5, w: 52, turn: -32 };
   }, [geo, me, seatOf]);
 
-  // On a big sheet and a small phone the slips are too small for a finger. They only show what is free then, and
-  // a number is called on the sheet, where the boxes are larger.
-  const tiny = Math.min(geo.slip.w, geo.slip.h) < Math.min(22, geo.sheet.cell);
+  // Every number is on your own sheet, and that is where it can always be called. The slips are there too where they
+  // have room. If they are too small for a finger, in a low window, they only show what is still free.
+  const tiny = Boolean(geo.pad) && Math.min(geo.slip.w, geo.slip.h) < Math.min(22, geo.sheet.cell);
 
   // ---- where we are in the current step
   const clock = useStepClock(phase === 'called' ? `c${last.n}` : phase === 'start' ? 'start' : null, match.opened, match.deadline, now);
@@ -129,14 +134,14 @@ function Table({ table, W, H, onCalls }) {
   const crossed = showing && step < 2 ? before : called;
   const back = useCatchUp(table);
   const myLines = match.mine ? (showing && step < 3 ? match.mine.lines.slice(0, match.mine.lines.length - last.mine.length) : match.mine.lines) : [];
-  const count = (id) => match.progress[id] - (showing && step < 5 ? last.gained[id] ?? 0 : 0);
+  const letters = match.progress[me] - (showing && step < 5 ? last.gained[me] ?? 0 : 0);
   const won = showing && step >= 6 && last.winners.length > 0;
   const noted = showing && step < 1 ? before.at(-1) : called.at(-1);
 
   useEffect(() => {
     if (!showing) return;
     if (step === 2) mark();
-    if (step === 5 && (last.mine.length || (local && last.gained[me]))) success();
+    if (step === 5 && last.mine.length) success();
   }, [showing, step]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- calling a number: it lights up at once and the server has the last word
@@ -168,7 +173,7 @@ function Table({ table, W, H, onCalls }) {
     <View style={{ flex: 1 }}>
       {clock && <ClockKeeper key={clock.key} clock={clock} />}
       {others.map((id, i) => (
-        <Seat key={id} id={id} index={i} seat={geo.seats[i]} name={realName(id)} word={word} count={count(id)} online={online(id)} missing={missing(id)} left={hasLeft(id)} active={active(id)} marked={showing && step >= 2 && step < 5 ? last.n : null} />
+        <Seat key={id} id={id} index={i} seat={geo.seats[i]} name={realName(id)} short={short} online={online(id)} missing={missing(id)} left={hasLeft(id)} active={active(id)} marked={showing && step >= 2 && step < 5 ? last.n : null} />
       ))}
 
       <CalledNote rect={geo.note} number={noted} />
@@ -179,7 +184,7 @@ function Table({ table, W, H, onCalls }) {
         <Tape w={62} turn={-2} style={{ top: -10, left: sheet.w / 2 - 33 }} />
       </View>
       <View style={{ position: 'absolute', left: sheet.grid.x, top: sheet.y + 4, height: sheet.letters, justifyContent: 'center' }} pointerEvents="none">
-        <Letters word={word} count={count(me)} size={Math.min(sheet.cell * 0.66, 50)} step={sheet.grid.w / word.length} />
+        <Letters word={word} count={letters} size={Math.min(sheet.cell * 0.66, 50)} step={sheet.grid.w / word.length} />
       </View>
       <View style={{ position: 'absolute', left: sheet.grid.x, top: sheet.grid.y }}>
         {covered ? <Covered size={sheet.grid.w} /> : <Grid grid={match.mine.grid} size={size} cell={sheet.cell} called={back.playing ? back.called : crossed} lines={back.playing ? back.lines : myLines} live={live} chosen={chosen} onPick={call} writing={writing} />}
@@ -189,15 +194,15 @@ function Table({ table, W, H, onCalls }) {
       <View style={[s.caption, { left: geo.caption.x, top: geo.caption.y, width: geo.caption.w }]}>
         <Text style={s.captionText} numberOfLines={1} >{tr('bingo.calls.count', { n: crossed.length, left: numbers - crossed.length })}</Text>
         {geo.caption.w > 300 && crossed.length > 1 && <Text style={[s.captionText, { flex: 1, textAlign: 'center', opacity: 0.8 }]} numberOfLines={1}>{tr('bingo.calls.last', { n: crossed.slice(-5).reverse().join(', ') })}</Text>}
-        {crossed.length > 0 && geo.caption.w > 190 && <Pressable onPress={() => { tap(); onCalls(); }} hitSlop={8} accessibilityRole="button"><Text style={[s.captionText, { color: INK, textDecorationLine: 'underline' }]}>{tr('bingo.calls.all')}</Text></Pressable>}
+        {crossed.length > 0 && geo.caption.w > 190 && <Pressable onPress={() => { tap(); onCalls(); }} hitSlop={8} accessibilityRole="button"><Text style={[s.captionText, { textDecorationLine: 'underline' }]}>{tr('bingo.calls.all')}</Text></Pressable>}
       </View>
-      <Slips geo={geo} count={numbers} called={crossed} live={live && !tiny} chosen={chosen} onPick={call} />
+      {geo.pad && <Slips geo={geo} count={numbers} called={crossed} live={live && !tiny} chosen={chosen} onPick={call} />}
 
       {starting && clock && <HandOut clock={clock} times={times} geo={geo} />}
       {starting && clock && <WhoStarts clock={clock} times={times} match={match} geo={geo} seatOf={seatOf} spotOf={spotOf} now={now} onPoint={setPointed} />}
       {holder !== null && <Holder spot={spotOf(holder)} busy={phase === 'choose'} />}
 
-      {showing && clock && step < 1 && <Flight clock={clock} n={last.number} from={last.callerId === me ? slipRect(geo, last.number) : middleOf(seatOf(last.callerId), 34)} to={geo.note} a={0} b={times.land} arc={-46} grow />}
+      {showing && clock && step < 1 && <Flight clock={clock} n={last.number} from={last.callerId !== me ? middleOf(seatOf(last.callerId), 34) : geo.pad ? slipRect(geo, last.number) : covered ? middleOf(sheet.me, 34) : cellRect(geo, size, match.mine.grid.indexOf(last.number))} to={geo.note} a={0} b={times.land} arc={-46} grow />}
       {showing && clock && step >= 1 && step < 2 && (
         <>
           {!covered && match.mine.grid.includes(last.number) && <Flight clock={clock} n={last.number} from={geo.note} to={cellRect(geo, size, match.mine.grid.indexOf(last.number))} a={times.send} b={times.cross} />}
@@ -292,7 +297,7 @@ function Shout({ word, line, mine }) {
     Animated.spring(a, { toValue: 1, speed: 9, bounciness: 13, useNativeDriver: true }).start();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const { width } = useWindowDimensions();
-  const size = Math.min(78, width * 0.13);
+  const size = Math.min(78, width * 0.13, (width * 0.92 - 60) / lettersWidth(word));
   return (
     <View style={[StyleSheet.absoluteFill, { zIndex: 60, alignItems: 'center', justifyContent: 'center' }]} pointerEvents="none" accessibilityLiveRegion="assertive" accessible accessibilityLabel={`${word}! ${line}`}>
       <Confetti />
@@ -315,7 +320,7 @@ const s = StyleSheet.create({
   code: { fontFamily: f.uiBold, fontSize: 11, lineHeight: 13, color: c.muted },
   sheet: { position: 'absolute', borderRadius: 7, borderBottomRightRadius: 20, borderWidth: 2, borderColor: INK, backgroundColor: '#fffdf6', boxShadow: '4px 8px 14px rgba(60,35,10,0.42)' },
   mine: { boxShadow: `0px 0px 0px 5px ${NOTE}, 4px 8px 14px rgba(60,35,10,0.42)` },
-  caption: { position: 'absolute', height: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingHorizontal: 3 },
-  captionText: { fontFamily: f.uiBold, fontSize: 13, lineHeight: 17, color: '#3a2208' },
+  caption: { position: 'absolute', height: 19, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingHorizontal: 8, borderRadius: 5, borderTopRightRadius: 2, backgroundColor: 'rgba(255,253,246,0.9)' }, // on a strip of paper: the wood is too lively to write on
+  captionText: { fontFamily: f.uiBold, fontSize: 13, lineHeight: 17, color: INK },
   shout: { alignItems: 'center', gap: 6, maxWidth: '92%', paddingHorizontal: 26, paddingTop: 18, paddingBottom: 14, borderRadius: 14, borderTopRightRadius: 6, borderWidth: 2.5, borderColor: INK, backgroundColor: '#fffdf6', boxShadow: '5px 9px 18px rgba(60,35,10,0.5)' },
 });

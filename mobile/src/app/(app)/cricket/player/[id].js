@@ -4,22 +4,17 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { ImagePlus, Trash2, WifiOff } from 'lucide-react-native';
 import { TrumpCard } from '../../../../games/cricket/Card';
 import { formatName, roleName } from '../../../../games/cricket/figures';
-import { COUNTRIES, FORMATS, ROLES, TEAMS, readStat, writeStat } from '../../../../games/cricket/local/formats';
+import { Choice, Record, readable, typed, unreadable as cannotRead, written } from '../../../../games/cricket/PlayerForm';
+import { COUNTRIES, FORMATS, ROLES } from '../../../../games/cricket/local/formats';
 import { cardOf } from '../../../../games/cricket/local/players';
 import { forgetPlayers } from '../../../../games/cricket/phone';
-import { statName } from '../../../../games/wwe/labels';
 import { pickPhoto } from '../../../../games/wwe/pickPhoto';
-import { Btn, Chip, Empty, Field, Header, IconBtn, Page, Panel, Row, Sheet, Spinner, T, Toggle } from '../../../../kit';
+import { Btn, Empty, Field, Header, IconBtn, Page, Panel, Row, Sheet, Spinner, T, Toggle } from '../../../../kit';
 import { api } from '../../../../lib/api';
 import { fail, success } from '../../../../lib/haptics';
 import { tr } from '../../../../platform/language';
 import { useLanguage } from '../../../../platform/language/TranslationProvider';
 import { useToast } from '../../../../state/toast';
-
-const EXAMPLE = { number: '9336', decimal: '40.41', score: '113*', bowling: '5/32' };
-const NOTHING = { on: false, team: 'CSK', years: '', cups: '', text: {} };
-/** One format's record as it is typed. */
-const typed = (r, f) => (r ? { on: r.enabled, team: r.team ?? 'CSK', years: r.years ?? '', cups: (r.cups ?? []).join(', '), text: Object.fromEntries(f.attributes.map((a) => [a.key, writeStat(a, r.stats?.[a.key])])) } : NOTHING);
 
 /** Add a cricketer, or change one. IPL and ODI figures are filled in apart. The cards at the top show every change as it's made. */
 export default function PlayerEditor() {
@@ -43,7 +38,7 @@ export default function PlayerEditor() {
     const start = (p, is) => {
       setPlayer(p);
       setAdmin(is);
-      setDraft({ name: p?.name ?? '', country: p?.country ?? 'India', role: p?.role ?? ROLES[0], enabled: p?.enabled ?? true, ...Object.fromEntries(FORMATS.map((f) => [f.key, p ? typed(p[f.key], f) : { ...NOTHING, on: f.key === 'ipl' }])) });
+      setDraft({ name: p?.name ?? '', country: p?.country ?? 'India', role: p?.role ?? ROLES[0], enabled: p?.enabled ?? true, ...Object.fromEntries(FORMATS.map((f) => [f.key, { ...typed(p?.[f.key], f), ...(!p && { on: f.key === 'ipl' }) }])) });
     };
     if (fresh) start(null, true);
     else api(`/cricket/players/${id}`).then((d) => start(d.player, d.admin)).catch((e) => setError(e.message));
@@ -59,15 +54,10 @@ export default function PlayerEditor() {
 
   const change = (patch) => { setDirty(true); setDraft((d) => ({ ...d, ...patch })); };
   const record = (key, patch) => change({ [key]: { ...draft[key], ...patch } });
-  const wrong = (f, a) => draft[f.key].on && readStat(a, draft[f.key].text[a.key]) === undefined;
-  const unreadable = FORMATS.some((f) => f.attributes.some((a) => wrong(f, a)));
+  const unreadable = FORMATS.some((f) => draft[f.key].on && cannotRead(draft[f.key], f));
   const upload = bare ? null : player?.upload;
   const has = Boolean(file || upload);
-  const look = (f) => {
-    const r = draft[f.key];
-    const stats = Object.fromEntries(f.attributes.map((a) => [a.key, readStat(a, r.text[a.key]) ?? null]));
-    return cardOf({ id: player?.id ?? 'new', no: player?.no ?? 1001, name: draft.name.trim() || tr('common.name'), country: draft.country, role: draft.role, photo: player?.photo, upload, [f.key]: { ...r, cups: r.cups.match(/\d{4}/g)?.map(Number) ?? [], stats } }, f.key);
-  };
+  const look = (f) => cardOf({ id: player?.id ?? 'new', no: player?.no ?? 1001, name: draft.name.trim() || tr('common.name'), country: draft.country, role: draft.role, photo: player?.photo, upload, [f.key]: readable(draft[f.key], f) }, f.key);
 
   const choose = async () => {
     setBusy('photo');
@@ -91,7 +81,7 @@ export default function PlayerEditor() {
       const body = { name: draft.name, country: draft.country, role: draft.role, enabled: draft.enabled };
       for (const f of FORMATS) {
         const r = draft[f.key];
-        if (r.on) body[f.key] = { team: r.team, years: r.years, cups: r.cups.match(/\d{4}/g) ?? [], stats: r.text, enabled: true };
+        if (r.on) body[f.key] = { ...written(r), enabled: true };
         else if (player?.[f.key]) body[f.key] = { enabled: false };
       }
       now = (await (player ? api(`/cricket/players/${player.id}`, { method: 'PUT', body }) : api('/cricket/players', { method: 'POST', body }))).player;
@@ -158,26 +148,7 @@ export default function PlayerEditor() {
               <View style={{ flex: 1 }}><T v="h2">{plays}</T><T v="small">{tr('cricket.player.plays.text')}</T></View>
               <Toggle label={plays} value={r.on} onChange={(on) => record(f.key, { on })} />
             </Row>
-            {r.on && (
-              <>
-                {f.key === 'ipl' && <Choice label={tr('cricket.player.team')} options={Object.keys(TEAMS)} value={r.team} onChange={(team) => record(f.key, { team })} />}
-                <Row style={{ alignItems: 'flex-start' }}>
-                  <View style={{ flex: 1 }}><Field label={tr('cricket.player.years')} value={r.years} onChangeText={(years) => record(f.key, { years })} maxLength={11} placeholder="2008–2026" keyboardType="numbers-and-punctuation" /></View>
-                  {f.key === 'odi' && <View style={{ flex: 1 }}><Field label={tr('cricket.player.cups')} value={r.cups} onChangeText={(cups) => record(f.key, { cups })} maxLength={40} placeholder="1983, 2011" keyboardType="numbers-and-punctuation" /></View>}
-                </Row>
-                <View><T v="bold">{tr('cricket.player.figures')}</T><T v="small">{tr('cricket.player.figures.text')}</T></View>
-                <View style={s.figures}>
-                  {f.attributes.map((a) => (
-                    <View key={a.key} style={s.figure}>
-                      <Field
-                        label={statName(a)} value={r.text[a.key] ?? ''} onChangeText={(text) => record(f.key, { text: { ...r.text, [a.key]: text } })} placeholder="N/A" maxLength={8}
-                        keyboardType={a.format === 'score' || a.format === 'bowling' ? 'numbers-and-punctuation' : 'decimal-pad'} error={wrong(f, a) ? tr('server.cricket.read', { stat: statName(a), example: EXAMPLE[a.format] }) : undefined}
-                      />
-                    </View>
-                  ))}
-                </View>
-              </>
-            )}
+            {r.on && <Record f={f} r={r} onChange={(patch) => record(f.key, patch)} />}
           </Panel>
         );
       })}
@@ -201,18 +172,6 @@ export default function PlayerEditor() {
   );
 }
 
-function Choice({ label, options, name = (x) => x, value, onChange }) {
-  return (
-    <View style={{ gap: 7 }}>
-      <T v="bold" style={{ fontSize: 13.5 }}>{label}</T>
-      <View style={s.choice}>{options.map((o) => <Chip key={o} label={name(o)} on={o === value} onPress={() => onChange(o)} />)}</View>
-    </View>
-  );
-}
-
 const s = StyleSheet.create({
   line: { paddingTop: 4 },
-  choice: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
-  figures: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  figure: { flexBasis: '46%', flexGrow: 1 },
 });

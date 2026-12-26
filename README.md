@@ -10,7 +10,7 @@ One app and one account for several games. Friends play together from their own 
 | **Ace in Cards** | 2–8 | The South Indian game Ace, also known as Kazhudhai (Donkey), with a full pack of 52 cards. Follow the suit, or cut. The last one holding cards loses the round and gets its penalty card. |
 | **Cricket Cards** | 2–8 | Trump cards with 127 real cricketers and their real figures, in two formats: **IPL**, or **ODI / World Cup**. Call your best figure and collect the whole deck. |
 
-The app for Android is at **version 2.1.0** (`retro-game-2.1.0.apk`). The code is already at **2.1.1**, with what a deep test of all five games has found ([what changed](mobile/ANDROID_RELEASE.md#6-what-changed)); **its APK has not been built yet.** **The server that is online is still 2.0.0,** with the first four games; put the new one online before you share the new app (see [Releasing](#releasing)). New in 2.1.0: Cricket Cards, Google sign-in, a new password by email, three languages, computer players, settings, sounds, Bingo sheets up to 8 × 8, a new rule for players who are gone, repaired voice chat, new lettering and one layout for all screens. It goes out in this order: [first the server, then the app](#releasing). The server in this repository runs at `https://raja-rani-game-r9p6.onrender.com`. This repository holds everything that makes the app: the server, the website and the React Native phone app in `mobile/`.
+The app for Android is at **version 2.2.0** (`retro-game-2.2.0.apk`), with new royal cards in Raja Rani, computers that think ahead and moving penalty cards in Ace in Cards, more figures, stars and sets of your own in Cricket Cards, an upright Paper Bingo in which only you see your letters, and all corrections of a deep test of the five games ([what changed](mobile/ANDROID_RELEASE.md#6-what-changed)). **The server that is online is built from this repository since 27 December 2026.** New in 2.1.0: Cricket Cards, Google sign-in, a new password by email, three languages, computer players, settings, sounds, Bingo sheets up to 8 × 8, a new rule for players who are gone, repaired voice chat, new lettering and one layout for all screens. It goes out in this order: [first the server, then the app](#releasing). The server in this repository runs at `https://raja-rani-game-r9p6.onrender.com`. This repository holds everything that makes the app: the server, the website and the React Native phone app in `mobile/`.
 
 ## Quick start
 
@@ -61,7 +61,7 @@ What every game has:
 - **No history.** A match that is over isn't kept. What stays is what everybody has done altogether: games, wins and each game's own numbers, on the profile.
 - **Computer players**, described [below](#playing-with-the-computer).
 - **Three languages** and **one page of settings** for all games, [below](#languages-and-settings).
-- **Upright screens.** The phone turns sideways only while a match is being played.
+- **Upright screens.** The phone turns sideways only while a match is being played, and not at all for Paper Bingo, where the sheet needs the height.
 
 The website the server hosts (`client/`) is the older Raja Rani site, without voice and without the other games.
 
@@ -88,7 +88,7 @@ In a lobby there is no hurry, so it is 10 minutes there: people leave the app to
 | **WWE Cards** | 1–7 | Their own top card, and how good each of its stats is among all 200. |
 | **Paper Bingo** | 1–7 | Their own sheet only: which lines need the fewest numbers, on every size. |
 | **Ace in Cards** | 1–7 | Their own hand, what has been played, and who had none of a suit. |
-| **Cricket Cards** | 1–7 | Like WWE Cards, for IPL and for ODI: their own top card, and how good each figure is among all cards of the format. |
+| **Cricket Cards** | 1–7 | Like WWE Cards, for IPL and for ODI: their own top card, and how good each figure is among all cards of the format. Before one of them plays you get [15 seconds to read](#time-to-read) your new card. |
 
 - **Easy** plays anything the rules allow, and takes its time. **Medium** plays sensibly. **Hard** remembers what was played and thinks ahead.
 - **They play fair.** A computer is only given what a player in its seat would see: the same view the server would send to a phone there. A harder level plays better; it never knows more. Raja Rani is mostly luck, so there the levels are closer together than in the other games.
@@ -116,7 +116,7 @@ All texts are in one place, `mobile/src/platform/language/dictionary/`: a key wi
 4. **Collect.** The winner takes all the cards on the table and puts them under their own pile, then calls next.
 5. **Win.** With no cards left you are out. Whoever holds every card is the champion.
 
-**Out of time.** A tap before zero always counts. If there was none, the game calls one of the card's stats at random (the host can choose another rule).
+**Out of time.** A tap before zero always counts. If there was none, the turn is lost and the next player calls. If everybody runs out of time one after the other, the game calls a random stat, so that the match goes on.
 
 **Ties.** The cards wait in the pot, everyone plays their next card, and whoever wins that takes the pot too. If only one of them still has a card, they take the pot. If none of them has, the cards just shown decide it on their other stats, in the order printed on the card; if all of those are level too, the caller takes it.
 
@@ -127,18 +127,17 @@ All texts are in one place, `mobile/src/platform/language/dictionary/`: a key wi
 | Rule | Choices (the first is the default) |
 |---|---|
 | Card set | Superstars (the 200 originals), or a set of your own |
-| Cards to play with | All, up to **48** per match, or fewer. A bigger set is drawn from at random, so every match has a different mix. |
+| Cards to play with | All, up to **52** per match, or fewer. A bigger set is drawn from at random, so every match has a different mix. |
 | Players | Up to 8 |
-| Time per turn | 45 seconds (10–120) |
-| Out of time | Random stat · lose the turn · lose the card |
+| Time per turn | 45 seconds (10–120), or off, also in online rooms |
 | Ties | Next card, new stat · next card, same stat · tied players only |
 | Who calls next | Round winner · around the table |
 | Cards left over | Dealt out · into the pot |
-| Open cards | Off · on (everybody sees each player's top card) |
 | Rounds | Until one player has every card · a limit of 5–500 (most cards wins) |
 
 ### The cards
 
+- **Stars and dots.** Next to what a card is good at there is a star, next to what it is weak at a dot, worked out from all the cards of its set: a star for a value that beats at least four in five of the others, a dot for one that beats at most one in five. A card without any star gets one for its best value, if that beats half of them. So the best call can be seen at a glance (`marksOf` in `engine.js`).
 - **The 200 original cards are fixed.** Nobody can change their names, stats or photos, in the built-in set or in a copy of it. The server refuses it, puts the originals right again every time it starts, and a test fails if one of them is changed in the code.
 - **Players can add their own.** *Card manager → New card set* starts from the 200 originals or from an empty set. In a set of your own you can add wrestlers with stats and a photo, change or delete the ones you added, and choose which cards are in the deck. A set without originals can also have its own stats.
 - **New originals for everyone** go at the **end** of the list in `server/src/games/wwe/superstars.js`:
@@ -165,7 +164,7 @@ All texts are in one place, `mobile/src/platform/language/dictionary/`: a key wi
 
    The server checks every sheet itself: each number once, nothing missing. **The match can only start when everybody is ready.** Whoever loses the connection finds the sheet as it was.
 2. **Who starts.** A pencil spins and stops at one of the players, at random. From there the turns go round in the order of the player list, again and again. A round is over when everyone has called once.
-3. **Call a number.** On your turn, tap a free number on the slips or on your own sheet. One tap is the call, and it can't be taken back. Each number can be called once.
+3. **Call a number.** On your turn, tap a free number on your own sheet, or on the slips under it. (Every number is on your sheet. Where slips would make its boxes small, on a big sheet or a small phone, there are none.) One tap is the call, and it can't be taken back. Each number can be called once.
 4. **It is crossed out for everyone.** The number is shown large in the middle, flies to every player and gets an X on every sheet at the same moment. Nobody has to look for it.
 5. **Lines.** A full row, column or corner-to-corner diagonal. On a 5 × 5 sheet 12 lines are possible, on 8 × 8 it is 18. Each counts once, and one number can complete several at a time. A complete line is coloured in, and the next letter of B-I-N-G-O is crossed out in the same colour. A 6 × 6 sheet needs six lines, so there the word is BINGOO, and BINGOOO and BINGOOOO on the larger ones.
 6. **BINGO.** The first player with all the lines wins, and the match ends there.
@@ -174,7 +173,9 @@ All texts are in one place, `mobile/src/platform/language/dictionary/`: a key wi
 
 **Leaving.** The others play on without that player; the last one left wins. Whoever comes back in time finds the same sheet with every mark on it.
 
-**Your sheet is private.** While a match runs, a phone is only ever sent its own player's sheet. Of the others it knows how many lines they have, not which ones, because a line would give five of their numbers away. When the match is over everybody sees the winner's sheet.
+**Only you see how far you are.** While a match runs, a phone only knows about its own player: the sheet, the lines and the crossed out letters. How far the others are isn't shown and isn't even sent, for people and for computers alike. Every call takes the same time from the first one on that can complete a line, so a longer wait doesn't give one away either. When the match is over, everybody sees how many lines each player had, and the winner's sheet.
+
+**The table is upright.** Your sheet is as wide as the phone, with the word B-I-N-G-O over it. The others have a name tag with their picture, and between them are the number called last and whose turn it is. On a tablet or in a wide window your sheet lies next to the numbers. All places are worked out in `mobile/src/games/bingo/layout.js`. The wooden desk is drawn by `mobile/art/bingo/desk.mjs`: boards cut through the yearly rings of a trunk, with knots, pores and light from a window.
 
 ### What the host can choose
 
@@ -196,7 +197,7 @@ The number of players never changes the sheet. The sizes are the lines of `MODES
 1. **Deal.** The server shuffles all 52 cards and deals them out as evenly as they go. The one card more that some players get moves on to others in the next round.
 2. **The Ace of Spades goes first.** The game puts it on the table for whoever has it. Everyone adds a spade, or any card if they have none. These first cards are out of the round.
 3. **Follow the suit.** The leader plays any card, and the others play the same suit if they can, clockwise. One tap plays a card. When all have followed, the cards are out of the round, and whoever played the highest one leads next. Aces are the highest, twos the lowest.
-4. **Cut.** Whoever has no card of that suit plays any other one. That ends the turn at once, and the player with the highest card of the suit has to take all the cards on the table **into their hand**. They lead next, with a card they already had: **the cards they have just taken wait one turn.** So a card never comes straight back. (With nothing else in the hand, the card that cut goes next.)
+4. **Cut.** Whoever has no card of that suit plays any other one. That ends the turn at once, and the player with the highest card of the suit has to take all the cards on the table **into their hand**. They lead next, **with any card of their hand, also one they have just taken.** Computers, and the game when the time is up, lead with a card that was there before, so the same card doesn’t come straight back.
 5. **Safe.** With no cards left you are safe. The first one safe wins the round. If you should lead but have no cards, the next player does.
 6. **The last one with cards loses the round** and gets its penalty card. If the last ones run out in the same turn, the one with the highest card loses.
 
@@ -206,22 +207,25 @@ The number of players never changes the sheet. The sizes are the lines of `MODES
 
 ### The penalty cards
 
-Which card a round costs depends only on its number, never on the player: round 1 the Ace of Spades, then the Aces of Clubs, Diamonds and Hearts, then the four Kings in the same order, the Queens, and so on down to the Two of Hearts in round 52. While a round is played its penalty card isn't on the table; it turns up when the round is lost and flies to the loser. Each player's penalty cards lie next to their name for everyone to see. The button with the cards at the top right shows who has which, the whole sequence, and every round so far.
+They have a fixed order: the Aces of Spades, Clubs, Diamonds and Hearts, then the four Kings, the Queens, and so on down to the Two of Hearts. And they move (`moveCards` in `penalty.js`):
 
-**Losing a round puts nobody out by itself.** That only happens if the host sets a limit.
+- **The loser of a round takes the first card of that order that they don't have yet.** If another player has it, it goes from them to the loser; otherwise it is new. All other cards stay where they are. So if Mia loses twice she has the Aces of Spades and Clubs, and if Eva loses next, only the Ace of Spades moves to Eva.
+- **The winner of a round has one card less:** the one that has just gone from them to the loser, or else the last one they have. It can come up again.
+- No card is ever with two players. A new match starts without any.
+
+While a round is played its penalty card isn't on the table; it turns up when the round is lost and flies to the loser. Each player's penalty cards lie next to their name for everyone to see. The button with the cards at the top right shows who has which, the whole sequence, and every round so far.
+
+**It is the same in every match, and nobody can choose it away.** Losing a round puts nobody out, however many penalty cards they have.
 
 ### What the host can choose
 
 | Rule | Choices (the first is the default) |
 |---|---|
 | Players | Up to 5 (2–8) |
-| Rounds, and with them the last penalty card | 4, the four Aces (1–52) |
-| Time per turn | 20 seconds (10–120). In Pass & Play it can be off. |
-| Penalty limit | None · a number of penalty cards (1–12) · a set of them |
-| Sets | Two, three or all four of a kind · two of the same suit · one of every suit |
-| When a player reaches the limit | They are out and the others play on · the match ends |
+| Rounds, and with them the most penalty cards there can be | 4, the four Aces (1–52) |
+| Time per turn | 20 seconds (10–120), or off, also in online rooms. Whoever leaves or loses the connection still has a minute to come back, then the others go on. |
 
-**Who wins:** the fewest penalty cards after the last round. If that is equal, whoever won more rounds, and after that they share it. If all others are out, the last one left wins.
+**Who wins:** the fewest penalty cards after the last round. If that is equal, whoever won more rounds, and after that they share it. If all others have left, the last one wins.
 
 The result of a round stays up for about 17 seconds. The host can go on sooner.
 
@@ -233,36 +237,52 @@ The result of a round stays up for about 17 seconds. The host can go on sooner.
 |---|---|---|
 | Card deck, distribution | `deck.js` | `PlayingCard.js`, `Dealing.js`, `Hand.js` |
 | Rounds, turns, following and cutting | `engine.js` | `Match.js`, `Trick.js`, `Middle.js` |
-| Penalty cards and limits | `penalty.js` | `Stake.js`, `Penalties.js` |
+| Penalty cards | `penalty.js` | `Stake.js`, `Penalties.js` |
 | Winner | `winner.js` | `Final.js`, `Cascade.js` |
 | Round result, and what a match adds to the profile | `record.js`, `index.js` | `RoundResult.js` |
 | Home, rooms, lobby | `rooms.js`, `config.js` | `app/(app)/ace/`, `Lobby.js`, `Rules.js` |
 
 ## Cricket Cards
 
-Played at the table of WWE Cards, by the same rules: shuffle, deal, call a figure, the best card takes them all, whoever holds every card wins. The same choices for the host, the same timer, ties and pot. What is new is in the cards.
+Played at the table of WWE Cards, by the same rules: shuffle, deal, call a figure, the best card takes them all, whoever holds every card wins. The same timer, ties and pot, and the same choices for the host. What is new is in the cards.
 
 ### Two formats
 
 | | IPL | ODI / World Cup |
 |---|---|---|
 | Players today | 90 | 120 |
-| The card shows | the team, its colours, the player's number, the role, the years | the country and its flag, the player's number, the role, the years, World Cups won |
-| Figures | matches, runs, highest score, batting average, strike rate, 100s, 50s, wickets, bowling average, economy rate, best bowling, catches, **sixes** | the same without the sixes |
+| The card shows | the team, its colours, the role, the years | the country and its flag, the role, the years, World Cups won |
+| Batting | matches, runs, highest score, batting average, strike rate, 100s, 50s, **fours, sixes** | the same without fours and sixes |
+| Bowling | wickets, bowling average, economy rate, balls per wicket, best bowling | the same, and **five-wicket hauls** |
+| And | catches, **player-of-the-match awards** | catches |
+| Altogether | 16 | 14 |
 
-The format is chosen on the game's first screen and can be changed wherever a match is set up: in a room (by the host, for everybody), on one phone, and against the computer. A label in the title bar shows it during the match. 83 players have both cards, with separate figures.
+The format is chosen on the game's first screen and can be changed wherever a match is set up: in a room (by the host, for everybody), on one phone, and against the computer. A label in the title bar shows it during the match. 83 players have both cards, with separate figures. Strong figures have a star and weak ones a dot, as in [WWE Cards](#the-cards).
 
 ### How the figures are compared
 
-The highest wins, except for the **bowling average** and the **economy rate**, where the lowest wins. For the **highest score**, 113* (not out) beats 113. For the **best bowling**, more wickets win, then fewer runs: 5/32 beats 5/40, which beats 4/10. One line for each figure in `server/src/games/cricket/formats.js` says all this; to add, remove or turn one round, change that line and run `npm run copy-rules`.
+The highest wins, except for the three bowling rates, where the lowest wins: **bowling average** (runs for each wicket), **economy rate** (runs in each over) and **balls per wicket**. For the **highest score**, 113* (not out) beats 113. For the **best bowling**, more wickets win, then fewer runs: 5/32 beats 5/40, which beats 4/10. One line for each figure in `server/src/games/cricket/formats.js` says all this; to add, remove or turn one round, change that line and run `npm run copy-rules`.
 
-**N/A** means that there is no such figure (whoever never took a wicket has no bowling average), or that no source has it. It can't be called and can't win. A figure that fewer than half of a format's cards have is printed but not played, because any number would beat every N/A. Today that is only the ODI strike rate. It is played as soon as enough of them are filled in.
+**N/A** means that there is no such figure (whoever never took a wicket has no bowling average), that there is too little to go by (the three bowling rates need at least 10 overs in the IPL and 50 in ODIs, as in official records; otherwise one lucky ball made Adam Gilchrist the best bowler of the IPL), or that no source has it. It can't be called and can't win. A figure that fewer than half of a format's cards have is printed but not played, because any number would beat every N/A. Today that is only the ODI strike rate. It is played as soon as enough of them are filled in.
+
+### Time to read
+
+Against computers it isn't only the clock that counts: they would play before you have read your new card. So **you get 15 seconds with your card, large on the table, before a computer plays.** It is the same on every level and with every clock (20, 30, 45, 60 seconds, or none). Nothing counts down on the screen meanwhile: the table says that the computer is thinking. On your own turn you have your clock as always. The time is in `mobile/src/games/cricket/match.js`. Once the cards are compared it goes quickly: the winner lights up for about a second, and the cards go there (`revealMs` in `server/src/games/wwe/config.js`).
+
+### Sets of your own
+
+As in WWE Cards: *Card sets* on the game's first screen, or *Make a set of your own* wherever a match is set up. A set belongs to IPL or to ODI. It starts with everybody, with nobody, or as a copy, and a tap takes a player in or out. You can add up to 30 players of your own to it, with their figures and a photo. Up to 12 sets.
+
+- Only you see your sets, but everybody in your room plays with the one you choose. They work on one phone and against computers too, also without internet once the phone has loaded them.
+- A set only remembers who is in it. The figures come from the list of players, so a correction there reaches every set.
+- The two formats and their players can't be changed this way.
 
 ### Where the figures come from
 
 - **IPL:** added up ball by ball from all 1,243 matches from 2008 to 31 May 2026, from [Cricsheet](https://cricsheet.org) (Open Data Commons Attribution License, named in the app).
-- **ODI:** the career figures in Wikipedia's player boxes, checked against Cricsheet's records since 2002. The strike rate isn't in those boxes; it is only there for the 13 players whose whole career Cricsheet has.
+- **ODI:** the career figures in Wikipedia's player boxes, checked against Cricsheet's records since 2002, and the bowling also against Wikipedia's lists of each country's players. That is where balls per wicket and five-wicket hauls come from. Six players had a wrong economy rate or average in their box; they are corrected. The strike rate isn't in those boxes; it is only there for the 13 players whose whole career Cricsheet has.
 - Averages are cut off after two decimals, not rounded, as cricket does.
+- Bowling average, economy rate and balls per wicket follow from each other. A test works that out for every card, so a slip in one of them shows at once.
 
 Nothing is estimated. To bring newer figures, change the player's line in `server/src/games/cricket/players.js`, or let an admin do it in the app.
 
@@ -305,9 +325,9 @@ The game is set in a moonlit palace court. Players sit around the edges, with yo
   uses the top roles plus the last one, so the chain still ends on the Thief.
 - **Rounds:** 1–20.
 - **Wrong‑guess rule:**
-  - *Classic swap*: the accused takes the seeker's card and becomes the seeker; the seeker gets the accused's hidden card.
-  - *Turn reset*: all hidden cards are secretly reshuffled and the seeker guesses again.
-  - *Penalty & retry*: the seeker loses a set amount, the accused is cleared, and the seeker guesses again.
+  - *Swap cards*: the accused takes the seeker's card and becomes the seeker; the seeker gets the accused's hidden card.
+  - *Shuffle again*: all hidden cards are secretly reshuffled and the seeker guesses again.
+  - *Pay a fine*: the seeker loses a set amount (₹100 unless changed) for each wrong guess, the accused is ruled out, and the seeker guesses again. No card moves.
 - **Misses before reveal:** after N wrong guesses in one hunt, the target reveals themselves (prevents endless swapping). Whoever made the last wrong guess scores ₹0 for the round. The player they wrongly accused keeps the card they got in the swap, and is paid for it.
 - **Turn timer:** off or 20–90s. If the hunter runs out of time, they score ₹0 for the round. **Nobody is picked for them, and nobody's card is shown.** The hunt goes on with whoever holds the card that was looked for; they hunt in secret, and the others only see which role is hunting. In Pass & Play the clock stands still while the app is in the background, for example during a phone call.
 - **Tap to accuse:** one tap on a player sends the guess (no confirm step). A double tap still counts as one guess.
@@ -440,7 +460,7 @@ On GitHub, signed in as the owner, choose **Add file → Upload files** and drag
 
 Phones with the older app keep working with the new server. Their *History* pages are empty from then on, because matches aren't kept any more.
 
-**4. Send the app to people.** Build the APK of 2.1.1 first: `retro-game-2.1.0.apk`, the newest one in this folder, doesn't have its corrections. How to build and how to install it is in [mobile/ANDROID_RELEASE.md](mobile/ANDROID_RELEASE.md).
+**4. Send the app to people.** The newest APK is `retro-game-2.2.0.apk`. How to build and how to install it is in [mobile/ANDROID_RELEASE.md](mobile/ANDROID_RELEASE.md).
 
 **Hosting it somewhere else.** The server is one Node process (website, API and live connections), so any Node host with WebSocket support works.
 
@@ -532,9 +552,9 @@ server/                   Node, Express, Socket.IO
                           has done altogether (gameStore.js); the privacy text, and the web pages (pages.js): a new password, privacy,
                           deleting an account
   src/games/wwe/          WWE Cards: engine (rules), config, rooms, table (events, totals), cards and card store
-  src/games/cricket/      Cricket Cards at the same table: formats (the figures), players, store (the player manager)
+  src/games/cricket/      Cricket Cards at the same table: formats (the figures), players, store (the player manager), sets (sets of your own)
   src/games/bingo/        Paper Bingo: engine (turns, calls, winning), grid (sheets and lines), config, rooms, record (what a match adds up)
-  src/games/ace/          Ace in Cards: engine (rounds, turns), deck, penalty (the sequence, limits), winner, config, rooms, record (what a match adds up)
+  src/games/ace/          Ace in Cards: engine (rounds, turns), deck, penalty (the sequence, who gets which), winner, config, rooms, record (what a match adds up)
   src/game/, rooms.js     Raja Rani, as it always was
 mobile/src/
   app/                    the screens (Expo Router): login, (app)/hub is the dashboard, (app)/wwe/…, (app)/bingo/…, (app)/ace/…, Raja Rani's own
@@ -575,7 +595,7 @@ The full recipe, with everything a new game must keep and what it must have of i
 npm test
 ```
 
-800 tests: the rules of all five games (thousands of random matches: no card ever lost or doubled, every Bingo sheet right after every call, one penalty card for every round), real games over live connections, privacy of cards and sheets, turn order and double taps, timeouts, ties, reconnecting, restoring rooms after a restart, deleted accounts and database failures, the fixed 200 cards, the places on the table for every screen and number of players, Pass & Play with the phone's real database code, whole matches against one to nine computers on every level, Google sign-in and the links for a new password (with stand-ins for Google and Firebase), the matches of earlier versions added up exactly once, players who disappear in every possible way, the cricketers and their figures, the contrast of all card colours, whole matches of all five games under the eyes of a referee, deleting an account, the voice line with its iPhone part, and the three languages. Set `TEST_DATABASE_URL` to run the multiplayer tests against an external PostgreSQL server, and `FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099` to run `server/test/sign-in.test.js` against Firebase's own test tool.
+809 tests: the rules of all five games (thousands of random matches: no card ever lost or doubled, every Bingo sheet right after every call, one penalty card for every round), real games over live connections, privacy of cards and sheets, turn order and double taps, timeouts, ties, reconnecting, restoring rooms after a restart, deleted accounts and database failures, the fixed 200 cards, the places on the table for every screen and number of players, Pass & Play with the phone's real database code, whole matches against one to nine computers on every level, Google sign-in and the links for a new password (with stand-ins for Google and Firebase), the matches of earlier versions added up exactly once, players who disappear in every possible way, the cricketers and their figures, card sets of your own, the contrast of all card colours, whole matches of all five games under the eyes of a referee, deleting an account, the voice line with its iPhone part, and the three languages. Set `TEST_DATABASE_URL` to run the multiplayer tests against an external PostgreSQL server, and `FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099` to run `server/test/sign-in.test.js` against Firebase's own test tool.
 
 **A referee for every game.** All five games are also played under the eyes of a referee that shares no code with the game. It knows the rules as they are written for the players, works out every move by itself and compares it with what every phone was told. The results of the last full test are in [docs/testing](docs/testing), one report for each game:
 

@@ -8,14 +8,14 @@
  */
 import { useSyncExternalStore } from 'react';
 import * as repo from '../../../db/repo';
-import { LIMITS, PACE, RULES, defaultConfig, sanitizeConfig } from './config';
+import { LIMITS, PACE, defaultConfig, sanitizeConfig } from './config';
 import { advance, begin, createMatch, endMatch, nextRound, playCard, stepMs, timeUp, viewMatch } from './engine';
 import { PlayError } from './host';
 
 export const GAME = 'ace';
 
 /** What the server tells the app about the game when it is played online. */
-export const localGame = { minPlayers: LIMITS.minPlayers, maxPlayers: LIMITS.maxPlayers, limits: LIMITS, rules: RULES, defaultConfig: defaultConfig() };
+export const localGame = { minPlayers: LIMITS.minPlayers, maxPlayers: LIMITS.maxPlayers, limits: LIMITS, defaultConfig: defaultConfig() };
 
 /**
  * The match on the table, or null:

@@ -8,6 +8,24 @@
 
 Everything that was run passed, after the fixes below. 1 was **not run**: it needs a new build, and none was wanted now. 2 are **blocked**: they need things that aren't on this Mac. Nothing is claimed about these.
 
+## 27 December 2026: what has changed since
+
+Up to 52 cards instead of 48, and *Open cards* is gone. Whoever runs out of time loses the turn and the next player calls; there is nothing to choose any more. The turn timer can be off in online rooms. Tested with the rules, with live rooms of 2 to 8 players round by round, on one phone, and against computers: all passed. The pages were looked at in a browser at phone size, not on Android. Where the tables below speak of 48 cards, open cards or other rules for the clock, they describe the version of that day.
+
+## 26 December 2026: what has changed since, and how it was tested
+
+Everything below this section is from 25 December. On the 26th the cards got stars and dots for strong and weak stats, and a card looked at alone is larger on a phone lying sideways. The rules, the 200 cards and the computers are the same. **This is in the code only: there is no build with it, and it wasn't tried on Android or on a real phone.**
+
+| Tested | Result | How |
+|---|---|---|
+| The rules are as before | Passed | 48 whole matches under the eyes of the referee, 12,604 comparisons, 213 ties: no wrong winner |
+| Stars and dots | Passed | By the same rule as in Cricket Cards, where every one is counted again in a test |
+| Names, stars and numbers have room | Passed | All 200 cards in English, Tamil and Hindi, upright (360 points wide) and sideways (740 × 360): at least 7.8 points between a name and its number. Before, some of them touched. |
+| Computers play at their usual pace | Passed | No reading time in this game |
+| A whole match on the screen | Passed | In a browser at phone size against 3 computers |
+| All automatic tests | Passed | 818 of 818 |
+| Android, iPhone, real phones | **Not run** | No build was wanted |
+
 ## Test cases
 
 | # | Tested | Result | How |

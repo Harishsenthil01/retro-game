@@ -18,6 +18,7 @@ export default function CricketCredits() {
           <T v="h2">{tr('cricket.credits.figures')}</T>
           <T v="muted">{tr('cricket.credits.ipl')}</T>
           <T v="muted">{tr('cricket.credits.odi')}</T>
+          <T v="muted">{tr('cricket.credits.few')}</T>
           <Pressable onPress={() => openPage('https://cricsheet.org')} accessibilityRole="link" hitSlop={8}><T v="small" style={{ color: GROUND.c.link }}>{tr('cricket.credits.sheet')}</T></Pressable>
         </Panel>
       )}

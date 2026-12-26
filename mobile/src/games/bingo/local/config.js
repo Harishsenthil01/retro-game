@@ -28,7 +28,7 @@ export const LIMITS = {
 export const PACE = {
   startMs: 6600, // everyone gets a sheet, the numbers are written in, and the pencil picks who starts
   callMs: 2300, // the number goes to the top and is crossed out on every sheet
-  lineMs: 1100, // more when somebody completes a line
+  lineMs: 900, // more from the first call on that can complete a line
   winMs: 3200, // and more when that is the last one
   graceMs: 800, // after the clock reaches zero: online, a tap made just in time may still be on its way
 };

@@ -113,7 +113,7 @@ export default function ConfigEditor({ value: cfg, onChange, meta, minPlayers = 
               <View style={[st.ruleIcon, on && { backgroundColor: C.gold2 }]}><Icon size={18} color={on ? C.goldInk : C.gold2} /></View>
               <View style={{ flex: 1 }}>
                 <T v="bold">{tr(`raja.wrong.${key}`, undefined, r.label)}</T>
-                <T v="small">{tr(`raja.wrong.${key}.text`, undefined, r.description)}</T>
+                <T v="small">{tr(`raja.wrong.${key}.text`, { money: money(cfg.penaltyAmount) }, r.description)}</T>
               </View>
             </Pressable>
           );

@@ -5,8 +5,10 @@ These scripts draw the pictures in `mobile/assets/`. The app doesn't use this fo
 ```bash
 node ace/faces.mjs <sharp> ace/courts ../assets/ace      # the 52 cards, their back and the emblem
 node ace/rooms.mjs <sharp> ../assets/ace                 # the felt and the wallpaper
-node bingo/make.mjs <sharp> ../assets/bingo              # the desk, the crayon and the marker
+node bingo/desk.mjs <sharp>                              # the wooden desk
+node bingo/make.mjs <sharp> ../assets/bingo              # the crayon and the marker
 node cricket/make.mjs <sharp>                            # the ground and the backs of the cards
+node raja/cards.mjs <sharp>                              # the cards of Raja Rani
 node wwe/back.mjs <sharp>                                # the back of the WWE cards, upright and lying
 node names/make.mjs <sharp> --preview <a folder>         # the names of four games as logos
 node sound/make.mjs                                      # all sounds and tunes

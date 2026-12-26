@@ -25,14 +25,6 @@ export function stakes(rounds) {
   return tr('ace.stakes.upTo', { card: cardName(last) });
 }
 
-/** The limit in a few words, or null without one. */
-export function limitLabel(config) {
-  if (config.limit === 'none') return null;
-  const cards = config.limit === 'cards';
-  const what = cards ? tr('ace.penalties', { n: config.limitCards }) : tr(`ace.rule.limitSet.${config.limitSet}`).toLowerCase();
-  return tr(`ace.limit.${config.atLimit === 'out' ? 'out' : 'ends'}${cards ? 'At' : 'With'}`, { what });
-}
-
 /** A room's rules in a few short labels. */
 export function ruleLabels(config) {
   return [
@@ -40,7 +32,6 @@ export function ruleLabels(config) {
     stakes(config.rounds),
     tr('common.upTo', { n: config.maxPlayers }),
     config.turnSeconds ? tr('common.turns', { n: config.turnSeconds }) : tr('common.noTimer'),
-    limitLabel(config) ?? tr('ace.limit.none'),
   ];
 }
 

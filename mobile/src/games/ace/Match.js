@@ -24,6 +24,7 @@ import { BoardSheet, HowSheet, LeaveSheet } from './Sheets';
 import Penalty from './Penalty';
 import Trick from './Trick';
 import { ClockKeeper, useMoments, useSeconds, useStepClock } from './clock';
+import { cardOf, heldBefore } from './Penalties';
 import { centre, tableLayout, TITLE } from './layout';
 import { playable } from './local/deck';
 import { penaltyCards, penaltyFor } from './local/penalty';
@@ -119,7 +120,7 @@ function Table({ table, W, H }) {
   const lead = leadOf(match);
   const entry = phase === 'result' ? log.at(-1) : null;
   const landed = entry && step >= 4; // the penalty card has reached the loser
-  const held = (id) => penaltyCards(match.penalties[id].filter((r) => landed || r !== entry?.round));
+  const held = (id) => penaltyCards(entry && !landed ? heldBefore(match, entry, id) : match.penalties[id]);
   const undealt = phase === 'deal' && !clock; // the very first moment: nobody has a card yet
   const has = (id) => (phase === 'deal' ? Math.round((counts[id] * (undealt ? 0 : waves)) / WAVES) : counts[id]);
   const place = (id) => (match.safe.includes(id) ? match.safe.indexOf(id) + 1 : null);
@@ -137,7 +138,7 @@ function Table({ table, W, H }) {
   const [tapped, setTapped] = useState(null);
   const chosen = tapped && tapped.turn === turn && phase === 'play' && hand?.includes(tapped.card) ? tapped.card : null;
   const mine = phase === 'play' && match.turnId === me && !table.waiting && !!hand;
-  const can = useMemo(() => (mine && seconds !== 0 ? playable(hand, lead, match.pile) : null), [mine, hand, lead, match.pile, seconds === 0]); // eslint-disable-line react-hooks/exhaustive-deps
+  const can = useMemo(() => (mine && seconds !== 0 ? playable(hand, lead) : null), [mine, hand, lead, seconds === 0]); // eslint-disable-line react-hooks/exhaustive-deps
   const spots = useRef({});
   const sent = useRef(null); // the turn a card has been sent for: a second tap in the same moment does nothing
   const play = useCallback((card) => {
@@ -162,16 +163,16 @@ function Table({ table, W, H }) {
       {clock && <ClockKeeper key={clock.key} clock={clock} />}
       <Waste rect={geo.waste} count={match.waste} />
       {others.map((id, i) => (
-        <Seat key={id} id={id} seat={geo.seats[i]} name={realName(id)} count={has(id)} cards={held(id)} fresh={landed && entry.loserId === id ? penaltyFor(round) : undefined} online={online(id)} missing={missing(id)} active={phase === 'play' && match.turnId === id} place={place(id)} out={outBy(id)} lost={losing(id)} />
+        <Seat key={id} id={id} seat={geo.seats[i]} name={realName(id)} count={has(id)} cards={held(id)} fresh={landed && entry.loserId === id ? penaltyFor(cardOf(entry)) : undefined} online={online(id)} missing={missing(id)} active={phase === 'play' && match.turnId === id} place={place(id)} out={outBy(id)} lost={losing(id)} />
       ))}
-      <Me rect={geo.me} wide={geo.wide} table={table} name={realName(me)} count={has(me)} cards={held(me)} fresh={landed && entry.loserId === me ? penaltyFor(round) : undefined} active={mine} place={place(me)} out={outBy(me)} lost={losing(me)} />
+      <Me rect={geo.me} wide={geo.wide} table={table} name={realName(me)} count={has(me)} cards={held(me)} fresh={landed && entry.loserId === me ? penaltyFor(cardOf(entry)) : undefined} active={mine} place={place(me)} out={outBy(me)} lost={losing(me)} />
 
       <Say rect={geo.say} table={table} now={now} name={name} step={step} left={phase === 'play' ? seconds : null} lead={lead} />
       <Trick table={table} geo={geo} clock={phase === 'sweep' ? clock : null} times={times} step={step} name={name} spots={spots} seatAt={seatAt} />
       <Hand rect={geo.hand} cards={undealt ? null : hand} count={undealt ? 0 : counts[me]} can={can} chosen={chosen} onPlay={play} spots={spots} deal={dealing} from={centre(geo.trick)} />
       {!!watching && phase !== 'result' && <Watching rect={geo.hand} out={outBy(me)} safe={!!place(me)} name={name(me)} />}
       {dealing && <Dealing clock={clock} times={times} geo={geo} to={everyone} />}
-      {entry && clock && !landed && <Penalty key={round} card={penaltyFor(round)} trick={geo.trick} clock={clock} to={entry.loserId === me ? geo.me : seatAt(entry.loserId)} />}
+      {entry && clock && !landed && <Penalty key={round} card={penaltyFor(cardOf(entry))} trick={geo.trick} clock={clock} to={entry.loserId === me ? geo.me : seatAt(entry.loserId)} />}
 
       {table.waiting && <Handover key={turn} table={table} geo={geo} />}
       {entry && step >= 5 && <RoundResult table={table} W={W} H={H} left={seconds} />}
