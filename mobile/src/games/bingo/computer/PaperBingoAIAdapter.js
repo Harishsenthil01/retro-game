@@ -1,6 +1,6 @@
 /**
- * How the computer plays Paper Bingo. It has a sheet of its own and sees only that one. Of the others it
- * knows how many lines they have, as everybody does.
+ * How the computer plays Paper Bingo. It has a sheet of its own and sees only that one. How far the others are it
+ * doesn't know, like everybody else.
  *
  *   easy    calls any number that is still free
  *   medium  fills up one line at a time: the one that is nearly full

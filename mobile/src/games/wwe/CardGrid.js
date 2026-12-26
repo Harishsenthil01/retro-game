@@ -7,7 +7,7 @@
  * items    what is shown;  keyOf(item);  cardOf(item) → the card
  * find     { value, onChange, label }: the search box, if there is one
  * above    what stands over the search box, below what stands under it;  empty what is there instead of cards
- * onPress(item, index), labelOf(item), roleOf(item) → { accessibilityRole, accessibilityState }
+ * onPress(item, index), onLong(item, index) when a card is held, labelOf(item), roleOf(item) → { accessibilityRole, accessibilityState }
  * over(item, width)   what the page draws on a card, such as a mark
  */
 import { memo, useCallback, useState } from 'react';
@@ -20,16 +20,16 @@ import { MiniCard, RATIO } from './Card';
 const GAP = 10;
 const WIDEST = 860;
 
-const Cell = memo(function Cell({ item, index, card, width, dim, label, role, over, onPress }) {
+const Cell = memo(function Cell({ item, index, card, width, dim, label, role, over, onPress, onLong }) {
   return (
-    <Pressable onPress={() => onPress(item, index)} accessibilityRole="button" accessibilityLabel={label} {...role} style={({ pressed }) => [{ width, height: width * RATIO, opacity: dim ? 0.42 : 1 }, pressed && { opacity: 0.75, transform: [{ scale: 0.97 }] }]}>
+    <Pressable onPress={() => onPress(item, index)} onLongPress={onLong && (() => onLong(item, index))} accessibilityRole="button" accessibilityLabel={label} {...role} style={({ pressed }) => [{ width, height: width * RATIO, opacity: dim ? 0.42 : 1 }, pressed && { opacity: 0.75, transform: [{ scale: 0.97 }] }]}>
       <MiniCard card={card} width={width} />
       {over?.(item, width)}
     </Pressable>
   );
 });
 
-export default function CardGrid({ items, keyOf, cardOf, find, above, below, empty, onPress, labelOf, roleOf, isDim, over }) {
+export default function CardGrid({ items, keyOf, cardOf, find, above, below, empty, onPress, onLong, labelOf, roleOf, isDim, over }) {
   const { width } = useWindowDimensions();
   const [top, setTop] = useState(0); // how high everything over the cards is
   const area = Math.min(width, WIDEST) - SPACE.lg * 2;
@@ -62,7 +62,7 @@ export default function CardGrid({ items, keyOf, cardOf, find, above, below, emp
         </View>
       ) : null}
       ListEmptyComponent={empty}
-      renderItem={({ item, index }) => <Cell item={item} index={index} card={cardOf(item)} width={w} dim={isDim?.(item)} label={labelOf(item)} role={roleOf?.(item)} over={over} onPress={onPress} />}
+      renderItem={({ item, index }) => <Cell item={item} index={index} card={cardOf(item)} width={w} dim={isDim?.(item)} label={labelOf(item)} role={roleOf?.(item)} over={over} onPress={onPress} onLong={onLong} />}
     />
   );
 }

@@ -6,8 +6,8 @@ import { closeSockets, connect } from './sockets.js';
 import { createApp } from '../src/app.js';
 import { FORMATS, TEAMS, played, readStat, writeStat } from '../src/games/cricket/formats.js';
 import { ORIGINALS, cardOf, deckOf } from '../src/games/cricket/players.js';
-import { begin, callStat, createMatch, viewMatch } from '../src/games/wwe/engine.js';
-import { defaultConfig } from '../src/games/wwe/config.js';
+import { begin, callStat, createMatch, marksOf, viewMatch } from '../src/games/wwe/engine.js';
+import { LIMITS, defaultConfig } from '../src/games/wwe/config.js';
 
 delete process.env.DATABASE_URL;
 const TIMING = { cricket: { dealMs: 30, revealMs: 30, cardMs: 0, graceMs: 0 } };
@@ -77,8 +77,15 @@ test('every player is there once, at most 150, with figures that can be true', (
       assert.deepEqual(Object.keys(s), f.attributes.map((a) => a.key), `${p.name}: exactly the figures of ${f.name}`);
       assert.ok(Object.values(s).every((v) => v === null || (Number.isFinite(v) && v >= 0)), `${p.name} ${f.name}: ${JSON.stringify(s)}`);
       assert.ok(s.top <= s.runs + 0.5 && (s.hundreds === 0) === (s.top < 100) && s.fifties + s.hundreds <= s.matches, `${p.name} ${f.name}: scores`);
-      assert.equal(s.wickets === 0, s.bowling === null, `${p.name} ${f.name}: a bowling average needs wickets`);
-      assert.equal(s.wickets === 0, s.best === null);
+      assert.equal(s.wickets === 0, s.best === null, `${p.name} ${f.name}: the best bowling needs a wicket`);
+      // Runs for each wicket, runs in each over and balls for each wicket: each of them follows from the other two, so a
+      // slip in one shows at once. All three are there, or none (no wicket, or too few overs to say anything).
+      const rates = [s.bowling, s.economy, s.perWicket];
+      assert.ok(rates.every((v) => v === null) || (s.wickets > 0 && rates.every((v) => v !== null)), `${p.name} ${f.name}: ${rates}`);
+      if (s.bowling !== null) assert.ok(Math.abs((s.perWicket * s.economy) / 6 / s.bowling - 1) < 0.012, `${p.name} ${f.name}: ${rates} don't fit together`);
+      assert.ok(s.hundreds * 100 + s.fifties * 50 <= s.runs && (s.average === null || s.average <= s.runs), `${p.name} ${f.name}: runs`);
+      if (f === IPL) assert.ok(s.fours * 4 + s.sixes * 6 <= s.runs && s.awards <= s.matches, `${p.name}: boundaries and awards`);
+      else assert.ok(s.fives * 5 <= s.wickets && (s.fives > 0) === (s.best !== null && Math.ceil(s.best / 1000) >= 5), `${p.name}: five-wicket hauls`);
       if (f === IPL) assert.ok(Object.hasOwn(TEAMS, r.team), p.name);
       else assert.ok(!r.team && r.cups.every((y) => y >= 1975), p.name);
     }
@@ -94,6 +101,8 @@ test('the figures are the ones printed on real cards', () => {
   const sachin = written('Sachin Tendulkar', ODI);
   assert.deepEqual([sachin.matches, sachin.runs, sachin.top, sachin.average, sachin.wickets, sachin.catches, sachin.hundreds, sachin.fifties], ['463', '18426', '200*', '44.83', '154', '140', '49', '96']);
   assert.equal(sachin.strike, 'N/A', 'nobody has it for a career that began in 1989, so nothing is made up');
+  assert.deepEqual([kohli.fours, kohli.awards, sachin.fives, sachin.perWicket], ['844', '22', '2', '52.29']);
+  assert.deepEqual(['Sunil Narine', 'Ravichandran Ashwin', 'Mohammed Shami'].map((n) => written(n, ODI).economy), ['4.12', '4.93', '5.58'], 'each of these was wrong once');
 });
 
 test('a player with both formats has two separate cards', () => {
@@ -108,7 +117,40 @@ test('each format only deals its own players', () => {
   const [ipl, odi] = ['ipl', 'odi'].map((f) => deckOf(f, ORIGINALS).cards.map((c) => c.name));
   assert.ok(ipl.includes('Vaibhav Sooryavanshi') && !odi.includes('Vaibhav Sooryavanshi'));
   assert.ok(odi.includes('Kapil Dev') && !ipl.includes('Kapil Dev'));
-  assert.ok(ipl.length >= 48 && odi.length >= 48, 'enough for the biggest match');
+  assert.ok(ipl.length >= LIMITS.maxDeck && odi.length >= LIMITS.maxDeck, 'enough for the biggest match');
+});
+
+test('a wicketkeeper with one lucky ball is no star bowler: the bowling rates need enough overs', () => {
+  for (const [name, f] of [['Adam Gilchrist', 'ipl'], ['MS Dhoni', 'odi'], ['Brian Lara', 'odi']]) {
+    const { stats } = cardOf(byName(name), f);
+    assert.ok(stats.wickets > 0 && stats.best !== null, 'the wicket is there');
+    assert.deepEqual([stats.bowling, stats.economy, stats.perWicket], [null, null, null], name);
+  }
+});
+
+test('a star where a player is good and a dot where they are weak, worked out from the figures', () => {
+  for (const f of FORMATS) {
+    const { set, cards } = deckOf(f.key, ORIGINALS);
+    const marks = marksOf(cards, set.attributes);
+    const of = (name, sign) => Object.entries(marks[cards.find((c) => c.name === name).id]).filter(([, v]) => v === sign).map(([k]) => k);
+    if (f === IPL) {
+      assert.deepEqual(of('Jasprit Bumrah', 1).filter((k) => !['matches', 'awards'].includes(k)), ['wickets', 'bowling', 'economy', 'perWicket', 'best'], 'the best at taking wickets');
+      assert.ok(['runs', 'average', 'sixes'].every((k) => of('Jasprit Bumrah', -1).includes(k)));
+      assert.ok(['runs', 'hundreds', 'fours', 'sixes'].every((k) => of('Virat Kohli', 1).includes(k)));
+    } else assert.ok(['wickets', 'economy', 'fives'].every((k) => of('Muttiah Muralitharan', 1).includes(k)) && of('Sachin Tendulkar', 1).includes('runs'));
+    let stars = 0;
+    for (const c of cards) for (const [key, mark] of Object.entries(marks[c.id])) {
+      // Counted once more, in the plain way: how many of the other cards does this figure beat?
+      const { better } = attr(f, key);
+      const others = cards.filter((x) => x !== c);
+      const beaten = others.filter((x) => x.stats[key] === null || (better === 'low' ? c.stats[key] < x.stats[key] : c.stats[key] > x.stats[key])).length / others.length;
+      assert.ok(c.stats[key] !== null, `${c.name}: N/A is neither good nor weak`);
+      assert.ok(mark === 1 ? beaten >= 0.5 : beaten <= 0.2, `${c.name}, ${key}: beats ${beaten}`);
+      if (mark === 1) stars++;
+    }
+    assert.ok(cards.filter((c) => Object.values(marks[c.id]).includes(1)).length / cards.length > 0.9, 'nearly every card has something to go by');
+    assert.ok(stars / cards.length < f.attributes.length / 3, 'and a star stays something special');
+  }
 });
 
 test('figures are read and written the same way', () => {
@@ -134,13 +176,17 @@ const duel = (format, names, stat) => {
   return names[(m.showdown.winnerId ?? 0) - 1] ?? 'tie';
 };
 
-test('every statistic is won by the right card: highest, or lowest for the bowling average and the economy', () => {
-  assert.deepEqual(FORMATS.map((f) => f.attributes.filter((a) => a.better === 'low').map((a) => a.key)), [['bowling', 'economy'], ['bowling', 'economy']]);
+test('every statistic is won by the right card: highest, or lowest for the three bowling rates', () => {
+  assert.deepEqual(FORMATS.map((f) => f.attributes.filter((a) => a.better === 'low').map((a) => a.key)), [['bowling', 'economy', 'perWicket'], ['bowling', 'economy', 'perWicket']]);
   assert.equal(duel('ipl', ['MS Dhoni', 'Virat Kohli', 'Rashid Khan'], 'runs'), 'Virat Kohli');
   assert.equal(duel('ipl', ['Virat Kohli', 'Rashid Khan', 'Mitchell Marsh'], 'economy'), 'Rashid Khan');
   assert.equal(duel('odi', ['Shane Warne', 'Glenn McGrath', 'Sachin Tendulkar'], 'bowling'), 'Glenn McGrath');
   assert.equal(duel('odi', ['Sachin Tendulkar', 'Rashid Khan', 'Shane Warne'], 'best'), 'Rashid Khan');
   assert.equal(duel('odi', ['Virat Kohli', 'Rohit Sharma', 'Sachin Tendulkar'], 'top'), 'Rohit Sharma');
+  assert.equal(duel('ipl', ['Sunil Narine', 'Kagiso Rabada', 'Shane Watson'], 'perWicket'), 'Kagiso Rabada');
+  assert.equal(duel('ipl', ['Virat Kohli', 'AB de Villiers', 'Chris Gayle'], 'awards'), 'AB de Villiers');
+  assert.equal(duel('ipl', ['Virat Kohli', 'Shikhar Dhawan', 'Chris Gayle'], 'fours'), 'Virat Kohli');
+  assert.equal(duel('odi', ['Muttiah Muralitharan', 'Waqar Younis', 'Wasim Akram'], 'fives'), 'Waqar Younis');
 });
 
 test('a card without a figure can’t win with it, and the player can’t call it', () => {
@@ -304,6 +350,23 @@ test('the format is chosen for the whole room, and only by the host', async () =
   assert.equal((await players[1].emit('cricket:config', { config: { setId: IPL.id } })).ok, false);
   assert.ok((await players[0].emit('cricket:config', { config: { setId: IPL.id } })).ok);
   await until(() => players[1].state.set.name === 'IPL', 'the new format');
-  assert.match((await players[0].emit('cricket:config', { config: { setId: 7 } })).error, /Choose IPL or ODI/);
+  assert.match((await players[0].emit('cricket:config', { config: { setId: 7 } })).error, /card set was not found/);
+  close(players);
+});
+
+test('a match has 52 cards, and nobody can have the top cards opened', async () => {
+  const players = await room(3, { setId: IPL.id, openCards: true });
+  const [host] = players;
+  assert.deepEqual([host.state.config.openCards, host.state.config.cardLimit], [undefined, 0]);
+  assert.equal((await host.emit('cricket:config', { config: { cardLimit: 53 } })).error, 'A match uses 4 to 52 cards.');
+  assert.ok((await host.emit('cricket:config', { config: { openCards: true, cardLimit: 0 } })).ok);
+  assert.equal(host.state.config.openCards, undefined);
+  const meta = (await api('/meta')).body.games.cricket;
+  assert.deepEqual(meta.limits, LIMITS, 'the same as in WWE Cards');
+  assert.ok((await host.emit('cricket:start')).ok);
+  await until(() => players.every((p) => p.state.match?.phase === 'choose'), 'for the first call');
+  assert.equal(host.state.match.total, 52);
+  for (const p of players) assert.deepEqual(Object.keys(p.state.match.cards), [String(p.id)], 'only your own card');
+  assert.ok(Object.values(host.state.match.cards[host.id].marks).every((v) => v === 1 || v === -1), 'with its stars and dots');
   close(players);
 });

@@ -1,11 +1,12 @@
 import { useCallback, useMemo, useState } from 'react';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Plus, Search, WifiOff } from 'lucide-react-native';
 import { formatName } from '../../../games/cricket/figures';
 import { FORMATS } from '../../../games/cricket/local/formats';
 import { ORIGINALS, cardOf } from '../../../games/cricket/local/players';
 import CardGrid from '../../../games/wwe/CardGrid';
 import { CreditsButton } from '../../../games/wwe/CreditsPage';
+import { marked } from '../../../games/wwe/Mark';
 import Viewer from '../../../games/wwe/Viewer';
 import { Btn, Chip, Empty, Header, Notice, Page, Row, T } from '../../../kit';
 import { cachedApi } from '../../../lib/cachedApi';
@@ -21,14 +22,17 @@ const isOff = (p) => !p.enabled || FORMATS.every((f) => !p[f.key]?.enabled);
 export default function Players() {
   useLanguage();
   const [data, setData] = useState(APP);
-  const [show, setShow] = useState('all'); // all | ipl | odi | off
+  const { show: first } = useLocalSearchParams(); // the format that was opened (sets.js)
+  const [show, setShow] = useState(FORMATS.some((f) => f.key === first) ? first : 'all'); // all | ipl | odi | off
   const [find, setFind] = useState('');
   const [view, setView] = useState(null);
   useFocusEffect(useCallback(() => { cachedApi('/cricket/players').then((d) => d.players && setData(d)).catch(() => {}); }, []));
   const { players, admin, most, offlineAt } = data;
 
   // Every card is made once for each choice at the top, so that typing in the search box only leaves some of them out.
-  const all = useMemo(() => players.filter((p) => (show === 'off' ? isOff(p) : show === 'all' || p[show])).map((p) => ({ player: p, card: cardOf(p, show === 'ipl' || show === 'odi' ? show : p.ipl ? 'ipl' : 'odi') })), [players, show]);
+  // What a card is good and weak at is seen against everybody in its format.
+  const cardsOf = useMemo(() => Object.fromEntries(FORMATS.map((f) => [f.key, new Map(marked(players.filter((p) => p[f.key]).map((p) => cardOf(p, f.key)), f.attributes).map((card) => [card.id, card]))])), [players]);
+  const all = useMemo(() => players.filter((p) => (show === 'off' ? isOff(p) : show === 'all' || p[show])).map((p) => ({ player: p, card: cardsOf[show === 'ipl' || show === 'odi' ? show : p.ipl ? 'ipl' : 'odi'].get(p.id) })), [players, show, cardsOf]);
   const cards = useMemo(() => {
     const q = find.trim().toLowerCase();
     return q ? all.filter(({ player: p }) => [p.name, p.country, p.ipl?.team].some((x) => x?.toLowerCase().includes(q))) : all;

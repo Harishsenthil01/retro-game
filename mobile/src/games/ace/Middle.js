@@ -108,12 +108,7 @@ function news({ table, name, step, lead, late }) {
   /** On one phone it says whose turn it is: "Asha: play a spade". */
   const order = (what, params) => say(local ? `${what}.local` : what, { name: name(me), ...params });
   const has = lead && match.hand?.some((card) => card.endsWith(lead));
-  if (!lead) {
-    // After a cut the cards just taken wait one turn (see playable() in local/deck.js).
-    const { pile = [], hand } = match;
-    const any = !pile.length ? 'any' : hand?.some((card) => !pile.includes(card)) ? 'rest' : 'rest.only';
-    return { key, big: local ? say('leads', { name: name(me) }) : say('youLead'), short: local ? name(me) : undefined, small: say(any), good: true };
-  }
+  if (!lead) return { key, big: local ? say('leads', { name: name(me) }) : say('youLead'), short: local ? name(me) : undefined, small: say('any'), good: true };
   if (has) return { key, big: order('play', { suit: one }), short: say('play', { suit: one }), small: led, suit: lead, good: true };
   const none = say('no', { suit: manyOf(lead) });
   if (match.lap === 1) return { key, big: order('any'), short: say('any'), small: none, suit: lead, good: true };

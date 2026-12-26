@@ -21,6 +21,9 @@
  *   done(match)
  *   out(match, id)       the player can only watch the others now
  *   shown(match)         how long the table still needs to show the last move, in ms: no computer plays before that
+ *   read(match, id)      what the player should have time to read before a computer plays, such as the card they have just
+ *                        got: anything that tells one from the next, or null. Without it computers play straight away
+ *   readMs               that time. It is the same on every level and with every clock
  *   pause(match)         true where skip() should stop, such as the result of a round
  *   end(match)           stop now; false if nothing has been played yet
  *   won(match, id)       after the end: is this player the winner, or one of them
@@ -34,6 +37,8 @@ import { DEFAULT_SPEED } from './AIDifficultyManager.js';
 import { createComputers, ME } from './AIPlayerFactory.js';
 import { ComputerPlayerManager } from './ComputerPlayerManager.js';
 
+const READ_THEN = 900; // ms from the end of the reading time to the computer's move: your card makes way for its
+
 export function createSoloMatch(game) {
   /**
    * The match on the table, or null:
@@ -41,6 +46,8 @@ export function createSoloMatch(game) {
    *   memory  what the computers have noticed
    *   held    paused: nobody's clock runs and no computer plays
    *   left    what was left on the player's clock when it was paused, in ms
+   *   read    what the player has had time to read
+   *   reading { opened, deadline } while they have it, and no computer plays
    */
   let state = null;
   let table = null; // the same, as the screens show it
@@ -53,7 +60,7 @@ export function createSoloMatch(game) {
 
   function show() {
     // `watching`: the player has nothing more to do here than to look on.
-    table = state && { ...game.table({ ...state, me: ME, view: game.view(state.match, ME), thinking: state.held ? null : computers.thinking }), watching: !game.done(state.match) && Boolean(game.out?.(state.match, ME)) };
+    table = state && { ...game.table({ ...state, me: ME, view: game.view(state.match, ME), thinking: state.held ? null : computers.thinking }), reading: state.held ? null : state.reading ?? null, watching: !game.done(state.match) && Boolean(game.out?.(state.match, ME)) };
     listeners.forEach((l) => l());
   }
   const subscribe = (l) => {
@@ -86,6 +93,7 @@ export function createSoloMatch(game) {
     const m = state.match;
     m.deadline = null;
     m.opened = null;
+    state.reading = null;
     if (game.done(m)) return computers.stop();
     const shown = game.step(m);
     if (shown !== null) {
@@ -96,8 +104,20 @@ export function createSoloMatch(game) {
       return undefined;
     }
     const id = game.turnOf(m);
+    const watching = Boolean(game.out?.(m, ME));
+    const what = watching ? null : game.read?.(m, ME) ?? null;
+    if (id === ME) state.read = what; // on their own turn they have it in front of them, with their own clock
     if (state.held || id === null) return computers.stop();
-    if (id !== ME) return computers.turn({ id, key: m.turn, viewOf, hurry: game.out?.(m, ME), least: game.shown?.(m), act: (move) => { game.play(m, id, move); moved(); } });
+    if (id !== ME && what !== null && what !== state.read) {
+      computers.stop();
+      const full = game.readMs * times.factor;
+      const deadline = Date.now() + (state.left ?? full);
+      state.reading = { opened: deadline - full, deadline };
+      timer = setTimeout(() => { state = { ...state, read: what, left: null }; arm(); show(); }, deadline - Date.now());
+      return undefined;
+    }
+    // Whoever has had time to read has waited long enough: the computer has thought meanwhile.
+    if (id !== ME) return computers.turn({ id, key: m.turn, viewOf, hurry: watching || what !== null, least: what === null ? game.shown?.(m) : READ_THEN, act: (move) => { game.play(m, id, move); moved(); } });
     computers.stop();
     const full = game.seconds(state.config) * 1000;
     if (!full) return undefined;
@@ -149,7 +169,7 @@ export function createSoloMatch(game) {
       await writing;
       const found = await repo.activeSolo(String(owner), game.id);
       if (!found) return false;
-      seat({ ...found.state, id: found.id, held: false, left: null });
+      seat({ ...found.state, id: found.id, held: false, left: null, read: null });
     }
     arm();
     show();
@@ -203,8 +223,8 @@ export function createSoloMatch(game) {
   function hold() {
     if (!state || state.held || game.done(state.match)) return;
     const m = state.match;
-    const mine = game.step(m) === null && game.turnOf(m) === ME;
-    state = { ...state, held: true, left: mine && m.deadline ? Math.max(5000, m.deadline - Date.now()) : null };
+    const until = game.step(m) !== null ? null : game.turnOf(m) === ME ? m.deadline : state.reading?.deadline;
+    state = { ...state, held: true, left: until ? Math.max(5000, until - Date.now()) : null };
     if (game.step(m) === null) arm(); // something that is being shown just runs to its end
     show();
   }

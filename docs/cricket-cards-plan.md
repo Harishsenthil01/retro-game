@@ -4,6 +4,8 @@ Written on 25 December 2026, after reading all of WWE Cards and before building.
 
 > Later that day the match history was taken out of all games. What this plan says about history and `platform/matches.js` is now the totals in `platform/gameStore.js`.
 
+> On 26 December 2026 the user asked for changes: 52 cards instead of 48, no *Open cards*, no number on the cards, more figures (16 for IPL, 14 for ODI), stars and dots, 15 seconds to read against computers, and sets of one's own (`sets.js`). How it is now is in [README.md](../README.md#cricket-cards) and [guidelines.md](../guidelines.md).
+
 **In one line:** Cricket Cards plays with the engine, rooms, clocks and table of WWE Cards. New are the players, their figures, the cards themselves, the look, and the player manager for admins.
 
 ## Reused as it is

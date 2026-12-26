@@ -49,8 +49,8 @@ CREATE TABLE IF NOT EXISTS cricket_records (
 
 const text = (v, max) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 
-/** One format's figures as an admin has typed them: { team, years, cups, stats: { runs: '9336', top: '113*', … }, enabled }. */
-function cleanRecord({ key, attributes }, raw) {
+/** One format's figures as somebody has typed them: { team, years, cups, stats: { runs: '9336', top: '113*', … }, enabled }. */
+export function cleanRecord({ key, attributes }, raw) {
   const stats = {};
   for (const a of attributes) {
     const value = readStat(a, raw?.stats?.[a.key]);
@@ -68,7 +68,7 @@ function cleanRecord({ key, attributes }, raw) {
   return { team: team ?? null, years: text(raw?.years, 11), cups, stats, enabled };
 }
 
-function cleanPlayer(raw) {
+export function cleanPlayer(raw) {
   const name = text(raw?.name, 28);
   if (name.length < 2) throw new PlayError('Give the player a name.');
   if (!COUNTRIES.includes(raw?.country)) throw new PlayError('Choose the country.');
@@ -151,7 +151,7 @@ export async function createPlayerStore(store, { admins = [] } = {}) {
     const players = await list();
     return FORMATS.map((f) => {
       const { set, cards } = deckOf(f.key, players);
-      return { id: f.id, key: f.key, name: f.name, cards: players.filter((p) => p[f.key]).length, enabled: cards.length, attributes: set.attributes, builtIn: f.id === FORMATS[0].id };
+      return { id: f.id, key: f.key, format: f.key, name: f.name, cards: players.filter((p) => p[f.key]).length, enabled: cards.length, attributes: set.attributes, builtIn: true };
     });
   };
   const asked = (id) => {
@@ -231,14 +231,14 @@ export async function createPlayerStore(store, { admins = [] } = {}) {
       return p && { mime: p.mime, bytes: Buffer.from(p.bytes) };
     },
 
-    // ---- what a table asks for (wwe/rooms.js): here a "set of cards" is one of the two formats
+    // ---- what a table asks for (wwe/rooms.js): here a "set of cards" is one of the two formats. Sets of your own: sets.js
     async deck(id) {
       return deckOf(asked(id).key, await list());
     },
     async summary(id) {
       const { key } = asked(id);
       const { set, cards } = deckOf(key, await list());
-      return { ...set, cards: cards.length };
+      return { ...set, format: key, cards: cards.length };
     },
   };
 }

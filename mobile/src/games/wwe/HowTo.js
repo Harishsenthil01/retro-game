@@ -5,14 +5,16 @@ import { Row, T } from '../../kit';
 import { reducedMotion } from '../../lib/motion';
 import { CardBack, Flip, MiniCard, SplitCard } from './Card';
 import { howSteps } from '../../platform/howTo';
+import { Legend, marked } from './Mark';
 import Information from './Information';
 import { statName } from './labels';
 import { BUILT_IN } from './local/superstars';
 import { themed } from './skin';
 
+const ALL = marked(BUILT_IN.cards.map((card) => ({ ...card, id: card.no })), BUILT_IN.attributes);
 const SAMPLE = {
   attributes: BUILT_IN.attributes,
-  cards: ['Rey Mysterio', 'The Undertaker', 'John Cena'].map((name) => BUILT_IN.cards.find((card) => card.name === name)),
+  cards: ['Rey Mysterio', 'The Undertaker', 'John Cena'].map((name) => ALL.find((card) => card.name === name)),
   show: ['chest', 'biceps', 'rank'], // what it plays by itself until you tap
 };
 const YOU = 1;
@@ -46,6 +48,7 @@ function TryIt({ width }) {
     <View style={s.example}>
       <T v="bold">{tr('wwe.try.tap')}</T>
       <SplitCard card={CARDS[YOU]} attributes={STATS} width={width} height={width / 2.05} onPick={(key) => { setTapped(true); setStat(key); }} picked={stat} again />
+      <Legend />
       <T v="muted" style={{ marginTop: 5 }}>{attr ? tr('wwe.try.wins', { stat: statName(attr), best: tr(attr.better === 'low' ? 'wwe.low' : 'wwe.high') }) : tr('wwe.try.then')}</T>
       <Row gap={14} style={{ alignItems: 'flex-end' }}>
         {CARDS.map((card, i) => <Play key={`${card.name}${stat}`} card={card} attr={attr} owner={owner(i)} order={i} won={best === i} lost={best !== null && best !== i} width={Math.min(86, width / 4)} />)}

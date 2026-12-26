@@ -12,7 +12,7 @@ import { tap } from '../lib/haptics';
 import { tr } from '../platform/language';
 
 export const RULE_ICON = { swap: ArrowLeftRight, reshuffle: Shuffle, penalty: CircleMinus };
-const TIMERS = [0, 20, 30, 45, 60, 90];
+export const TIMERS = [0, 20, 30, 45, 60, 90]; // 0: off. The same for friends, against computers and on one phone.
 
 /** Mirrors the server's validation so problems show before saving. */
 export function configProblems(cfg, limits) {
@@ -113,7 +113,7 @@ export default function ConfigEditor({ value: cfg, onChange, meta, minPlayers = 
               <View style={[st.ruleIcon, on && { backgroundColor: C.gold2 }]}><Icon size={18} color={on ? C.goldInk : C.gold2} /></View>
               <View style={{ flex: 1 }}>
                 <T v="bold">{tr(`raja.wrong.${key}`, undefined, r.label)}</T>
-                <T v="small">{tr(`raja.wrong.${key}.text`, undefined, r.description)}</T>
+                <T v="small">{tr(`raja.wrong.${key}.text`, { money: money(cfg.penaltyAmount) }, r.description)}</T>
               </View>
             </Pressable>
           );

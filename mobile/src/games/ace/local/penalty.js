@@ -1,35 +1,36 @@
 // COPY of server/src/games/ace/penalty.js, for Pass & Play on the phone. Change it there, then run: npm run copy-rules
 // Kept in sync by server/test/engine-copy.test.js, which fails if the two ever differ.
 
-// Ace in Cards: the penalty cards. Which one a round costs depends on the number of the round alone, never
-// on the player. What happens to somebody who has collected a lot of them is up to the host.
+// Ace in Cards: the penalty cards. They move from player to player: whoever loses a round takes one, whoever wins a round
+// gets rid of one. That is the same in every match: nobody can choose it away, and nobody is ever put out for having many.
 // The app runs a copy of this file for Pass & Play: after a change, run `npm run copy-rules`.
 
-import { RANKS, SUITS, rankOf, suitOf } from './deck.js';
+import { RANKS, SUITS } from './deck.js';
 
-/** Round 1 costs the Ace of Spades, then Clubs, Diamonds and Hearts, then the four Kings, down to the Two of Hearts. */
+/** Their order: the Ace of Spades, then Clubs, Diamonds and Hearts, then the four Kings, down to the Two of Hearts. */
 export const SEQUENCE = Object.freeze(RANKS.flatMap((r) => SUITS.map((s) => r + s)));
-export const penaltyFor = (round) => SEQUENCE[round - 1];
-/** The cards behind a list of lost rounds. */
-export const penaltyCards = (rounds) => rounds.map(penaltyFor);
+/** The card with this number in the order, from 1. Matches and logs keep the numbers. */
+export const penaltyFor = (n) => SEQUENCE[n - 1];
+export const penaltyCards = (list) => list.map(penaltyFor);
 
-/** The most cards that share a rank, or a suit. */
-const most = (cards, part) => Math.max(0, ...cards.map((a) => cards.filter((b) => part(b) === part(a)).length));
 /**
- * Sets of penalty cards that can put a player out (or end the match). `held` looks at all the penalty
- * cards somebody has. A new set is one more line here.
+ * What a finished round does to the penalty cards. `penalties`: userId -> the numbers of the cards they have; it is changed.
+ *   The loser takes the first card of the order that they don't have yet. If somebody has it, it moves from there to them;
+ *   otherwise it is a new one. All other cards stay where they are.
+ *   The winner has one card less: the one that has just moved from them to the loser, or else the last one they have.
+ * Returns { card, from, back }: the loser's card, who had it before (or null), and the number the winner gave back (or null).
  */
-export const SETS = [
-  { id: 'pair', name: 'Two of a kind', desc: 'Such as two Aces.', held: (cards) => most(cards, rankOf) >= 2 },
-  { id: 'three', name: 'Three of a kind', desc: 'Such as three Aces.', held: (cards) => most(cards, rankOf) >= 3 },
-  { id: 'four', name: 'All four of a kind', desc: 'Such as all four Aces.', held: (cards) => most(cards, rankOf) >= 4 },
-  { id: 'suit', name: 'Two of the same suit', desc: 'Such as the Ace and the King of Spades.', held: (cards) => most(cards, suitOf) >= 2 },
-  { id: 'every', name: 'One of every suit', desc: 'A Spade, a Club, a Diamond and a Heart.', held: (cards) => new Set(cards.map(suitOf)).size === SUITS.length },
-];
-
-/** Whether somebody with these penalty cards has reached the limit the host set. Without a limit nobody ever does. */
-export function reachedLimit(cards, config) {
-  if (config.limit === 'cards') return cards.length >= config.limitCards;
-  if (config.limit === 'set') return SETS.find((x) => x.id === config.limitSet)?.held(cards) ?? false;
-  return false;
+export function moveCards(penalties, { winnerId, loserId }) {
+  const has = (id, n) => penalties[id].includes(n);
+  const drop = (id, n) => { penalties[id] = penalties[id].filter((x) => x !== n); };
+  const card = SEQUENCE.findIndex((_, i) => !has(loserId, i + 1)) + 1;
+  const from = Object.keys(penalties).map(Number).find((id) => has(id, card)) ?? null;
+  if (from !== null) drop(from, card);
+  penalties[loserId] = [...penalties[loserId], card].sort((a, b) => a - b);
+  let back = null;
+  if (winnerId !== null && winnerId !== loserId && winnerId !== from && penalties[winnerId].length) {
+    back = Math.max(...penalties[winnerId]);
+    drop(winnerId, back);
+  }
+  return { card, from, back };
 }

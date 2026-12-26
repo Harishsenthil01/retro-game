@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { Animated, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowRight, LogOut, Settings, UserRound, WifiOff } from 'lucide-react-native';
+import { ArrowRight, WifiOff } from 'lucide-react-native';
 import { language, tr } from '../../platform/language';
 import LanguageDropdown from '../../platform/language/LanguagePicker';
 import { useLanguage } from '../../platform/language/TranslationProvider';
@@ -14,15 +14,14 @@ import { useToast } from '../../state/toast';
 import { api } from '../../lib/api';
 import { useArrive } from '../../lib/motion';
 import { tap } from '../../lib/haptics';
-import { Avatar, Btn, IconBtn, Notice, Page, Panel, Row, T, useKit } from '../../kit';
+import { Avatar, Notice, Page, T, useKit } from '../../kit';
 import { RetroScreen } from '../../platform/Screen';
 import { Wordmark } from '../../platform/Brand';
-import SignOutSheet from '../../platform/SignOutSheet';
 import { useCurtain } from '../../platform/Curtain';
 import { openGame } from '../../platform/open';
 import { GAMES, isOn, lineOf, nameOf, playersOf } from '../../games/registry';
 
-/** The dashboard: every game, any room you're still in, and your account. Rooms are made and joined inside each game. */
+/** The dashboard: every game, and any room you're still in. Rooms are made and joined inside each game. The picture at the top leads to your profile, with the settings and signing out. */
 export default function Hub() {
   useLanguage();
   return <RetroScreen><Dashboard /></RetroScreen>;
@@ -34,7 +33,6 @@ function Dashboard() {
   const toast = useToast();
   const { width } = useWindowDimensions();
   const [rooms, setRooms] = useState({});
-  const [leaving, setLeaving] = useState(false);
 
   const refresh = useCallback(() => {
     api('/me').then((me) => setRooms(me.rooms ?? { 'raja-rani': me.activeRoom })).catch(() => {});
@@ -58,22 +56,6 @@ function Dashboard() {
           </View>
         ))}
       </View>
-
-      <Panel>
-        <Row gap={12}>
-          <Avatar name={user.username} photo={user.photo} size={44} />
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <T v="bold" fit>{user.username}</T>
-            <T v="small">{tr('account.one')}</T>
-          </View>
-          <IconBtn icon={LogOut} label={tr('account.signOut')} onPress={() => setLeaving(true)} />
-        </Row>
-        <Row>
-          <Btn title={tr('account.profile')} icon={UserRound} variant="second" flex onPress={() => router.push('/account')} />
-          <Btn title={tr('account.settings')} icon={Settings} variant="second" flex onPress={() => router.push('/settings')} />
-        </Row>
-      </Panel>
-      <SignOutSheet open={leaving} onClose={() => setLeaving(false)} />
     </Page>
   );
 }

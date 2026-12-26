@@ -5,9 +5,11 @@ import { useLanguage } from '../../../platform/language/TranslationProvider';
 import { RoleChip } from '../../../components/RoleCard';
 import { defaultConfig, LIMITS, WRONG_GUESS_RULES } from '../../../game/config';
 import { HowSheet } from '../../../games/raja-rani/HowTo';
+import { TIMERS } from '../../../components/ConfigEditor';
 import Resume from '../../../games/raja-rani/Resume';
 import { COURT, rulesFor, solo } from '../../../games/raja-rani/computer/match';
 import { Chip, Link, Option, Panel, Row, Stepper, T } from '../../../kit';
+import { money } from '../../../lib/format';
 import ComputerSetup from '../../../platform/computer/ComputerSetup';
 import { tr } from '../../../platform/language';
 
@@ -25,7 +27,7 @@ function Rules({ value, set, players }) {
           <Stepper label={tr('raja.rounds')} value={value.rounds} min={1} max={LIMITS.maxRounds} onChange={(rounds) => set({ rounds })} />
         </Row>
         <T v="bold">{tr('raja.time')}</T>
-        <View style={{ flexDirection: 'row', gap: 7 }}>{[0, 20, 30, 45, 60].map((n) => <Chip even key={n} label={n ? tr('common.sec', { n }) : tr('common.off')} on={value.turnSeconds === n} onPress={() => set({ turnSeconds: n })} />)}</View>
+        <View style={{ flexDirection: 'row', gap: 7 }}>{TIMERS.map((n) => <Chip even={n ? 1 : 1.45} key={n} label={n ? tr('common.sec', { n }) : tr('common.off')} on={value.turnSeconds === n} onPress={() => set({ turnSeconds: n })} />)}</View>
         {guests.length > 0 && (
           <View style={{ gap: 8 }}>
             <T v="small">{tr('raja.court', { n: players })}</T>
@@ -36,7 +38,8 @@ function Rules({ value, set, players }) {
       </Panel>
       <Panel>
         <T v="h2">{tr('raja.wrong')}</T>
-        <View style={{ gap: 8 }}>{Object.entries(WRONG_GUESS_RULES).map(([id, r]) => <Option key={id} name={tr(`raja.wrong.${id}`, undefined, r.label)} desc={tr(`raja.wrong.${id}.text`, undefined, r.description)} on={value.wrongGuessRule === id} onPress={() => set({ wrongGuessRule: id })} />)}</View>
+        <View style={{ gap: 8 }}>{Object.entries(WRONG_GUESS_RULES).map(([id, r]) => <Option key={id} name={tr(`raja.wrong.${id}`, undefined, r.label)} desc={tr(`raja.wrong.${id}.text`, { money: money(value.penaltyAmount) }, r.description)} on={value.wrongGuessRule === id} onPress={() => set({ wrongGuessRule: id })} />)}</View>
+        {value.wrongGuessRule === 'penalty' && <Row gap={12} style={{ justifyContent: 'space-between', alignItems: 'center' }}><View style={{ flex: 1 }}><T v="bold">{tr('raja.cfg.penalty')}</T><T v="small">{tr('raja.cfg.penalty.text')}</T></View><Stepper label={tr('raja.cfg.penalty')} value={value.penaltyAmount} min={0} max={5000} step={50} format={money} onChange={(penaltyAmount) => set({ penaltyAmount })} /></Row>}
       </Panel>
     </>
   );

@@ -17,7 +17,7 @@ import { MissingTag } from '../../platform/missing/Missing';
 import { said } from '../../platform/language';
 
 export default function Lobby({ table }) {
-  const { gameId, base, c, f, s, tr } = useLook();
+  const { gameId, base, parts, c, f, s, tr } = useLook();
   const { send, game, connected } = useWwe();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
@@ -111,7 +111,9 @@ export default function Lobby({ table }) {
 
       <Panel>
         <Row style={{ justifyContent: 'space-between' }}>
-          <T v="h2" style={{ flex: 1 }} numberOfLines={2}>{said(table.set.name)}</T>
+          <T v="h2" style={{ flexShrink: 1 }} numberOfLines={2}>{said(table.set.name)}</T>
+          {parts.Tag && <parts.Tag set={table.set} />}
+          <View style={{ flex: 1 }} />
           {isHost && <Link title={tr('wwe.lobby.rules')} icon={SlidersHorizontal} onPress={() => router.push(`${base}/create?room=${code}`)} />}
         </Row>
         <View style={s.rules}>

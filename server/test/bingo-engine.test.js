@@ -304,7 +304,13 @@ test('a player is only ever sent their own sheet, and the winner’s when it is 
         }
         const text = JSON.stringify({ ...view, called: null }); // the called numbers are public, and could match by chance
         for (const id of ids) if (!allowed.includes(String(match.grids[id]))) assert.ok(!text.includes(match.grids[id].slice(0, 5).join()), 'part of a hidden sheet');
-        if (match.last) for (const n of Object.values(view.last.gained)) assert.equal(typeof n, 'number', 'only how many lines, not which');
+        // How far the others are is nobody's business before the end: no count, no hint of a new line.
+        const over = match.phase === 'done';
+        for (const id of ids) assert.equal(view.progress[id], over || id === me ? match.lines[id].length : 0);
+        if (match.last) {
+          assert.deepEqual(view.last.gained, match.last.gained[me] ? { [me]: match.last.gained[me].length } : {});
+          assert.deepEqual(view.last.mine, match.last.gained[me] ?? []);
+        }
         assert.equal(view.mine === null, me === 999);
       }
     };
@@ -389,7 +395,7 @@ test('the rules work for bigger grids too, for a game mode later on', () => {
 test('settings are cleaned: unknown rules and silly numbers are refused', () => {
   assert.deepEqual(sanitizeConfig(undefined), { config: defaultConfig(), errors: [] });
   assert.deepEqual(defaultConfig(), { name: '', mode: 'standard', maxPlayers: 5, turnSeconds: 30, tieRule: 'shared', starter: 'random' });
-  for (const bad of [{ maxPlayers: 1 }, { maxPlayers: 9 }, { maxPlayers: 'x' }, { turnSeconds: 5 }, { turnSeconds: 999 }, { tieRule: 'me' }, { starter: 'me' }, { mode: 'giant' }]) assert.equal(sanitizeConfig(bad).errors.length, 1, JSON.stringify(bad));
+  for (const bad of [{ maxPlayers: 1 }, { maxPlayers: 9 }, { maxPlayers: 'x' }, { turnSeconds: 5 }, { turnSeconds: null }, { turnSeconds: 999 }, { tieRule: 'me' }, { starter: 'me' }, { mode: 'giant' }]) assert.equal(sanitizeConfig(bad).errors.length, 1, JSON.stringify(bad));
   for (const maxPlayers of [2, 3, 4, 5, 8]) assert.equal(sanitizeConfig({ maxPlayers }).config.maxPlayers, maxPlayers);
   assert.equal(sanitizeConfig({ name: '  Friday \n  night\u200b\u202e bingo  ' }).config.name, 'Friday night bingo');
   assert.equal(sanitizeConfig({ name: 'தமிழ் பிங்கோ 🎉' }).config.name, 'தமிழ் பிங்கோ 🎉');

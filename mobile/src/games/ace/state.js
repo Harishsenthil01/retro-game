@@ -62,7 +62,7 @@ export function seatHelpers(table) {
     online: (id) => here.get(id)?.online ?? false,
     missing: (id) => here.get(id)?.missing ?? null, // not at the table just now
     isHost: table.hostId === me,
-    /** 'left' or 'limit' once somebody is out of the match, else null. */
+    /** 'left' once somebody is out of the match ('limit' in one begun with an app up to 2.1.1), else null. */
     outBy: (id) => match?.out.find((o) => o.userId === id)?.why ?? null,
   };
 }

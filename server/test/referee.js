@@ -7,16 +7,16 @@ import assert from 'node:assert/strict';
 
 const MOST = 'most';
 const LEAST = 'least';
-const CAREER = {
-  matches: MOST, runs: MOST, top: 'score', average: MOST, strike: MOST, hundreds: MOST, fifties: MOST,
-  wickets: MOST, bowling: LEAST, economy: LEAST, best: 'bowling', catches: MOST,
-};
+const BATTING = { matches: MOST, runs: MOST, top: 'score', average: MOST, strike: MOST, hundreds: MOST, fifties: MOST };
+const BOWLING = { wickets: MOST, bowling: LEAST, economy: LEAST, perWicket: LEAST, best: 'bowling' };
 /** Which value wins, in the order the stats are printed. Written out by hand on purpose, not read from the game. */
 export const WINS = {
   wwe: { rank: LEAST, fights: MOST, chest: MOST, biceps: MOST, height: MOST, weight: MOST },
-  ipl: { ...CAREER, sixes: MOST },
-  odi: Object.fromEntries(Object.entries(CAREER).filter(([stat]) => stat !== 'strike')), // most ODI cards say N/A for the strike rate, so it isn't played
+  ipl: { ...BATTING, fours: MOST, sixes: MOST, ...BOWLING, catches: MOST, awards: MOST },
+  odi: { ...Object.fromEntries(Object.entries(BATTING).filter(([stat]) => stat !== 'strike')), ...BOWLING, fives: MOST, catches: MOST }, // most ODI cards say N/A for the strike rate, so it isn't played
 };
+/** How many cards a match has, unless somebody chooses fewer. */
+export const FULL = { wwe: 52, ipl: 52, odi: 52 };
 
 /** A figure as it is printed ("200*", "5/32", 45.3) → numbers in which the better one is larger. Null for N/A. */
 export function strength(printed, how) {
@@ -53,7 +53,7 @@ export class Referee {
    * first   who was picked to start
    * card    (card id) => { name, figures: { stat: as printed, or null } }
    * wins    one of WINS
-   * rules   { tieRule, timeoutRule, nextTurn, maxRounds, openCards }
+   * rules   { tieRule, nextTurn, maxRounds }
    */
   constructor({ seats, piles, pot = [], first, card, wins, rules }) {
     Object.assign(this, { seats: [...seats], card, wins, rules, caller: first, opener: first, playing: [...seats], pot: [...pot] });
@@ -85,7 +85,7 @@ export class Referee {
     assert.ok(how, `"${stat}" is not a stat that is played here`);
     const own = this.card(this.piles[this.caller][0]);
     if (cause !== 'tie') assert.notEqual(own.figures[stat], null, `${own.name} has no ${stat}, so it can’t be called`);
-    if (cause === 'timeout') assert.ok(this.rules.timeoutRule === 'random' || this.skipped === this.playing.length - 1, 'the clock calls a stat only when the rule says so');
+    if (cause === 'timeout') assert.equal(this.skipped, this.playing.length - 1, 'the clock calls a stat only when everybody was too slow');
     const inPot = this.pot.length;
     const plays = this.playing.map((id) => { const card = this.piles[id].shift(); return { id, card, figure: this.card(card).figures[stat] }; });
     const best = (list, key) => list.filter((a) => list.every((b) => compare(strength(this.card(a.card).figures[key], this.wins[key]), strength(this.card(b.card).figures[key], this.wins[key])) >= 0));
@@ -162,18 +162,9 @@ export class Referee {
     this.lastWinner = id;
   }
 
-  /** The time is up, and the rule takes the turn or the card away. */
+  /** The time is up, and the next one calls. */
   timeIsUp() {
     const id = this.caller;
-    if (this.rules.timeoutRule === 'forfeit') {
-      this.pot.push(this.piles[id].shift());
-      this.emptyHanded();
-      if (!this.has(id)) this.playing = this.playing.filter((x) => x !== id);
-      if (this.over()) return undefined;
-      if (this.playing.length === 1) { this.unopposed(this.playing[0]); return this.newRound(); }
-      return this.open(this.after(id, this.playing));
-    }
-    assert.equal(this.rules.timeoutRule, 'pass', 'with this rule a stat is called when the time is up');
     this.skipped += 1;
     assert.ok(this.skipped < this.playing.length, 'after everybody has run out of time a stat is called');
     return this.open(this.after(id, this.playing));
@@ -263,7 +254,7 @@ export class Referee {
       assert.ok(at, `${about}: nobody else was told of this`);
       assert.deepEqual(open(m), at.moment, about);
       const mine = me in at.tops ? { [me]: at.tops[me] } : {};
-      const cards = hidden(m) ? {} : m.phase === 'choose' ? (this.rules.openCards ? at.tops : mine) : m.phase === 'reveal' ? Object.fromEntries(at.moment.shown.plays) : {};
+      const cards = hidden(m) ? {} : m.phase === 'choose' ? mine : m.phase === 'reveal' ? Object.fromEntries(at.moment.shown.plays) : {};
       assert.deepEqual(m.cards, Object.fromEntries(Object.entries(cards).map(([id, card]) => [String(id), card])), `${about}: the cards it can see`);
       const own = m.phase === 'choose' && m.callerId === me && !hidden(m);
       const has = own ? Object.keys(this.wins).filter((stat) => this.card(at.tops[me]).figures[stat] !== null) : [];

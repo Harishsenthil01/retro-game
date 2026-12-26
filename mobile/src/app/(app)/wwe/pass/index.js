@@ -8,19 +8,16 @@ import { Avatar, Btn, Empty, Field, Header, IconBtn, Link, Page, Panel, Row, She
 import Resume from '../../../../games/wwe/Resume';
 import { DeckSize, Pace } from '../../../../games/wwe/Rules';
 import { HowSheet } from '../../../../games/wwe/Sheets';
-import { localGame } from '../../../../games/wwe/local/match';
 import { themed } from '../../../../games/wwe/skin';
 import * as repo from '../../../../db/repo';
 import Fit from '../../../../lib/Fit';
 import { fail, success, tap } from '../../../../lib/haptics';
 import { useToast } from '../../../../state/toast';
 
-const { minPlayers, maxPlayers, limits } = localGame; // the same at every table of this kind
-
 /** WWE Cards on one phone: who plays, the rules, a match to finish, and what was played here before. */
 export default function PassHome() {
   const { gameId, phone, parts, base, s, tr } = useLook();
-  const { GAME, settled, startMatch, deckOf, readRules, saveRules } = phone;
+  const { GAME, settled, startMatch, deckOf, readRules, saveRules, localGame: { minPlayers, maxPlayers, limits } } = phone;
   const LAST = `${gameId}.pass.players`;
   useLanguage();
   const toast = useToast();
@@ -31,6 +28,7 @@ export default function PassHome() {
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(null);
   const [how, setHow] = useState(false);
+  const [sets, setSets] = useState(phone.firstSets);
 
   const load = useCallback(async () => {
     try {
@@ -49,7 +47,7 @@ export default function PassHome() {
       setError(e.message);
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useFocusEffect(useCallback(() => { load(); }, [load]));
+  useFocusEffect(useCallback(() => { load(); phone.allSets().then(setSets).catch(() => {}); }, [load, phone]));
 
   const setRules = (patch) => {
     const rules = { ...data.rules, ...patch };
@@ -129,9 +127,9 @@ export default function PassHome() {
 
       <Panel>
         <T v="h2">{tr('common.match')}</T>
-        {parts.Formats && <parts.Formats value={deck.id ?? phone.firstSets[0].id} sets={phone.firstSets} onChange={setFormat} />}
+        {parts.Formats && <parts.Formats value={deck.id ?? phone.firstSets[0].id} sets={sets} onChange={setFormat} />}
         <DeckSize value={rules} set={setRules} cards={deck.cards.length} limits={limits} players={Math.max(minPlayers, picked.length)} />
-        <Pace value={rules} set={setRules} local />
+        <Pace value={rules} set={setRules} />
         <Link title={tr('wwe.set.more')} icon={SlidersHorizontal} onPress={() => router.push(`${base}/pass/rules`)} />
       </Panel>
 

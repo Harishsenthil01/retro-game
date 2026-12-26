@@ -59,19 +59,19 @@ Nobody should have to zoom in. All sizes are in points and mean the size at whic
 
 **Where things stand,** upright and sideways, IPL and ODI alike:
 
-1. **A solid bar over the photo:** the badge or flag, the team or country, and on the right the format with the card's number (*IPL 31*, *ODI 13*).
+1. **A solid bar over the photo:** the badge or flag, and the team or country. No number of the card and no format: the title bar says which format is played.
 2. **The photo,** without any letters on it.
 3. **The name** on a white strip, dark on white. If it is long, it takes two lines instead of getting tiny.
 4. **The role, the years and the World Cups won** on a plain colour. What doesn't fit in readable letters is left out, from the end.
-5. **The figures** on plates of their own: the name of the figure and its value belong together. Every card of a format has the same arrangement, laid out for the longest number the format has, so a figure is always in the same place.
+5. **The figures** on plates of their own: the name of the figure and its value belong together. Every card of a format has the same arrangement, laid out for the longest number the format has, so a figure is always in the same place. A star (strong) or a dot (weak) stands behind the name of a figure; there is always room for it, so names and figures never move.
 
 **Sizes**
 
 | | At least |
 |---|---|
 | Any letter on a card that is looked at alone, on a phone 360 points wide or 740 × 360 sideways | 10 (Tamil and Hindi 9: their letters are larger at the same size) |
-| The player's name there | 12.9 |
-| Figures there | 17 upright, 22 sideways (Tamil and Hindi 14 and 19) |
+| The player's name there | 13 |
+| Figures there | 17 upright, 22 sideways (Tamil and Hindi 16 and 17) |
 
 Next to seven other cards at the table a card is only as large as a stamp. There it shows the last name (the first name for Singh, Khan and Kumar), and the value as large as fits.
 
@@ -95,8 +95,8 @@ Both games are played by the same engine, `server/src/games/wwe/engine.js`. The 
 
 **Before the match**
 
-- 2 to 8 players. Whoever opens the room is the host, chooses the rules and starts. Others join with the code. For Cricket Cards the host chooses **IPL** or **ODI / World Cup** for the whole room.
-- A match has at most 48 cards and at least 2 for each player. The deck is drawn at random: from 200 superstars, 90 IPL cards or 120 ODI cards.
+- 2 to 8 players. Whoever opens the room is the host, chooses the rules and starts. Others join with the code. For Cricket Cards the host chooses **IPL**, **ODI / World Cup** or a set of their own for the whole room.
+- A match has at most 52 cards, and at least 2 for each player. The deck is drawn at random: from 200 superstars, 90 IPL cards or 120 ODI cards.
 
 **The deal**
 
@@ -106,7 +106,7 @@ Both games are played by the same engine, `server/src/games/wwe/engine.js`. The 
 
 **A round**
 
-1. Everybody's top card is played. You see your own; the others stay face down.
+1. Everybody's top card is played. You see your own; the others stay face down. (In WWE Cards the host can have them open. Cricket Cards doesn't offer that: whoever sees a bowler knows what to call.)
 2. The player whose turn it is taps one figure of their card. One tap is the move. A figure the card doesn't have (–, N/A) can't be tapped.
 3. All top cards turn over and are compared on that figure.
 4. The best card takes them all. They go under the winner's pile: first the winner's own card, then the others in the order the players sit, then what was in the pot.
@@ -125,13 +125,15 @@ Both games are played by the same engine, `server/src/games/wwe/engine.js`. The 
 
 | Cricket Cards | Wins |
 |---|---|
-| Matches, runs, batting average, strike rate, centuries, half-centuries, wickets, catches; sixes (IPL only) | highest |
+| Matches, runs, batting average, strike rate, centuries, half-centuries, wickets, catches; fours, sixes and match awards (IPL only); five-wicket hauls (ODI only) | highest |
 | Highest score | highest; not out beats out (113* beats 113) |
-| Bowling average, economy rate | lowest |
+| Bowling average, economy rate, balls per wicket | lowest |
 | Best bowling | more wickets, then fewer runs (5/32 beats 5/40, which beats 4/10) |
 
 - **The direction is data, not code:** one line for each figure, in `server/src/games/wwe/superstars.js` (`ATTRIBUTES`) and `server/src/games/cricket/formats.js` (`FORMATS`).
 - **A card without a figure** can't be called for it and can't win with it.
+- **Bowling average, economy rate and balls per wicket need enough overs:** 10 in the IPL, 50 in ODIs, as in official records. Below that they say N/A. The wickets and the best bowling are always there.
+- **Stars and dots** (both games): a star for a value that beats at least 80 % of the other cards of the set, a dot for one that beats at most 20 %. A card without a star gets one for its best value if that beats half of them. N/A gets neither. They are worked out by `marksOf` in `engine.js` against the whole set, not only the cards that were dealt, so they give nothing away.
 - **A figure that fewer than half of a format's cards have** is printed, but not played: any number would beat every N/A. Today that is only the strike rate in ODIs.
 - **IPL and ODI never mix.** A player who has both has two cards with separate figures, from two separate lists. The label in the title bar says which one is being played.
 - **No figure is made up.** IPL figures are added up from Cricsheet's records, ODI figures come from Wikipedia and were checked against Cricsheet; what neither has says N/A. The stats of WWE Cards are sample values for play.
@@ -154,7 +156,7 @@ Both games are played by the same engine, `server/src/games/wwe/engine.js`. The 
 
 **One phone (Pass & Play).** 2 to 8 players, no internet needed. The card stays hidden and the clock stands still until its owner has taken the phone. The match is saved after every step.
 
-**Against the computer.** 1 to 7 opponents, no internet needed. They know what a person could know: their own top card and what has been played.
+**Against the computer.** 1 to 7 opponents, no internet needed. In Cricket Cards you have **15 seconds to read your new card** before one of them plays, with every clock and on every level (`mobile/src/games/cricket/match.js`). They know what a person could know: their own top card and what has been played.
 
 | Level | Calls |
 |---|---|
@@ -229,4 +231,8 @@ It should print nothing but lines about unused `eslint` comments.
 | The whole table was drawn again every second | The clock is part of the table | Cards and seats are drawn only when they change |
 | A room asked for card set number 1e308 got "Something went wrong" | The number went to the database as it was | What can't be the number of a row is "not found" (`server/src/platform/ids.js`) |
 | `npm test` sometimes failed or never ended | Six tests relied on luck or on a fast computer, and a failed one left connections open that tried to connect for ever | The tests wait for what they need, and leftover connections are closed |
+| Six bowlers had a wrong economy rate or average on their ODI card (Narine, Ashwin, Chahal, Shami, Mishra, Azharuddin) | Wikipedia's player boxes were out of date or mixed up with other formats | Corrected from Wikipedia's lists of each country's players and Cricsheet; a test checks that average, economy and balls per wicket fit together on every card |
+| Adam Gilchrist was the best bowler of the IPL | He bowled one ball, and took a wicket with it | The three bowling rates need enough overs |
+| Against computers there was no time to read a card | They played as soon as the cards had been collected | 15 seconds to read, and *Go on* |
+| In WWE Cards name and number touched on narrow cards once there was a star | The width of a name was worked out with the wrong lettering | Measured in all three languages on all 200 cards; where it is tight the star takes the place of the icon |
 | The list of superstars stuttered on Android: every picture came late | All 200 photos were kept ready, more than the graphics memory holds, so Android loaded them again for every picture | Rows are drawn three screens ahead. At most 1 picture in 100 comes late, and there are no gaps in the hardest fling |

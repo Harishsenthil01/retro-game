@@ -1,5 +1,7 @@
 # Check the work
 
+**This is the full test.** It is for when the user asks to test everything, and before a release if they want it. After a single change take only the parts that fit it.
+
 Say honestly what was checked and what wasn't. A browser can't show everything a phone does.
 
 ## 1. The tests
@@ -136,7 +138,7 @@ An APK is built only when the user asks. Until then, name what is in this sectio
 
 What to go through:
 
-- [ ] Sideways when the match starts, upright when it ends; the notch and the phone's buttons at the edges; every tap is taken.
+- [ ] Sideways when the match starts, upright when it ends (Paper Bingo is always upright); the notch and the phone's buttons at the edges; every tap is taken.
 - [ ] Android's Back button asks before leaving a match. The screen stays on during one.
 - [ ] The question for the microphone, voices in both directions, and five times leaving and coming back.
 - [ ] Pass & Play in airplane mode, with the app killed halfway and the match carried on.

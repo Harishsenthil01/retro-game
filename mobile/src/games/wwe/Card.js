@@ -21,6 +21,7 @@ import { useSkin } from './skin';
 import { ARENA, PRINT } from './theme';
 import { mix, portrait } from './portrait';
 import { statParts, statText } from './format';
+import Mark, { MARK } from './Mark';
 import { PHOTOS } from './photos';
 
 export const RATIO = 1.46;
@@ -111,7 +112,9 @@ const ICONS = [
 export const iconFor = (attr) => ICONS.find(([is]) => is.test(attr.name))?.[1] ?? Star;
 
 const blank = (value) => value === null || value === undefined;
-const nameSpan = (attr) => { const name = statName(attr).toUpperCase(); return span(name) + (scriptOf(name) ? 0 : name.length * 0.045); };
+const nameSpan = (attr) => { const name = statName(attr).toUpperCase(); return widthOf(name, F.numSemi) + (scriptOf(name) ? 0 : name.length * 0.045); };
+
+const NEXT = 5; // between an icon and the name after it
 
 /**
  * One size for every name and one for every number on a card, so it reads like a scoreboard.
@@ -123,12 +126,15 @@ function statSizes(attributes, stats, w, h) {
   const name = line ? Math.min(h * 0.42, 20) : Math.min(h * 0.27, 21);
   const icon = line ? name * 1.05 : name * 1.12;
   const value = h * (line ? 0.66 : 0.54);
-  const room = w - pad * 2 - 4;
-  const k = Math.min(1, ...attributes.map((a) => {
-    const label = line ? icon + 5 + nameSpan(a) * name : Math.max(icon, nameSpan(a) * name);
-    return room / (label + 6 + valueSpan(a, stats?.[a.key]) * value * 1.03);
+  const room = w - pad * 2 - 4 - 6 - (line ? NEXT : 0); // without the space between name and number, and that after the icon
+  const fits = (star) => Math.min(1, ...attributes.map((a) => {
+    const text = (nameSpan(a) + star) * name;
+    return room / ((line ? icon + text : Math.max(icon, text)) + valueSpan(a, stats?.[a.key]) * value * 1.03);
   }));
-  return { line, pad, name: name * Math.max(k, 0.74), icon: icon * Math.max(k, 0.74), value: value * k };
+  const both = fits(MARK); // with room for a star behind every name
+  const swap = line && both < 0.72; // too narrow for that: the star or the dot stands where the icon is
+  const k = swap ? fits(0) : both;
+  return { line, swap, pad, name: name * k, icon: icon * k, value: value * k };
 }
 
 /**
@@ -136,7 +142,7 @@ function statSizes(attributes, stats, w, h) {
  * one lifts a little as it passes, so it's plain that they can be tapped.
  * state  'picked' once it has been called, 'other' for the ones that weren't
  */
-function Stat({ attr, value, w, h, size, radius, onPick, state, order }) {
+function Stat({ attr, value, mark, w, h, size, radius, onPick, state, order }) {
   const picked = state === 'picked';
   const live = Boolean(onPick) && !blank(value);
   const Icon = iconFor(attr);
@@ -153,10 +159,14 @@ function Stat({ attr, value, w, h, size, radius, onPick, state, order }) {
     return () => loop.stop();
   }, [glow, order, live, picked]);
   const ink = picked ? '#ffffff' : PRINT.label;
+  const sign = <Mark mark={mark} size={size.swap ? size.icon : size.name} flush={size.swap} star={picked ? '#ffffff' : '#ffd23f'} dot={picked ? '#ffffff' : '#ff6b74'} />;
   const label = (
     <View style={size.line ? st.nameLine : { gap: size.name * 0.12 }}>
-      <Icon size={size.icon} color={picked ? '#ffffff' : PRINT.value} strokeWidth={2.4} />
-      <Text style={[st.label, { fontSize: size.name, lineHeight: size.name * 1.14, letterSpacing: size.name * 0.045, color: ink }]} numberOfLines={1}>{statName(attr)}</Text>
+      {size.swap && mark ? <View style={{ width: size.icon, alignItems: 'center' }}>{sign}</View> : <Icon size={size.icon} color={picked ? '#ffffff' : PRINT.value} strokeWidth={2.4} />}
+      <View style={st.marked}>
+        <Text style={[st.label, { fontSize: size.name, lineHeight: size.name * 1.14, letterSpacing: size.name * 0.045, color: ink }]} numberOfLines={1}>{statName(attr)}</Text>
+        {!size.swap && sign}
+      </View>
     </View>
   );
   const box = [st.stat, { width: w, height: h, borderRadius: radius, paddingHorizontal: size.pad, opacity: state === 'other' ? 0.36 : 1 }];
@@ -196,7 +206,7 @@ function Board({ card, attributes, w, h, cols, gap, radius, onPick, can, picked,
     <View style={{ width: w, height: h, flexDirection: 'row', flexWrap: 'wrap', gap }}>
       {attributes.map((a, i) => (
         <Stat
-          key={a.key} attr={a} value={card.stats?.[a.key]} w={(last && i >= attributes.length - last ? wide : cw) - 0.01} h={ch} size={size} radius={radius} order={i}
+          key={a.key} attr={a} value={card.stats?.[a.key]} mark={card.marks?.[a.key]} w={(last && i >= attributes.length - last ? wide : cw) - 0.01} h={ch} size={size} radius={radius} order={i}
           onPick={open(a) ? onPick : null} state={picked === a.key ? 'picked' : picked && !again ? 'other' : null}
         />
       ))}
@@ -204,7 +214,7 @@ function Board({ card, attributes, w, h, cols, gap, radius, onPick, can, picked,
   );
 }
 
-const spoken = (card, attributes) => `${card.name}. ${attributes.map((a) => `${statName(a)} ${statText(a, card.stats?.[a.key])}`).join(', ')}`;
+const spoken = (card, attributes) => `${card.name}. ${attributes.map((a) => `${statName(a)} ${statText(a, card.stats?.[a.key])}${card.marks?.[a.key] > 0 ? ` (${tr('wwe.mark.star')})` : ''}`).join(', ')}`;
 
 /**
  * The full card.
@@ -350,7 +360,8 @@ const st = StyleSheet.create({
   smallName: { fontFamily: F.card, color: PRINT.plateName, textTransform: 'uppercase', letterSpacing: 0.4, textAlign: 'center' }, // no glow: with many cards on the screen it costs more time than everything else
   plateNick: { fontFamily: F.numSemi, color: PRINT.plateNick, letterSpacing: 0.3, textAlign: 'center' },
   stat: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', overflow: 'hidden' },
-  nameLine: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  nameLine: { flexDirection: 'row', alignItems: 'center', gap: NEXT },
+  marked: { flexDirection: 'row', alignItems: 'center' },
   label: { fontFamily: F.numSemi, textTransform: 'uppercase' },
   value: { fontFamily: F.num },
   miniStat: { backgroundColor: PRINT.board, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 },

@@ -75,7 +75,6 @@ export default {
   'play.waitRound': ['Wait for the next round.', 'அடுத்த சுற்று வரை காத்திருங்கள்.', 'अगले राउंड का इंतज़ार करें।'],
   'play.nextRound': ['The next round has already started.', 'அடுத்த சுற்று ஏற்கெனவே தொடங்கிவிட்டது.', 'अगला राउंड शुरू हो चुका है।'],
   'play.card': ['You don’t have that card.', 'அந்தச் சீட்டு உங்களிடம் இல்லை.', 'वह पत्ता आपके पास नहीं है।'],
-  'play.rest': ['You have just taken that card. Play another one first.', 'அந்தச் சீட்டை இப்போதுதான் எடுத்தீர்கள். முதலில் வேறொன்றைப் போடுங்கள்.', 'वह पत्ता आपने अभी-अभी उठाया है। पहले कोई दूसरा चलें।'],
   'play.suit': ['You still have a {suit}. Play one of those.', 'உங்களிடம் இன்னும் {suit} இருக்கிறது. அதில் ஒன்றைப் போடுங்கள்.', 'आपके पास अभी {suit} है। उन्हीं में से एक चलें।'],
   'play.number': ['Pick a number from 1 to {n}.', '1 முதல் {n} வரை ஒரு எண்ணைத் தேர்ந்தெடுங்கள்.', '1 से {n} तक कोई नंबर चुनें।'],
   'play.called': ['{n} has already been called. Pick another one.', '{n} ஏற்கெனவே சொல்லப்பட்டது. வேறொன்றைத் தேர்ந்தெடுங்கள்.', '{n} पहले ही बोला जा चुका है। दूसरा चुनें।'],
@@ -175,5 +174,6 @@ export default {
   'cricket.format': ['Choose IPL or ODI / World Cup.', 'IPL அல்லது ODI / உலகக் கோப்பையைத் தேர்ந்தெடுங்கள்.', 'IPL या ODI / विश्व कप चुनें।'],
   'cricket.either': ['Give the player IPL figures, ODI figures, or both.', 'வீரருக்கு IPL எண்கள், ODI எண்கள் அல்லது இரண்டையும் கொடுங்கள்.', 'खिलाड़ी को IPL के आँकड़े, ODI के आँकड़े या दोनों दें।'],
   'cricket.most': ['There can be {n} players at most. Delete one you added to make room.', 'அதிகபட்சம் {n} வீரர்கள் இருக்கலாம். இடம் வேண்டுமானால் நீங்கள் சேர்த்த ஒருவரை நீக்குங்கள்.', 'ज़्यादा से ज़्यादा {n} खिलाड़ी हो सकते हैं। जगह बनाने के लिए अपना जोड़ा कोई खिलाड़ी हटाएँ।'],
+  'cricket.own': ['You can add up to {n} players of your own to a set. Delete one to make room.', 'ஒரு தொகுப்பில் உங்கள் சொந்த வீரர்கள் {n} பேர் வரை சேர்க்கலாம். இடம் வேண்டுமானால் ஒருவரை நீக்குங்கள்.', 'एक सेट में आप अपने {n} खिलाड़ी तक जोड़ सकते हैं। जगह के लिए किसी को हटाएँ।'],
   'cricket.fixed': ['This player comes with the game and can’t be deleted. Switch them off instead.', 'இந்த வீரர் ஆட்டத்துடன் வருபவர், நீக்க முடியாது. பதிலாக நிறுத்தி வைக்கலாம்.', 'यह खिलाड़ी गेम के साथ आता है और हटाया नहीं जा सकता। इसके बजाय इसे बंद करें।'],
 };

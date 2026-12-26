@@ -3,14 +3,15 @@ import { memo } from 'react';
 import { Image, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient as SvgGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
-import { Check } from 'lucide-react-native';
+import { router } from 'expo-router';
+import { Check, Layers } from 'lucide-react-native';
 import Text from '../../lib/Text';
 import Fit from '../../lib/Fit';
 import { tap } from '../../lib/haptics';
-import { Row, T } from '../../kit';
-import { tr } from '../../platform/language';
-import { Mark } from './Card';
-import { formatKey, formatName } from './figures';
+import { Link, Option, Row, T } from '../../kit';
+import { language, tr } from '../../platform/language';
+import { Badge } from './Card';
+import { formatName, formatOfSet } from './figures';
 import { CORAL, GROUND, NEON } from './theme';
 
 const { c, f } = GROUND;
@@ -84,9 +85,9 @@ const LOOKS = {
   odi: { colours: ['#2fb4ff', '#1566d6', '#161a5e'], marks: ['India', 'Australia', 'England'].map((country) => ({ art: { format: 'odi', country } })) },
 };
 
-/** What is being played, always in view: a small label in the title bar. */
-export function Tag({ setId, size = 'md' }) {
-  const key = formatKey(setId);
+/** What is being played, always in view: a small label in the title bar. `set`: a format, or a set of somebody's own. */
+export function Tag({ set, size = 'md' }) {
+  const key = formatOfSet(set);
   const big = size === 'lg';
   return (
     <View accessible accessibilityLabel={tr('cricket.format.played', { format: formatName(key) })} style={{ height: big ? 26 : 22, paddingHorizontal: big ? 11 : 8, borderRadius: 7, overflow: 'hidden', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.6)' }}>
@@ -96,11 +97,8 @@ export function Tag({ setId, size = 'md' }) {
   );
 }
 
-/**
- * IPL or ODI / World Cup: which players, figures and cards. The same choice for a room, for one phone and against the
- * computer. `sets`: the two formats with how many players can be dealt; `value`: the id of the chosen one.
- */
-export function Formats({ value, sets, onChange, title = true }) {
+/** IPL or ODI / World Cup: which players, figures and cards. `sets`: the two formats with how many players can be dealt; `value`: the id of the chosen one. */
+export function Tiles({ value, sets, onChange, title = true }) {
   const { width } = useWindowDimensions();
   const marks = title && width < 420 ? 2 : 3; // inside a panel on a narrow phone, the tick needs the room
   return (
@@ -108,8 +106,8 @@ export function Formats({ value, sets, onChange, title = true }) {
       {title && <T v="bold">{tr('cricket.format.choose')}</T>}
       <Row gap={10} style={{ alignItems: 'stretch' }}>
         {(sets ?? []).map((x) => {
-          const key = formatKey(x.id);
-          const on = formatKey(value) === key;
+          const key = x.format;
+          const on = x.id === value;
           const name = formatName(key);
           const text = tr(`cricket.format.${key}.text`, { n: x.enabled });
           return (
@@ -118,9 +116,9 @@ export function Formats({ value, sets, onChange, title = true }) {
               style={({ pressed }) => [s.format, on && { borderColor: c.gold }, pressed && { transform: [{ scale: 0.98 }] }]}
             >
               <LinearGradient colors={LOOKS[key].colours} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[StyleSheet.absoluteFill, !on && { opacity: 0.42 }]} />
-              <Row gap={5} style={!on && { opacity: 0.7 }}>{LOOKS[key].marks.slice(0, marks).map((card, i) => <Mark key={i} card={card} h={19} />)}</Row>
+              <Row gap={5} style={!on && { opacity: 0.7 }}>{LOOKS[key].marks.slice(0, marks).map((card, i) => <Badge key={i} card={card} h={19} />)}</Row>
               <View>
-                <Fit style={s.name} min={0.6}>{name}</Fit>
+                {language() === 'en' ? <Fit style={s.name} min={0.6}>{name}</Fit> : <Text style={[s.name, s.two]} numberOfLines={2}>{name}</Text>}
                 <Fit style={s.text} min={0.75}>{text}</Fit>
               </View>
               {on && <View style={s.check}><Check size={14} color={c.goldInk} strokeWidth={3.6} /></View>}
@@ -132,9 +130,37 @@ export function Formats({ value, sets, onChange, title = true }) {
   );
 }
 
+/**
+ * What to play with, the same for a room, for one phone and against the computer: first the format, then everybody in it or
+ * a card set of your own. `value`: the id of the format or of the set.
+ */
+export function Formats({ value, sets, onChange }) {
+  const all = sets ?? [];
+  const tiles = all.filter((x) => !x.mine);
+  const chosen = all.find((x) => x.id === value) ?? tiles[0];
+  const format = tiles.find((x) => x.format === chosen?.format);
+  const mine = all.filter((x) => x.mine && x.format === format?.format);
+  return (
+    <View style={{ gap: 12 }}>
+      <Tiles value={format?.id} sets={tiles} onChange={onChange} />
+      <Row style={{ justifyContent: 'space-between' }}>
+        <T v="bold">{mine.length ? tr('cricket.sets.who') : ''}</T>
+        <Link title={tr(all.some((x) => x.mine) ? 'cricket.sets.mine' : 'cricket.sets.own')} icon={Layers} onPress={() => router.push('/cricket/sets')} />
+      </Row>
+      {mine.length > 0 && (
+        <View style={{ gap: 8 }}>
+          <Option name={tr('cricket.sets.everybody', { n: format.enabled })} desc={formatName(format.format)} on={chosen === format} onPress={() => onChange(format.id)} />
+          {mine.map((x) => <Option key={x.id} name={x.name} desc={tr('common.cards', { n: x.enabled })} on={chosen === x} onPress={() => onChange(x.id)} />)}
+        </View>
+      )}
+    </View>
+  );
+}
+
 const s = StyleSheet.create({
   format: { flex: 1, minWidth: 0, minHeight: 104, justifyContent: 'space-between', gap: 10, padding: 12, borderRadius: 14, borderWidth: 2.4, borderColor: c.line2, backgroundColor: '#15153f', overflow: 'hidden' },
   name: { fontFamily: f.display, fontSize: 22, lineHeight: 26, color: '#ffffff' },
+  two: { fontSize: 17, lineHeight: 23 }, // Tamil and Hindi need two lines for the World Cup
   text: { fontFamily: f.uiBold, fontSize: 13, lineHeight: 17, color: 'rgba(255,255,255,0.92)' },
   check: { position: 'absolute', right: 9, top: 9, width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: c.gold },
 });

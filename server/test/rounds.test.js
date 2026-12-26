@@ -56,7 +56,7 @@ const VIEWS = {
     if (!match) return;
     assert.equal(add(view.counts) + view.pot, view.total, 'cards were lost or doubled');
     assert.equal(new Set([...Object.values(match.decks).flat(), ...match.pot]).size, match.total, 'one card in two places');
-    if (view.phase === 'choose' && !match.config.openCards) assert.ok(Object.keys(view.cards).every((id) => Number(id) === me), 'somebody else’s card was sent before the call');
+    if (view.phase === 'choose') assert.ok(Object.keys(view.cards).every((id) => Number(id) === me), 'somebody else’s card was sent before the call');
     if (view.phase === 'choose') assert.ok(match.decks[view.callerId].length, 'whoever has the turn has no card');
   },
   bingo({ match }, me, { match: view }) {
@@ -75,8 +75,9 @@ const VIEWS = {
     assert.ok([...cardsIn(now)].every((c) => mine.has(c)), 'somebody else’s cards were sent');
     const given = Object.values(view.penalties).flat();
     assert.equal(new Set(given).size, given.length, 'a penalty card was given twice');
-    assert.equal(given.length, log.length, 'the penalty cards don’t match the rounds');
-    for (const r of log) assert.ok(view.penalties[r.loserId].includes(r.round), 'the wrong player got a penalty card');
+    const rows = log.filter((r) => r.from === null).length - log.filter((r) => r.back !== null).length;
+    assert.equal(given.length, rows, 'the penalty cards don’t match the rounds');
+    if (log.length) assert.ok(view.penalties[log.at(-1).loserId].includes(log.at(-1).card), 'the wrong player got a penalty card');
   },
 };
 VIEWS.cricket = VIEWS.wwe;
@@ -100,7 +101,7 @@ const GAMES = {
   },
   wwe: {
     sizes: [2, 3, 5, 8],
-    config: (n) => ({ maxPlayers: n, maxRounds: 25, timeoutRule: pick(['random', 'pass', 'forfeit']), tieRule: pick(['repick', 'same', 'tied']), nextTurn: pick(['winner', 'rotate']), leftover: pick(['deal', 'pot']), openCards: chance(0.3) }),
+    config: (n) => ({ maxPlayers: n, maxRounds: 25, tieRule: pick(['repick', 'same', 'tied']), nextTurn: pick(['winner', 'rotate']), leftover: pick(['deal', 'pot']) }),
     mine: (s, me) => s.match?.phase === 'choose' && s.match.callerId === me && s.match.turn,
     move: ({ match }) => ['wwe:pick', { stat: pick(match.callable), turn: match.turn }],
     wrong: ({ match }) => (match ? ['wwe:pick', pick([{ stat: 'none', turn: match.turn }, { stat: 'rank', turn: match.turn - 1 }, {}, { stat: ['rank'], turn: null }])] : null),

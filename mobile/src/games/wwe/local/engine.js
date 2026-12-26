@@ -49,13 +49,44 @@ function nextSeat(match, from, pool) {
   return null;
 }
 
+// ---------- what a card is good at
+
+const STRONG = 0.8;
+const WEAK = 0.2;
+
+/** The share of the other cards that this card's value beats, from 0 to 1. Null if it has none. */
+function beats(card, { key, better }, cards) {
+  const mine = valueOf(card, key);
+  if (mine === null || cards.length < 2) return null;
+  const beaten = cards.filter((c) => {
+    const v = c === card ? mine : valueOf(c, key);
+    return v === null || (better === 'low' ? mine < v : mine > v);
+  }).length;
+  return beaten / (cards.length - 1);
+}
+
+/**
+ * What stands out on each card, compared with all the cards of its set: { [card id]: { [stat]: 1 or -1 } }.
+ *    1  good at it: the value beats at least four out of five other cards. A card without any such value gets it for
+ *       its best one, as long as that beats half of them, so there is something to go by at a glance
+ *   -1  weak at it: it beats at most one out of five
+ */
+export function marksOf(cards, attributes) {
+  return Object.fromEntries(cards.map((card) => {
+    const shares = attributes.map(({ key }, i) => [key, beats(card, attributes[i], cards)]).filter(([, share]) => share !== null);
+    const best = Math.max(0, ...shares.map(([, share]) => share));
+    const from = best >= STRONG ? STRONG : Math.max(best, 0.5);
+    return [card.id, Object.fromEntries(shares.filter(([, share]) => share >= from || share <= WEAK).map(([key, share]) => [key, share >= from ? 1 : -1]))];
+  }));
+}
+
 // ---------- setting up
 
 /**
  * Shuffle, deal and choose who calls first. `cards` are the enabled cards of the chosen set;
- * their values are copied in, so editing the set later never changes a running match.
+ * their values are copied in, so editing the set later never changes a running match. `limits`: those of the game.
  */
-export function createMatch({ playerIds, cards, attributes, config, rng = randomInt }) {
+export function createMatch({ playerIds, cards, attributes, config, limits = LIMITS, rng = randomInt }) {
   if (playerIds.length < LIMITS.minPlayers) throw new PlayError(`You need at least ${LIMITS.minPlayers} players to start.`);
   const usable = playable(cards, attributes);
   const need = playerIds.length * LIMITS.minCardsEach;
@@ -64,7 +95,7 @@ export function createMatch({ playerIds, cards, attributes, config, rng = random
   }
 
   // Shuffled first, then cut to size, so a big set gives a different mix of cards every match.
-  const size = Math.min(config.cardLimit || LIMITS.maxDeck, LIMITS.maxDeck);
+  const size = Math.min(config.cardLimit || limits.maxDeck, limits.maxDeck);
   const deck = shuffle(usable, rng).slice(0, Math.max(size, need));
 
   const seats = [...playerIds];
@@ -78,11 +109,12 @@ export function createMatch({ playerIds, cards, attributes, config, rng = random
     if (i < even || config.leftover === 'deal') decks[seats[(first + 1 + i) % seats.length]].push(card.id);
   });
   const pot = config.leftover === 'pot' ? deck.slice(even).map((c) => c.id) : [];
+  const marks = marksOf(usable, attributes); // against the whole set, not only against the cards that were dealt
 
   return {
     seats,
     attributes: structuredClone(attributes),
-    cards: Object.fromEntries(deck.map((c) => [c.id, structuredClone(c)])),
+    cards: Object.fromEntries(deck.map((c) => [c.id, { ...structuredClone(c), marks: marks[c.id] }])),
     total: deck.length,
     config: structuredClone(config),
     decks,
@@ -314,27 +346,12 @@ function endIfWon(match) {
 
 // ---------- when someone doesn't call
 
-/** The caller ran out of time (or is offline). Follows the host's timeout rule. */
+/** The caller ran out of time: the next player calls instead. If everybody runs out of time, a random stat of the last one is called, so that every match goes on. */
 export function timeUp(match, { cause = 'timeout', rng = randomInt } = {}) {
   if (match.phase !== 'choose') return;
   const userId = match.callerId;
-  const rule = match.config.timeoutRule;
 
-  if (rule === 'forfeit') {
-    match.pot.push(match.decks[userId].shift());
-    note(match, 'forfeit', { userId, cause });
-    markEmpty(match);
-    if (!match.decks[userId].length) match.contenders = match.contenders.filter((id) => id !== userId);
-    if (endIfWon(match)) return;
-    if (match.contenders.length === 1) {
-      // Only in a tied-players tie-break: the other player gets the pot unopposed.
-      award(match, match.contenders[0]);
-      return nextRound(match);
-    }
-    return openTurn(match, nextSeat(match, userId, match.contenders));
-  }
-
-  if (rule === 'pass' && match.passes < match.contenders.length - 1) {
+  if (match.passes < match.contenders.length - 1) {
     match.passes += 1;
     note(match, 'pass', { userId, cause });
     return openTurn(match, nextSeat(match, userId, match.contenders));
@@ -404,14 +421,13 @@ const RECENT = 8;
 
 /**
  * The match as one player may see it. Only face-up cards are ever included: during a turn that is
- * the viewer's own top card (or everyone's, if the host plays with open cards), and at the
- * showdown the cards just compared. Deck order, coming cards and hidden cards are left out for
- * everybody, their owner included.
+ * the viewer's own top card, and at the showdown the cards just compared. Deck order, coming
+ * cards and hidden cards are left out for everybody, their owner included.
  */
 export function viewMatch(match, viewerId) {
   const cards = {};
   if (match.phase === 'choose') {
-    for (const id of match.contenders) if (id === viewerId || match.config.openCards) cards[id] = topCard(match, id);
+    for (const id of match.contenders) if (id === viewerId) cards[id] = topCard(match, id);
   } else if (match.phase === 'reveal') {
     for (const p of match.showdown.plays) cards[p.userId] = match.cards[p.cardId];
   }

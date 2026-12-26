@@ -5,14 +5,11 @@
 // through. Nothing here knows about sockets or the database.
 // The app runs a copy of this file for Pass & Play: after a change, run `npm run copy-rules`.
 
-import { SETS } from './penalty.js';
-
 export const LIMITS = {
   minPlayers: 2,
   maxPlayers: 8,
   rounds: { min: 1, max: 52 }, // one penalty card each
-  turnSeconds: { min: 10, max: 120 },
-  limitCards: { min: 1, max: 12 },
+  turnSeconds: { min: 10, max: 120 }, // or 0: no clock
 };
 
 /** How long each step is shown, in ms. */
@@ -24,22 +21,9 @@ export const PACE = {
   graceMs: 800, // after the clock reaches zero: online, a tap made just in time may still be on its way
 };
 
-/** Every rule the host can choose, with the words the app shows. The first option is the default. */
-export const RULES = {
-  limit: [
-    { id: 'none', name: 'No limit', desc: 'Everyone plays every round, however many penalty cards they have.' },
-    { id: 'cards', name: 'A number of penalty cards', desc: 'You choose how many are too many.' },
-    { id: 'set', name: 'A set of penalty cards', desc: 'You choose which cards together are too many.' },
-  ],
-  atLimit: [
-    { id: 'out', name: 'That player is out', desc: 'The others play on. If only one is left, they win.' },
-    { id: 'end', name: 'The match ends', desc: 'The fewest penalty cards wins.' },
-  ],
-  limitSet: SETS.map(({ id, name, desc }) => ({ id, name, desc })),
-};
-
 export function defaultConfig() {
-  return { maxPlayers: 5, rounds: 4, turnSeconds: 20, limit: 'none', limitCards: 3, limitSet: SETS[0].id, atLimit: 'out' };
+  // `limit` is fixed: apps up to 2.1.1 look at it. There a host could set how many penalty cards put a player out; the user had that taken away.
+  return { maxPlayers: 5, rounds: 4, turnSeconds: 20, limit: 'none' };
 }
 
 export function sanitizeConfig(raw) {
@@ -55,13 +39,7 @@ export function sanitizeConfig(raw) {
   };
   number('maxPlayers', { min: LIMITS.minPlayers, max: LIMITS.maxPlayers }, `Players must be between ${LIMITS.minPlayers} and ${LIMITS.maxPlayers}.`);
   number('rounds', LIMITS.rounds, `Rounds must be between ${LIMITS.rounds.min} and ${LIMITS.rounds.max}.`);
-  number('turnSeconds', LIMITS.turnSeconds, `The turn timer must be ${LIMITS.turnSeconds.min} to ${LIMITS.turnSeconds.max} seconds.`);
-  number('limitCards', LIMITS.limitCards, `The limit must be ${LIMITS.limitCards.min} to ${LIMITS.limitCards.max} penalty cards.`);
-
-  for (const [key, options] of Object.entries(RULES)) {
-    if (src[key] === undefined) continue;
-    if (options.some((o) => o.id === src[key])) config[key] = src[key];
-    else errors.push('That rule is not available.');
-  }
+  if (src.turnSeconds === 0) config.turnSeconds = 0;
+  else number('turnSeconds', LIMITS.turnSeconds, `The turn timer must be ${LIMITS.turnSeconds.min} to ${LIMITS.turnSeconds.max} seconds.`);
   return { config, errors };
 }

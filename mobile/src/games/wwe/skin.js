@@ -10,7 +10,7 @@
  *   parts     what it draws itself instead of WWE's version: MiniCard, SplitCard, TrumpCard, CardBack, Ring, Trophy;
  *             and what only it has: Formats (instead of card sets), Tag (what is being played, always in view),
  *             none (what a card without a figure says), tall (how much higher than wide a card is where it is looked at
- *             alone), strip (how much wider than high your card may be while somebody else chooses)
+ *             alone), broad and strip (how much wider than high your card may be, on your turn and while others choose)
  *   sample    the cards of "How to play": { attributes, cards, show }
  *   credit    (card) => { artist, licence } of its photo;  confetti  the colours thrown for the winner
  *   phone     a match on one phone: what createLocalMatch() makes, its Table, readRules and saveRules, and its cards:

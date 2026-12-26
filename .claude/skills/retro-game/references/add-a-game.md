@@ -120,7 +120,7 @@ function Voice({ children }) {
 Then the entry in `mobile/src/games/registry.js`. The comment there explains each field; a game whose background runs under the notch sets `edges: true` and keeps its screens clear of it itself, as WWE's layout does. The dashboard, profile, curtain and pop-up messages pick the game up from this list.
 
 On the match screen:
-- `useSideways()` from `lib/orientation.js`, in the match only, so the lobby and the winner page stay upright.
+- `useSideways()` from `lib/orientation.js`, in the match only, so the lobby and the winner page stay upright. Leave it out for a game whose table needs the height, like Paper Bingo.
 - `<MicButton room={table} />` next to the player's own name, `<TalkBadge userId={…} />` on everyone else, `<SoundButton />` in the title bar (`kit/Voice.js`). The mic also belongs in the lobby and on the final screen.
 - Keep the screen on with `expo-keep-awake`, and let Android's back button ask before leaving.
 - Work out all places on the table in one function (like `games/wwe/layout.js`), for upright and sideways and every number of players. Things that fly between places need exact numbers. Give it a test like `server/test/bingo-table.test.js`: many screen sizes, every number of players, nothing overlaps and nothing leaves the screen.

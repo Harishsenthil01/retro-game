@@ -5,6 +5,7 @@ import { Check, ChevronRight, CircleHelp, Play, Plus, RotateCcw, Settings2, Smar
 import { useLanguage } from '../../platform/language/TranslationProvider';
 import Text from '../../lib/Text';
 import { Avatar, Btn, Chip, Empty, Field, Header, Page, Panel, Row, Sheet, Spinner, Stepper, T } from '../../components/ui';
+import { TIMERS } from '../../components/ConfigEditor';
 import { RoleChip } from '../../components/RoleCard';
 import * as repo from '../../db/repo';
 import { HowSheet } from '../../games/raja-rani/HowTo';
@@ -19,7 +20,6 @@ import { C, F } from '../../lib/theme';
 import { fail, success, tap } from '../../lib/haptics';
 import { tr } from '../../platform/language';
 
-const TIMERS = [0, 30, 45, 60];
 
 /** Pass & Play home: pick who's playing, set the rounds and rules, or carry on with the game that is waiting. */
 export default function OfflineHome() {
@@ -155,7 +155,8 @@ export default function OfflineHome() {
         <Row gap={8} style={{ flexWrap: 'wrap' }}>
           {Object.entries(localMeta.rules).map(([id, r]) => <Chip key={id} label={tr(`raja.wrong.${id}`, undefined, r.label)} on={cfg.wrongGuessRule === id} onPress={() => updateCfg({ wrongGuessRule: id })} />)}
         </Row>
-        <T v="small" style={{ marginTop: 6 }}>{tr(`raja.wrong.${cfg.wrongGuessRule}.text`, undefined, localMeta.rules[cfg.wrongGuessRule]?.description)}</T>
+        <T v="small" style={{ marginTop: 6 }}>{tr(`raja.wrong.${cfg.wrongGuessRule}.text`, { money: money(cfg.penaltyAmount) }, localMeta.rules[cfg.wrongGuessRule]?.description)}</T>
+        {cfg.wrongGuessRule === 'penalty' && <Row gap={12} style={{ justifyContent: 'space-between', alignItems: 'center', marginTop: 10 }}><View style={{ flex: 1 }}><T v="bold">{tr('raja.cfg.penalty')}</T><T v="small">{tr('raja.cfg.penalty.text')}</T></View><Stepper label={tr('raja.cfg.penalty')} value={cfg.penaltyAmount} min={0} max={5000} step={50} format={money} onChange={(penaltyAmount) => updateCfg({ penaltyAmount })} /></Row>}
         <T v="bold" style={{ marginTop: 12, marginBottom: 8 }}>{tr('raja.cfg.timer')}</T>
         <Row gap={8} style={{ flexWrap: 'wrap' }}>
           {TIMERS.map((t) => <Chip key={t} label={t ? tr('common.sec', { n: t }) : tr('common.off')} on={cfg.turnSeconds === t} onPress={() => updateCfg({ turnSeconds: t })} />)}

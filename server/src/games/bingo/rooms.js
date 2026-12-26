@@ -62,6 +62,13 @@ export class BingoRooms extends GameRooms {
       return;
     }
     const choosing = m.phase === 'choose';
+    if (choosing && !room.config.turnSeconds) {
+      // No clock: whoever has the turn may think as long as they like. Whoever isn't there still has to come back in time (platform/absence.js).
+      this.clearTimer(room, 'clock');
+      Object.assign(m, { opened: null, deadline: null });
+      room.clock = null;
+      return;
+    }
     const clock = this.stepClock(room, `${m.phase}:${m.turn}`, stepMs(m, this.timing) ?? room.config.turnSeconds * 1000, choosing ? m.callerId : null);
     m.opened = clock?.opened ?? null; // with the deadline, tells a phone that joins late how far along this step is
     m.deadline = clock?.ends ?? null;

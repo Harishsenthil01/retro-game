@@ -3,7 +3,7 @@
 
 import express from 'express';
 import { createGameStore } from '../../platform/gameStore.js';
-import { LIMITS, RULES, defaultConfig } from './config.js';
+import { LIMITS, ROOM_RULES, defaultConfig } from './config.js';
 import { CARD_LIMITS, LOOKS } from './cards.js';
 import { createCardStore } from './store.js';
 import { WweRooms } from './rooms.js';
@@ -25,7 +25,7 @@ export const wwe = {
     return {
       rooms,
       cards,
-      meta: { minPlayers: LIMITS.minPlayers, maxPlayers: LIMITS.maxPlayers, defaultConfig: defaultConfig(), rules: RULES, limits: LIMITS, cardLimits: CARD_LIMITS, looks: LOOKS },
+      meta: { minPlayers: LIMITS.minPlayers, maxPlayers: LIMITS.maxPlayers, defaultConfig: defaultConfig(), rules: ROOM_RULES, limits: LIMITS, cardLimits: CARD_LIMITS, looks: LOOKS },
 
       publicRoutes: (api, wrap) => photoRoute(api, wrap, cards.photo),
 

@@ -26,10 +26,10 @@ before(async () => {
   repo = await import(app('db/repo.js'));
   for (const id of ['raja-rani', 'wwe', 'bingo', 'ace']) G[id] = (await import(app(`games/${id}/computer/match.js`))).solo;
   // Cricket Cards is played by the same host as WWE Cards, with cards of its own for the IPL and for ODIs.
-  const { createSolo } = await import(app('games/wwe/computer/match.js'));
+  const { host } = await import(app('games/cricket/match.js'));
   const { ORIGINALS, deckOf } = await import(app('games/cricket/local/players.js'));
   for (const format of ['ipl', 'odi']) {
-    G[`cricket ${format}`] = createSolo('cricket');
+    G[`cricket ${format}`] = host;
     const { set, cards } = deckOf(format, ORIGINALS);
     decks[`cricket ${format}`] = { ...set, cards };
     RULES[`cricket ${format}`] = { ...RULES.wwe, setId: set.id };
@@ -185,7 +185,8 @@ test('ace: no computer leads a card again that has just been cut, nor into a cut
           if (next === pile.cutId && m.hands[next].length && suitOf(card) === pile.suit) {
             // Only if the next player would cut anything they could lead.
             const has = new Set(m.hands[next].map(suitOf));
-            assert.ok(legal.every((x) => !has.has(suitOf(x))), `${level} leads the suit again that was just cut`);
+            const own = legal.filter((x) => !pile.cards.includes(x));
+            assert.ok((own.length ? own : [card]).every((x) => !has.has(suitOf(x))), `${level} leads the suit again that was just cut`);
           }
           pile = null;
         }
@@ -196,6 +197,59 @@ test('ace: no computer leads a card again that has just been cut, nor into a cut
     }
     assert.ok(cuts > 60, `${level}: ${cuts} cuts`);
   }
+});
+
+test('friends, computers and one phone: the same limits and choices in every game', opts, async () => {
+  const { createApp } = await import('../src/app.js');
+  const server = await createApp({ clientDir: '/nonexistent' });
+  const games = Object.fromEntries(Object.entries(server.games).map(([id, g]) => [id, JSON.parse(JSON.stringify(g.meta))]));
+  await server.close();
+  const phone = { wwe: (await import(app('games/wwe/local/match.js'))).localGame, cricket: (await import(app('games/cricket/match.js'))).match.localGame, bingo: (await import(app('games/bingo/local/match.js'))).localGame, ace: (await import(app('games/ace/local/match.js'))).localGame };
+  assert.deepEqual(Object.keys(games).sort(), Object.keys(phone).sort());
+  for (const [id, meta] of Object.entries(games)) {
+    assert.deepEqual(meta.limits, phone[id].limits, `${id}: the limits`);
+    assert.deepEqual([meta.minPlayers, meta.maxPlayers], [phone[id].minPlayers, phone[id].maxPlayers], `${id}: the players`);
+    assert.deepEqual(meta.defaultConfig, JSON.parse(JSON.stringify(phone[id].defaultConfig)), `${id}: what is chosen at first`);
+    for (const [rule, options] of Object.entries(phone[id].rules ?? {})) assert.deepEqual(meta.rules[rule], options, `${id}: ${rule}`);
+  }
+  assert.deepEqual([games.wwe.limits.maxDeck, games.cricket.limits.maxDeck], [52, 52]);
+});
+
+test('ace: a computer goes low when somebody after it is sure to cut', opts, async () => {
+  const { AceInCardsAIAdapter } = await import(app('games/ace/computer/AceInCardsAIAdapter.js'));
+  const { strength, suitOf } = await import(app('games/ace/local/deck.js'));
+  const ai = new AceInCardsAIAdapter();
+  const seats = [1, 2, 3, 4];
+  const counts = { 1: 11, 2: 11, 3: 11, 4: 12 };
+  const at = (table, hand, more = {}) => ({ round: 1, seats, counts, last: null, phase: 'play', turnId: 2, lap: 3, turn: 9, pile: [], table, hand, ...more });
+  /** Computer 2 has seen the turn before: the Ace of Diamonds, a King, a Queen, and a heart from player 4, who has no diamonds. */
+  const seen = () => {
+    const memory = ai.memory();
+    const table = [{ userId: 1, card: 'AD' }, { userId: 2, card: 'KD' }, { userId: 3, card: 'QD' }, { userId: 4, card: '7H' }];
+    ai.observe(memory, { ...at(table, []), phase: 'sweep', turn: 8, lap: 2, last: { kind: 'cut', highId: 1, cutId: 4 } }, 2);
+    return memory;
+  };
+  const play = (view, level, memory = seen()) => ai.choose({ view, me: 2, legal: ai.legal(view, 2), memory, level, rng: Math.random });
+  for (const level of ['easy', 'medium', 'hard']) {
+    for (let i = 0; i < 25; i++) {
+      // The person leads the 8 of Diamonds. With the 4 and the 10 in the hand, the 4 lets them keep the pile.
+      assert.equal(play(at([{ userId: 1, card: '8D' }], ['JS', '9C', '10D', '4D', '3H']), level), '4D', level);
+      // They lead the 4: everything the computer has is higher, so the lowest, in case the next player has to go higher.
+      assert.equal(play(at([{ userId: 1, card: '4D' }], ['JS', '9C', 'JD', '10D', '6D', '3H']), level), '6D', level);
+    }
+    // Nobody is known to be out of clubs, so there it plays as before; and in the very first turn nobody can cut.
+    assert.equal(suitOf(play(at([{ userId: 1, card: '8C' }], ['JS', '9C', '2C', '10D']), level)), 'C');
+  }
+  // Nobody after it can cut any more: then the high card may go.
+  assert.equal(play(at([{ userId: 3, card: '8D' }, { userId: 1, card: '5D' }], ['JS', '10D', '4D'], { counts: { ...counts, 4: 0 } }), 'medium'), '10D');
+  // Counting: with one diamond left for two players somebody has to cut, also if nobody has shown it yet.
+  const memory = ai.memory();
+  memory.round = 1;
+  memory.out = ['AD', 'KD', 'QD', 'JD', '9D', '7D', '6D', '5D', '2D'];
+  assert.equal(play(at([{ userId: 1, card: '3D' }], ['JS', '10D', '8D']), 'medium', memory), '8D');
+  // Leading, on medium: a low card in the suit that player 4 cuts, because player 3 most likely has to go higher and take the pile.
+  const lead = play(at([], ['KS', '2D'], { lap: 6 }), 'medium');
+  assert.ok(strength(lead) === 1 && suitOf(lead) === 'D', lead);
 });
 
 test('a move that is not allowed changes nothing, not even with a computer waiting', opts, async () => {

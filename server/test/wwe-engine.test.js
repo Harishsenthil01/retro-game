@@ -66,14 +66,14 @@ test('too few players or cards is explained, and switched-off or blank cards are
   assert.equal(few.total, 12);
 });
 
-test('up to 8 players share at most 48 cards, a new mix from the whole set every match', () => {
+test('up to 8 players share at most 52 cards, a new mix from the whole set every match', () => {
   const seen = new Set();
   for (let i = 0; i < 40; i++) {
     const m = createMatch({ playerIds: [1, 2, 3, 4, 5, 6, 7, 8], cards: deckOf(200), attributes: ATTRS, config: config() });
-    assert.equal(m.total, 48);
+    assert.equal(m.total, 52);
     const dealt = Object.values(m.decks).flat();
-    assert.equal(new Set(dealt).size, 48, 'no card is dealt twice');
-    assert.ok(Object.values(m.decks).every((d) => d.length === 6));
+    assert.equal(new Set(dealt).size, 52, 'no card is dealt twice');
+    assert.ok(Object.values(m.decks).every((d) => d.length === 6 || d.length === 7));
     dealt.forEach((id) => seen.add(id));
   }
   assert.equal(seen.size, 200, 'every card of the set gets its turn');
@@ -81,7 +81,7 @@ test('up to 8 players share at most 48 cards, a new mix from the whole set every
   for (let n = 2; n <= 8; n++) {
     const m = createMatch({ playerIds: Array.from({ length: n }, (_, i) => i + 1), cards: deckOf(200), attributes: ATTRS, config: config() });
     const sizes = Object.values(m.decks).map((d) => d.length);
-    assert.equal(sizes.reduce((a, b) => a + b, 0), 48);
+    assert.equal(sizes.reduce((a, b) => a + b, 0), 52);
     assert.ok(Math.max(...sizes) - Math.min(...sizes) <= 1, `${n} players: ${sizes}`);
   }
 });
@@ -218,43 +218,26 @@ test('running out of cards in a tie', () => {
   assert.equal(k.showdown.decider, null);
 });
 
-test('timeout rules', () => {
+test('out of time: the next player calls, and when everybody was too slow a stat is called at random', () => {
   const decks = () => ({ 1: [card(1, 1, 50, 200), card(2, 5, 48, 210)], 2: [card(4, 2, 40, 300), card(5, 8, 49, 220)], 3: [card(7, 3, 44, 250), card(8, 7, 60, 230)] });
-  const r = table(decks());
-  timeUp(r, { rng: () => 1 });
-  assert.equal(r.phase, 'reveal');
-  assert.equal(r.showdown.stat, 'chest');
-  assert.equal(r.showdown.cause, 'timeout');
-  assert.deepEqual(r.scores[1].stats, {}, 'a random call is not the player’s own choice');
-
-  const p = table(decks(), { timeoutRule: 'pass' });
-  const turns = [p.turn];
-  timeUp(p); turns.push(p.turn);
-  assert.equal(p.callerId, 2);
-  assert.equal(p.event.kind, 'pass');
-  timeUp(p); turns.push(p.turn);
-  assert.equal(p.callerId, 3);
-  assert.equal(new Set(turns).size, 3);
-  timeUp(p);
-  assert.equal(p.phase, 'reveal', 'when everyone has run out of time a stat is called');
-
-  const f = table(decks(), { timeoutRule: 'forfeit' });
-  timeUp(f);
-  assert.equal(f.callerId, 2);
-  assert.deepEqual(f.pot, [1]);
-  assert.deepEqual(f.decks[1], [2]);
-  assert.equal(f.event.kind, 'forfeit');
-  call(f, 'weight'); // 210, 300, 250
-  assert.equal(f.showdown.collected, 4);
-  assert.equal(f.showdown.winnerId, 2);
-});
-
-test('forfeiting the last card can end the match', () => {
-  const m = table({ 1: [card(1, 1, 50, 200)], 2: [card(4, 2, 40, 300), card(5, 8, 49, 220), card(6, 9, 49, 220)] }, { timeoutRule: 'forfeit' });
-  timeUp(m);
-  assert.equal(m.phase, 'done');
-  assert.equal(m.result.winnerId, 2);
-  assert.equal(m.decks[2].length, 4);
+  // Also in a match that was begun with one of the rules there used to be.
+  for (const old of [{}, { timeoutRule: 'random' }, { timeoutRule: 'forfeit', openCards: true }]) {
+    const p = table(decks(), old);
+    const before = everyCard(p).length;
+    const turns = [p.turn];
+    timeUp(p); turns.push(p.turn);
+    assert.equal(p.callerId, 2);
+    assert.equal(p.event.kind, 'pass');
+    assert.deepEqual(p.pot, [], 'nobody loses a card for it');
+    timeUp(p); turns.push(p.turn);
+    assert.equal(p.callerId, 3);
+    assert.equal(new Set(turns).size, 3);
+    timeUp(p, { rng: () => 1 });
+    assert.equal(p.phase, 'reveal', 'so that the match goes on');
+    assert.deepEqual([p.showdown.stat, p.showdown.cause], ['chest', 'timeout']);
+    assert.deepEqual(p.scores[3].stats, {}, 'a random call is not the player’s own choice');
+    assert.equal(everyCard(p).length, before);
+  }
 });
 
 test('leaving: cards go to the pot, the turn moves on, and the last player wins', () => {
@@ -337,8 +320,8 @@ test('a round limit or the host can end it: most cards wins, equal cards share t
 });
 
 test('what each player can see: never a coming card, never a hidden one', () => {
-  for (const openCards of [false, true]) {
-    const m = createMatch({ playerIds: [1, 2, 3], cards: deckOf(30), attributes: ATTRS, config: config({ openCards }) });
+  for (const old of [{}, { openCards: true }]) { // the second: a match begun with open cards
+    const m = createMatch({ playerIds: [1, 2, 3], cards: deckOf(30), attributes: ATTRS, config: config(old) });
     assert.deepEqual(viewMatch(m, 1).cards, {}, 'nothing is shown while dealing');
     begin(m);
     for (let i = 0; i < 40 && m.phase !== 'done'; i++) {
@@ -349,7 +332,7 @@ test('what each player can see: never a coming card, never a hidden one', () => 
         assert.ok(!('decks' in v) && !text.includes('"decks"'));
         const seen = new Set(Object.values(v.cards).map((c) => c.id));
         if (m.phase === 'choose') {
-          const allowed = openCards ? m.contenders.map((id) => tops[id]) : m.contenders.includes(viewer) ? [tops[viewer]] : [];
+          const allowed = m.contenders.includes(viewer) ? [tops[viewer]] : [];
           assert.deepEqual([...seen].sort(), [...allowed].sort());
           assert.equal(v.showdown, null);
           assert.equal(v.callable.length > 0, viewer === m.callerId);
@@ -372,9 +355,9 @@ test('deck order never changes except by playing the top card and collecting at 
   let before = structuredClone(m.decks);
   for (let i = 0; i < 300 && m.phase !== 'done'; i++) {
     if (m.phase === 'choose') {
-      timeUp(m);
+      timeUp(m); // also when only the turn moves on
       for (const id of m.seats) {
-        const rest = before[id].slice(m.showdown.plays.some((p) => p.userId === id) ? 1 : 0);
+        const rest = before[id].slice(m.showdown?.plays.some((p) => p.userId === id) ? 1 : 0);
         assert.deepEqual(m.decks[id].slice(0, rest.length), rest);
       }
     } else advance(m);
@@ -392,7 +375,7 @@ test('2,000 random matches with every rule: no card is lost and every match can 
     // Few different values, so ties are common.
     if (g % 3 === 0) for (const c of cards) c.stats = { rank: 1 + Math.floor(Math.random() * 3), chest: 44 + Math.floor(Math.random() * 2), weight: 200 };
     const rules = Object.fromEntries(Object.entries(RULES).map(([k, o]) => [k, pick(o).id]));
-    const m = createMatch({ playerIds: Array.from({ length: players }, (_, i) => 100 + i), cards, attributes: ATTRS, config: config({ ...rules, openCards: g % 2 === 0 }) });
+    const m = createMatch({ playerIds: Array.from({ length: players }, (_, i) => 100 + i), cards, attributes: ATTRS, config: config(rules) });
     const ids = JSON.stringify(everyCard(m));
     begin(m);
     let steps = 0;
@@ -424,15 +407,17 @@ test('2,000 random matches with every rule: no card is lost and every match can 
 
 test('settings are cleaned: unknown rules and silly numbers are refused', () => {
   assert.deepEqual(sanitizeConfig(null), { config: defaultConfig(), errors: [] });
-  const ok = sanitizeConfig({ maxPlayers: '4', turnSeconds: 40, tieRule: 'tied', openCards: 1, cardLimit: 20, maxRounds: 50, evil: true });
+  const ok = sanitizeConfig({ maxPlayers: '4', turnSeconds: 0, tieRule: 'tied', openCards: 1, timeoutRule: 'forfeit', cardLimit: 20, maxRounds: 50, evil: true });
   assert.deepEqual(ok.errors, []);
   assert.equal(ok.config.maxPlayers, 4);
-  assert.equal(ok.config.openCards, true);
+  assert.equal(ok.config.turnSeconds, 0, 'without a clock');
+  assert.equal('openCards' in ok.config, false, 'an older app asks for open cards: there are none any more');
+  assert.equal(ok.config.timeoutRule, 'pass', 'and there is one rule for whoever is too slow');
   assert.equal('evil' in ok.config, false);
-  for (const bad of [{ maxPlayers: 9 }, { maxPlayers: 1 }, { turnSeconds: 5 }, { turnSeconds: 0 }, { tieRule: 'x' }, { timeoutRule: 'constructor' }, { cardLimit: 3 }, { cardLimit: 49 }, { maxRounds: 2 }, { setId: 'abc' }]) {
+  for (const bad of [{ maxPlayers: 9 }, { maxPlayers: 1 }, { turnSeconds: 5 }, { turnSeconds: 121 }, { tieRule: 'x' }, { nextTurn: 'constructor' }, { cardLimit: 3 }, { cardLimit: 53 }, { maxRounds: 2 }, { setId: 'abc' }]) {
     assert.ok(sanitizeConfig(bad).errors.length, JSON.stringify(bad));
   }
   assert.equal(defaultConfig().turnSeconds, 45);
   assert.equal(LIMITS.maxPlayers, 8);
-  assert.equal(LIMITS.maxDeck, 48);
+  assert.equal(LIMITS.maxDeck, 52);
 });

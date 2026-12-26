@@ -139,35 +139,32 @@ test('a match goes on after the app was closed', opts, async () => {
   assert.equal(await local.openTable(), false, 'nothing left to carry on with');
 });
 
-test('out of time: a random stat is called, or the turn moves on', opts, async () => {
+test('out of time: the turn moves on to the next player', opts, async () => {
   const players = await people('Hari', 'Ravi', 'Zoya');
   await local.startMatch({ players, rules: { ...rules, cardLimit: 24, turnSeconds: 10 }, deck });
   await local.openTable();
   await until((t) => t.waiting, 'the first turn');
   await tick(40); // much longer than a turn: it waits for the player to take the phone
   assert.ok(local.currentTable().waiting);
-  local.takePhone();
-  await until((t) => t.match.phase === 'reveal', 'the random stat');
-  assert.equal(view.match.showdown.cause, 'timeout');
-  local.closeTable();
-
-  await local.startMatch({ players, rules: { ...rules, cardLimit: 24, turnSeconds: 10, timeoutRule: 'pass' }, deck });
-  await local.openTable();
-  await until((t) => t.waiting, 'the first turn');
   const slow = view.me;
   local.takePhone();
   await until((t) => t.waiting && t.me !== slow, 'the next player');
   assert.deepEqual([view.waiting.kind, view.waiting.userId], ['pass', slow]);
+  // The others are too slow as well: then a stat is called at random.
+  for (let i = 0; i < 2; i++) { await until((t) => t.waiting, 'the next one'); local.takePhone(); await until((t) => t.waiting || t.match.phase === 'reveal', 'the end of the time'); }
+  assert.equal(view.match.showdown.cause, 'timeout');
   local.closeTable();
 });
 
-test('with open cards nobody has to take the phone first', opts, async () => {
+test('rules kept from an older app: everybody still takes the phone first, and no other card is shown', opts, async () => {
   const players = await people('Hari', 'Ravi');
-  await local.startMatch({ players, rules: { ...rules, cardLimit: 16, openCards: true }, deck });
+  await local.startMatch({ players, rules: { ...rules, cardLimit: 16, openCards: true, timeoutRule: 'forfeit' }, deck });
   await local.openTable();
-  await until((t) => t.match.phase === 'choose', 'the first turn');
-  assert.equal(view.waiting, null);
-  assert.equal(Object.keys(view.match.cards).length, 2);
+  await until((t) => t.waiting, 'the first turn');
+  assert.deepEqual(view.match.cards, {});
+  local.takePhone();
+  await until((t) => t.match.phase === 'choose' && !t.waiting, 'their card');
+  assert.deepEqual(Object.keys(view.match.cards).map(Number), [view.me]);
   assert.ok(view.match.deadline);
   local.closeTable();
   await assert.rejects(local.startMatch({ players: players.slice(0, 1), rules, deck }), /at least 2 players/);

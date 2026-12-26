@@ -7,7 +7,7 @@ import { waitingFor } from '../../platform/missing/Missing';
 import { language, tr } from '../../platform/language';
 import { StickyNote, Stroke } from './Paper';
 import { fitLabel, fitTitle } from './fit';
-import { inWords, listNames } from './labels';
+import { inWords } from './labels';
 import { CRAYONS, INK, PAPER } from './theme';
 
 const { f, c } = PAPER;
@@ -84,8 +84,8 @@ function useEvent(match, name) {
   return text;
 }
 
-/** What is happening, in a few words: { key, small, big }. Results are only told once they can be seen. */
-function news({ table, name, step, late }) {
+/** What is happening, in a few words: { key, small, big }. Results are only told once they can be seen. `onSheet`: there are no slips to tap. */
+function news({ table, name, step, late, onSheet }) {
   const { match, me, local } = table;
   const say = (key, params) => tr(`bingo.say.${key}`, params);
   const who = (id) => ({ name: name(id), you: id === me && !local });
@@ -97,21 +97,20 @@ function news({ table, name, step, late }) {
   }
   if (phase === 'called') {
     const { last } = match;
-    if (step < 4 || !Object.keys(last.gained).length) {
+    if (step < 4 || !last.mine.length) {
       const how = last.cause === 'timeout' ? 'timeout' : last.cause === 'away' ? 'away' : 'called';
       return { key: `call${last.n}`, big: inWords(last.number), small: say(how, who(last.callerId)), brief: say(`${how}.short`, { name: name(last.callerId) }) };
     }
-    const mine = local ? 0 : last.mine.length;
-    const others = Object.keys(last.gained).map(Number).filter((id) => local || id !== me);
-    if (mine) return { key: `line${last.n}`, big: mine > 1 ? say('lines', { n: mine }) : say('line'), small: others.length ? say('soDid', { names: listNames(others.map(name)) }) : inWords(last.number), good: true };
-    return { key: `line${last.n}`, big: others.length > 1 ? say('newLines') : say('theirLines', { n: last.gained[others[0]] }), small: listNames(others.map(name)) };
+    // Only your own lines are told. Whether somebody else has got one stays their secret until the end.
+    const lines = last.mine.length;
+    return { key: `line${last.n}`, big: lines > 1 ? say('lines', { n: lines }) : say('line'), small: inWords(last.number), good: true };
   }
   const mine = match.callerId === me;
   const key = `turn${match.turn}`;
   const wait = waitingFor(table.players, match.callerId, name(match.callerId));
   if (wait) return { key: `${key}wait`, big: wait.big, short: name(match.callerId), small: wait.small };
   if (late) return { key: 'late', big: tr('common.late'), small: say('late') };
-  if (mine) return { key, big: local ? tr('common.turnOf', { name: name(me) }) : tr('common.yourTurn'), short: local ? name(me) : undefined, small: say('tap'), brief: say('tap.short'), good: true };
+  if (mine) return { key, big: local ? tr('common.turnOf', { name: name(me) }) : tr('common.yourTurn'), short: local ? name(me) : undefined, small: say(onSheet ? 'tap.sheet' : 'tap'), brief: say(onSheet ? 'tap.sheet.short' : 'tap.short'), good: true };
   // Where there is little room a long name stands alone, and the line under it says what they do.
   const them = name(match.callerId);
   const thinks = table.thinking === match.callerId;
@@ -124,7 +123,7 @@ export default function Say({ geo, table, now, name, step, left }) {
   const event = useEvent(match, name);
   const mine = match.phase === 'choose' && match.callerId === me;
   useEffect(() => { if (mine) warn(); }, [mine, match.turn]);
-  const { key, big: full, small: line, short = full, brief = line, good } = news({ table, name, step, late: match.phase === 'choose' && left === 0 });
+  const { key, big: full, small: line, short = full, brief = line, good } = news({ table, name, step, late: match.phase === 'choose' && left === 0, onSheet: !geo.pad });
   const timed = match.phase === 'choose' && match.deadline !== null;
   // The words are on a strip of paper of their own, so they can be read on the wood.
   const room = say.w - 25; // less the strip's own border and margins

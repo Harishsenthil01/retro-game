@@ -156,8 +156,7 @@ export class BingoReferee {
     const { phase, turn, round, last } = this;
     return {
       phase, turn, round, seats: this.seats, callerId: this.caller, starterId: this.starter, called: [...this.called], calls: this.calls.map((c) => ({ ...c })), out: [...this.gone],
-      progress: Object.fromEntries(this.seats.map((id) => [id, this.lines[id].length])),
-      last: last && { n: last.n, number: last.number, callerId: last.callerId, cause: last.cause, winners: [...last.winners].sort((a, b) => a - b), gained: Object.fromEntries(Object.entries(last.gained).map(([id, l]) => [id, l.length])) },
+      last: last && { n: last.n, number: last.number, callerId: last.callerId, cause: last.cause, winners: [...last.winners].sort((a, b) => a - b) },
       result: this.result, word: WORDS[this.size],
     };
   }
@@ -175,7 +174,11 @@ export class BingoReferee {
         assert.deepEqual(m.mine.lines, at.lines[me], `${about}: its own lines`);
         if (m.last) assert.deepEqual(m.last.mine, at.gained[me] ?? [], `${about}: its own new lines`);
       }
-      // Of the others it says how many lines they have, never which. At the end the winners show their sheets.
+      // Nobody is told how far the others are: neither how many lines they have, nor that they have just got one. At the
+      // end everybody's lines are shown, and the sheets of the winners.
+      const told = m.phase === 'done' ? this.seats : hidden(m) ? [] : [me];
+      if (!hidden(m)) assert.deepEqual(m.progress, Object.fromEntries(this.seats.map((id) => [id, told.includes(id) ? at.lines[id].length : 0])), `${about}: how far who is`);
+      if (m.last && !hidden(m)) assert.deepEqual(m.last.gained, at.gained[me] ? { [me]: at.gained[me].length } : {}, `${about}: whose lines are new`);
       if (m.phase !== 'done') assert.equal(m.sheets, null, `${about}: a sheet of somebody else`);
       else assert.deepEqual(m.sheets, Object.fromEntries(this.result.winnerIds.map((id) => [id, { grid: this.sheets[id].rows.flat(), lines: this.lines[id] }])), `${about}: the winners’ sheets`);
     }
@@ -184,9 +187,9 @@ export class BingoReferee {
 }
 
 /** The part of a table that is the same for everybody. */
-const open = ({ phase, turn, round, seats, callerId, starterId, called, calls, out, progress, last, result, mode }) => ({
-  phase, turn, round, seats, callerId, starterId, called, calls, out: out.map((o) => o.userId), progress,
-  last: last && { n: last.n, number: last.number, callerId: last.callerId, cause: last.cause, winners: [...last.winners].sort((a, b) => a - b), gained: last.gained },
+const open = ({ phase, turn, round, seats, callerId, starterId, called, calls, out, last, result, mode }) => ({
+  phase, turn, round, seats, callerId, starterId, called, calls, out: out.map((o) => o.userId),
+  last: last && { n: last.n, number: last.number, callerId: last.callerId, cause: last.cause, winners: [...last.winners].sort((a, b) => a - b) },
   result: result && { reason: result.reason, winnerIds: [...result.winnerIds].sort((a, b) => a - b), calls: result.calls, rounds: result.rounds, rows: byId(result.standings) },
   word: mode.letters,
 });

@@ -9,15 +9,15 @@ export const COLORS = ['gold', 'rose', 'teal', 'blue', 'slate', 'violet', 'orang
 
 export const WRONG_GUESS_RULES = {
   swap: {
-    label: 'Classic swap',
+    label: 'Swap cards',
     description: 'A wrong guess swaps cards: the accused takes your card and becomes the seeker. You take their hidden card.',
   },
   reshuffle: {
-    label: 'Turn reset',
+    label: 'Shuffle again',
     description: 'A wrong guess secretly reshuffles every hidden card. You keep your role and guess again.',
   },
   penalty: {
-    label: 'Penalty & retry',
+    label: 'Pay a fine',
     description: 'No swap. You lose the penalty amount for this round, the accused is cleared, and you guess again.',
   },
 };

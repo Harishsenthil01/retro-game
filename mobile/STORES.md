@@ -15,7 +15,7 @@ One code base makes both apps. This page says what is ready, what only you can d
 | | Android | iPhone and iPad |
 |---|---|---|
 | App ID | `com.rajarani.game` | `com.rajarani.game` |
-| Version | 2.1.1 (8) | 2.1.1 (8) |
+| Version | 2.2.0 (9) | 2.2.0 (9) |
 | For the store | `npm run aab` makes the bundle, signed with your key | `eas.json`, profile `production` |
 | To share directly | `npm run apk` | not possible on iPhone |
 | Newest system it is made for | Android 16 (API 36), which Google Play [has asked for since 31 August 2026](https://support.google.com/googleplay/android-developer/answer/11926878) | the newest one of the build machine |

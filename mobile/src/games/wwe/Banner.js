@@ -15,15 +15,15 @@ import { themed } from './skin';
 function Slam({ from = 1.5, children, style }) {
   const [a] = useState(() => new Animated.Value(0));
   useEffect(() => { Animated.spring(a, { toValue: 1, speed: 20, bounciness: 9, useNativeDriver: true }).start(); }, [a]);
-  return <Animated.View style={[{ opacity: a.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 1, 1] }), transform: [{ scale: a.interpolate({ inputRange: [0, 1], outputRange: [from, 1] }) }] }, style]}>{children}</Animated.View>;
+  return <Animated.View pointerEvents="none" style={[{ opacity: a.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 1, 1] }), transform: [{ scale: a.interpolate({ inputRange: [0, 1], outputRange: [from, 1] }) }] }, style]}>{children}</Animated.View>;
 }
 
 /** The time left as a number and a bar. The last ten seconds turn red, and tick in the hand of whoever has to choose. */
-function Countdown({ match, mine, left, now, slim }) {
+function Countdown({ step, mine, left, now, slim }) {
   const { c, f, s, tr } = useLook();
   const [bar] = useState(() => new Animated.Value(1));
   const [beat] = useState(() => new Animated.Value(1));
-  const { opened, deadline } = match;
+  const { opened, deadline } = step;
   useEffect(() => {
     if (!deadline || !opened) return undefined;
     const rest = Math.max(0, deadline - now());
@@ -101,7 +101,7 @@ function Call({ room, lines, small, big, color, ink, size = 27 }) {
  */
 export default function Banner({ geo, table, now, name, deal, verdict, pot, left }) {
   const { c, s, tr } = useLook();
-  const { match, me, local } = table;
+  const { match, me, local, reading } = table;
   const { banner: rect, slim } = geo;
   const mine = match.callerId === me;
   const you = (id) => id === me && !local; // round one phone it says who, not "you"
@@ -109,7 +109,8 @@ export default function Banner({ geo, table, now, name, deal, verdict, pot, left
   const yourTurn = match.phase === 'choose' && mine;
   useEffect(() => { if (yourTurn) warn(); }, [yourTurn, match.turn]);
 
-  const aside = pot > 0 && geo.potInside ? 90 : 0;
+  const potW = pot > 0 && geo.potInside ? 90 : 0;
+  const aside = potW;
   const room = rect.w - (match.phase === 'choose' ? 0 : aside);
   const size = Math.min(33, rect.h * 0.54);
   const lines = slim ? 2 : 1;
@@ -150,27 +151,27 @@ export default function Banner({ geo, table, now, name, deal, verdict, pot, left
     key = `turn${match.turn}`;
     const late = left === 0;
     const caller = name(match.callerId);
-    const thinks = table.thinking === match.callerId;
+    const thinks = Boolean(reading) || table.thinking === match.callerId; // while you read your new card, the computer takes its time
     const wait = waitingFor(table.players, match.callerId, caller);
     const who = wait ? (slim ? caller : wait.big) : mine ? (late ? tr('common.late') : local ? say('turnLocal', { name: caller }) : tr('common.yourTurn').replace('!', '')) : slim ? caller : thinks ? tr('computer.thinking.who', { name: caller }) : say('choosing', { name: caller });
-    const hint = wait ? wait.small : late ? (slim ? tr('wwe.rule.timeoutRule.random') : say('late'))
+    const hint = wait ? wait.small : late ? say('late')
       : slim ? (mine ? say('tap') : match.tieBreak ? say('tieBreak') : thinks ? tr('computer.thinking') : say('choosing.short'))
         : match.tieBreak ? say('tieFor', { cards: cards(match.pot), you: mine }) : mine ? say('tapWant') : say('wait');
     const whoSize = Math.max(slim ? 9 : 14, fit(who, room - (slim ? 62 : 96) - aside, Math.min(mine ? 29 : 24, rect.h * 0.47)));
     body = (
       <View style={[s.turn, slim && { gap: 6, paddingLeft: 10, paddingRight: 8 }, { height: rect.h - 2 }, mine ? s.mine : s.theirs]}>
-        <View style={{ flex: 1, minWidth: 0, marginRight: aside, paddingBottom: 4 }}>
+        <View style={{ flex: 1, minWidth: 0, marginRight: potW, paddingBottom: 4 }}>
           <Text style={[s.who, { fontSize: whoSize, lineHeight: whoSize * 1.12 }]} numberOfLines={1}>{who}</Text>
           {event && !slim ? <View style={s.news}><Fit style={s.newsText} min={0.7}>{event}</Fit></View> : <Fit style={s.hint} min={slim ? 0.55 : 0.8}>{hint}</Fit>}
         </View>
-        {match.deadline !== null && <Countdown match={match} mine={mine} left={left} now={now} slim={slim} />}
+        {match.deadline !== null && <Countdown step={match} mine={mine} left={left} now={now} slim={slim} />}
       </View>
     );
   }
   return (
-    <View style={{ position: 'absolute', left: rect.x, top: rect.y, width: rect.w, height: rect.h, justifyContent: 'center', zIndex: 30 }} pointerEvents="none">
+    <View style={{ position: 'absolute', left: rect.x, top: rect.y, width: rect.w, height: rect.h, justifyContent: 'center', zIndex: 30 }} pointerEvents="box-none">
       <Slam key={key} from={match.phase === 'choose' ? 1.1 : 1.5} style={match.phase !== 'choose' && aside ? { marginRight: aside } : null}>{body}</Slam>
-      {!!event && (slim || match.phase !== 'choose') && <View style={s.event}><Text style={s.eventText} numberOfLines={2} accessibilityLiveRegion="polite">{event}</Text></View>}
+      {!!event && (slim || match.phase !== 'choose') && <View pointerEvents="none" style={s.event}><Text style={s.eventText} numberOfLines={2} accessibilityLiveRegion="polite">{event}</Text></View>}
     </View>
   );
 }

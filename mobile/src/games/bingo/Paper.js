@@ -102,7 +102,7 @@ export const Notebook = memo(function Notebook() {
 /** The school desk a match is played on. */
 export const Desk = memo(function Desk() {
   return (
-    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#d3a05f' }]}>
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#4a2d1b' }]}>
       <Image source={DESK} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
     </View>
   );

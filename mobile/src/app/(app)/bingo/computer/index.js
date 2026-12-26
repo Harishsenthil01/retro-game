@@ -25,7 +25,7 @@ const Rules = ({ value, set, tell }) => (
   <>
     <Panel><Size value={value} set={set} modes={modes} /></Panel>
     <MySheet key={modeOf(value).id} mode={modeOf(value)} tell={tell} />
-    <Panel><Timer value={value} set={set} local /></Panel>
+    <Panel><Timer value={value} set={set} /></Panel>
     <MoreRules value={value} set={set} rules={rules} />
   </>
 );

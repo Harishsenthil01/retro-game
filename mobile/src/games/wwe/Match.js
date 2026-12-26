@@ -20,7 +20,6 @@ import { Dealing, WhoStarts } from './Deal';
 import { Halo, MyLine, Seat } from './Seat';
 import { HowSheet, LeaveSheet, LogSheet } from './Sheets';
 import Showdown from './Showdown';
-import Viewer from './Viewer';
 import { ClockKeeper, useMoments, useSeconds, useStepClock } from './clock';
 import { centre, tableLayout, TITLE } from './layout';
 import { dealTimes, HOLD, revealTimes, track } from './motion';
@@ -70,7 +69,7 @@ export default function Match({ table }) {
             <Text style={[s.round, narrow && { fontSize: 20, lineHeight: 23 }]}>{match.phase === 'deal' ? tr('common.newMatch') : tr('common.round', { n: match.round })}</Text>
             {!connected && <View style={s.offline}><WifiOff size={12} color={c.bad} /><Text style={{ fontFamily: f.uiBold, fontSize: 12, color: c.bad }}>{tr('wwe.reconnecting')}</Text></View>}
           </View>
-          {parts.Tag && <parts.Tag setId={table.set.id} />}
+          {parts.Tag && <parts.Tag set={table.set} />}
           <View style={{ flex: 1 }} pointerEvents="none" />
           <SoundButton size={38} />
           <IconBtn icon={CircleHelp} size={38} label={tr('common.how')} onPress={() => setHow(true)} />
@@ -99,8 +98,8 @@ function Table({ table, W, H }) {
   const people = JSON.stringify([realName(me), ...others.map(realName)]);
   const geo = useMemo(() => {
     const [mine, ...names] = JSON.parse(people);
-    return tableLayout(W, H, { names, me: mine, mic, strip: parts.strip });
-  }, [W, H, people, mic, parts.strip]);
+    return tableLayout(W, H, { names, me: mine, mic, strip: parts.strip, broad: parts.broad });
+  }, [W, H, people, mic, parts.strip, parts.broad]);
   const seatOf = useCallback((id) => (id === me ? geo.me : geo.seats[others.indexOf(id)]), [geo, me, others]);
   const pileOf = useCallback((id) => seatOf(id).pile, [seatOf]);
   const spotOf = useCallback((id) => seatOf(id).spot, [seatOf]);
@@ -135,6 +134,12 @@ function Table({ table, W, H }) {
 
   useEffect(() => { if (comparing) card(); }, [comparing, landed]); // the cards turn over, and later they go to the winner
 
+  // ---- against computers: your new card stays large for a while before one of them plays, so that you can read it
+  const { reading } = table;
+  const place = `${match.round}.${match.tieBreak}`;
+  const [readAt, setReadAt] = useState(null);
+  if (reading && readAt !== place) setReadAt(place);
+
   // ---- calling a stat: it lights up at once and the server has the last word
   const seconds = useSeconds(match.deadline, now);
   const left = phase === 'choose' ? seconds : null;
@@ -152,36 +157,25 @@ function Table({ table, W, H }) {
   const caller = phase === 'reveal' ? sd.callerId : match.callerId;
   const myTurn = phase === 'choose' && match.callerId === me;
 
-  // ---- with "Open cards" every top card lies face up, and a tap shows it large until something happens
-  const { openCards } = table.config;
-  const [viewing, setViewing] = useState(null);
-  useEffect(() => { setViewing(null); }, [match.turn, phase]);
-
   // ---- cards that aren't in a pile: before a call the caller's and your own, after it everyone's
   const mine = match.cards[me];
   const choosing = phase === 'choose' || (phase === 'reveal' && !comparing);
-  const inPlay = (id) => (phase === 'reveal' ? !landed && sd.plays.some((p) => p.userId === id) : phase === 'choose' && (id === caller || (id === me && Boolean(mine))));
-  const faceUp = (id) => (openCards && choosing && id !== caller ? match.cards[id] : null);
-  const pile = (id) => counts[id] - (inPlay(id) || faceUp(id) ? 1 : 0);
+  const large = caller === me || Boolean(reading); // to tap on your turn, or to read
+  const inPlay = (id) => (phase === 'reveal' ? !landed && sd.plays.some((p) => p.userId === id) : phase === 'choose' && ((id === caller && !reading) || (id === me && Boolean(mine))));
+  const pile = (id) => counts[id] - (inPlay(id) ? 1 : 0);
   const active = (id) => phase !== 'deal' ? caller === id : passed >= 3 && caller === id;
 
   return (
     <View style={{ flex: 1 }}>
       {clock && <ClockKeeper key={clock.key} clock={clock} />}
       <Field rect={geo.ring} />
-      {others.map((id, i) => <Seat key={id} id={id} seat={geo.seats[i]} name={realName(id)} cards={pile(id)} count={counts[id]} card={faceUp(id)} onView={setViewing} online={online(id)} missing={missing(id)} active={active(id)} out={outOf(id)} dealing={dealing} />)}
+      {others.map((id, i) => <Seat key={id} id={id} seat={geo.seats[i]} name={realName(id)} cards={pile(id)} count={counts[id]} online={online(id)} missing={missing(id)} active={active(id)} out={outOf(id)} dealing={dealing} />)}
       <MyLine geo={geo} table={table} name={realName(me)} cards={pile(me)} count={counts[me]} active={active(me)} dealing={dealing} />
 
       {dealing && clock && <Dealing clock={clock} times={times} match={match} geo={geo} pileOf={pileOf} />}
       {phase === 'deal' && !dealing && clock && <WhoStarts clock={clock} times={times} match={match} geo={geo} spotOf={spotOf} now={now} />}
 
-      {caller !== me && openCards && match.cards[caller] && (choosing || (comparing && passed < 1)) && (
-        <BigCard
-          key={`o${match.round}.${match.tieBreak}.${caller}`} wide={geo.wide} at={geo.open} from={pileOf(caller)} clock={comparing ? clock : null} halo={phase === 'choose'}
-          card={match.cards[caller]} attributes={match.attributes} picked={phase === 'reveal' ? sd.stat : null}
-        />
-      )}
-      {caller !== me && !(openCards && match.cards[caller]) && choosing && (
+      {caller !== me && choosing && !reading && (
         <Enter key={`c${match.turn}`} from={pileOf(caller)} at={geo.caller}>
           <Halo w={geo.caller.w} h={geo.caller.h} round={geo.caller.w * 0.065} />
           <CardBack width={geo.caller.w} height={geo.caller.h} />
@@ -189,7 +183,7 @@ function Table({ table, W, H }) {
       )}
       {mine && (choosing || (comparing && passed < 1)) && (
         <BigCard
-          key={`m${match.round}.${match.tieBreak}.${geo.hand !== geo.big && caller === me}`} wide={geo.wide} at={caller === me ? geo.big : geo.hand} from={geo.me.pile} clock={comparing ? clock : null}
+          key={`m${place}.${geo.hand !== geo.big && large}`} wide={geo.wide} at={large ? geo.big : geo.hand} from={!large && readAt === place ? geo.big : geo.me.pile} clock={comparing ? clock : null}
           card={mine} attributes={match.attributes} onPick={myTurn && !pending && left !== 0 ? pick : undefined} can={match.callable} picked={phase === 'reveal' ? sd.stat : pending}
         />
       )}
@@ -198,7 +192,6 @@ function Table({ table, W, H }) {
       {comparing && !landed && <Showdown clock={clock} times={times} geo={geo} table={table} order={order} name={name} seatOf={seatOf} pileOf={pileOf} now={now} />}
 
       <Banner geo={geo} table={table} now={now} name={name} deal={passed} verdict={verdict} pot={pot} left={left} />
-      <Viewer cards={viewing ? [viewing] : []} attributes={match.attributes} start={viewing ? 0 : null} onClose={() => setViewing(null)} />
       {pot > 0 && phase !== 'deal' && <Pot n={pot} rect={geo.potInside && phase === 'choose' ? { ...geo.pot, x: geo.pot.x - 60 } : geo.pot} />}
     </View>
   );

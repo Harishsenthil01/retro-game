@@ -10,22 +10,23 @@
 // that was led, and the highest card leads next. The cards of such a turn round the table go out of the
 // round. Whoever has no card of that suit cuts with any other card: that stops the turn at once, and
 // whoever played the highest card of the suit takes all the cards on the table into their hand and leads
-// next, with a card they already had: what they have just taken rests for that one turn. (Only the very
+// next, with any card of their hand. (Only the very
 // first turn of a round can't be cut.) With no cards left you are safe, and the first one safe wins the round. The
 // last one still holding cards loses it and gets its penalty card.
 //
 //   hands      userId -> their cards. Only their owner is ever sent them: see viewMatch.
 //   table      what has been played in this turn round the table, in order: [{ userId, card }]
 //   waste      the cards that are out of the round
-//   pile       what the leader has just taken after a cut, until they have led: see playable() in deck.js
+//   pile       what the leader has just taken after a cut, until they have led. They may lead with it; the game doesn't: see rested() in deck.js
 //   safe       who has got rid of all their cards in this round, in that order
-//   penalties  userId -> the numbers of the rounds they lost. The card follows from the number (penalty.js).
+//   penalties  userId -> the penalty cards they have now, as numbers in the fixed order. No card is with two (penalty.js).
 //   log        one entry for every finished round
 
 import { LIMITS } from './config.js';
-import { deal, highest, playable, sortHand, suitOf } from './deck.js';
+import { deal, highest, playable, rested, sortHand, suitOf } from './deck.js';
 import { PlayError, randomInt } from './host.js';
 import { afterRound, standings } from './winner.js';
+import { moveCards } from './penalty.js';
 
 const OPENING = 'AS';
 const LONGEST = 300; // turns round the table: far more than any real round needs, so that every round ends
@@ -58,7 +59,7 @@ export function createMatch({ playerIds, config, rng = randomInt }) {
   const match = {
     config: { ...config },
     seats,
-    out: [], // who may not go on, in that order: { userId, round, why: 'limit' or 'left' }
+    out: [], // who may not go on, in that order: { userId, round, why: 'left' }
     round: 0,
     dealer: rng(seats.length), // gets the first card, and with it maybe one more than the others; moves on every round
     phase: 'deal',
@@ -133,8 +134,8 @@ function lay(match, userId, card) {
   match.pile = [];
 }
 
-/** The cards a player may play now. (A match that was saved by an older version has no pile.) */
-const allowed = (match, userId) => playable(match.hands[userId], leadSuit(match), match.pile ?? []);
+/** The cards a player may play now. */
+const allowed = (match, userId) => playable(match.hands[userId], leadSuit(match));
 
 /** Whose turn it is after a card, or what becomes of the cards on the table. */
 function goOn(match) {
@@ -173,7 +174,7 @@ export function playCard(match, { userId, card, turn }) {
   const hand = match.hands[userId];
   if (typeof card !== 'string' || !hand.includes(card)) throw new PlayError('You don’t have that card.');
   const lead = leadSuit(match);
-  if (!allowed(match, userId).includes(card)) throw new PlayError(lead ? `You still have a ${SUIT[lead]}. Play one of those.` : 'You have just taken that card. Play another one first.');
+  if (!allowed(match, userId).includes(card)) throw new PlayError(`You still have a ${SUIT[lead]}. Play one of those.`);
   lay(match, userId, card);
   goOn(match);
 }
@@ -182,7 +183,7 @@ const SUIT = { S: 'spade', H: 'heart', C: 'club', D: 'diamond' };
 /** The player ran out of time: a random card that they may play is played. Whoever isn't there at all is waited for (platform/absence.js). */
 export function timeUp(match, { rng = randomInt } = {}) {
   if (match.phase !== 'play') return;
-  const cards = allowed(match, match.turnId);
+  const cards = rested(allowed(match, match.turnId), match.table.length ? [] : match.pile);
   playCard(match, { userId: match.turnId, card: cards[rng(cards.length)], turn: match.turn });
 }
 
@@ -223,16 +224,15 @@ function settle(match, from, pile) {
 
 // ---------- the end of a round
 
-/** The loser gets the penalty card of this round. A round is closed only once, so no card is given twice. */
+/** The loser takes a penalty card, the winner gets rid of one. A round is closed only once, so no card moves twice. */
 function closeRound(match, loserId) {
   if (match.log.at(-1)?.round === match.round) return;
   const winnerId = match.safe[0] ?? null;
-  match.penalties[loserId].push(match.round);
+  const moved = moveCards(match.penalties, { winnerId, loserId });
   match.tally[loserId].lost += 1;
   if (winnerId !== null) match.won[winnerId] += 1;
-  const { out, ends } = afterRound({ config: match.config, round: match.round, stillIn: playing(match), loserId, penalties: match.penalties });
-  match.log.push({ round: match.round, winnerId, loserId, order: match.safe.filter((id) => id !== loserId), left: match.hands[loserId], laps: match.lap, out, ends });
-  if (out) match.out.push({ userId: loserId, round: match.round, why: 'limit' });
+  const ends = afterRound({ config: match.config, round: match.round, left: playing(match).length });
+  match.log.push({ round: match.round, winnerId, loserId, order: match.safe.filter((id) => id !== loserId), left: match.hands[loserId], laps: match.lap, ends, ...moved });
   match.phase = 'result';
   match.turnId = null;
   match.turn += 1;

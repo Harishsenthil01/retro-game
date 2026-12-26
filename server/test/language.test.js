@@ -136,6 +136,7 @@ test('the rules to choose from, the roles, stats and numbers of the profile are 
   for (const [id, meta] of Object.entries(games)) {
     const game = id === 'cricket' ? 'wwe' : id; // the same table, so the same rules
     for (const [rule, options] of Object.entries(meta.rules ?? {})) {
+      if (rule === 'timeoutRule') continue; // only apps up to 2.1.1 show it, with words of their own
       if (!Array.isArray(options)) continue;
       for (const o of options) for (const key of [`${game}.rule.${rule}.${o.id}`, `${game}.rule.${rule}.${o.id}.text`]) if (o.name && !Object.hasOwn(DICTIONARY, key)) lacking.push(key);
     }

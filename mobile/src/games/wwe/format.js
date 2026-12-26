@@ -22,6 +22,6 @@ export function statParts({ format, unit = '', none = '–' }, value) {
 }
 export const statText = (attr, value) => statParts(attr, value).filter(Boolean).join(' ');
 /** How many cards one match is played with: at most what a match takes, or the host's smaller choice. */
-export const deckSize = (config, cards, limits) => Math.min(cards, config.cardLimit || Infinity, limits?.maxDeck ?? 48);
+export const deckSize = (config, cards, limits) => Math.min(cards, config.cardLimit || Infinity, limits?.maxDeck ?? 52);
 
 export const plural = (n, one, many = `${one}s`) => `${number(n)} ${n === 1 ? one : many}`;

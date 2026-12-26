@@ -8,6 +8,29 @@
 
 Everything that was run passed, after the fixes below. 1 was **not run**: it needs a new build, and none was wanted now. 2 are **blocked**: they need things that aren't on this Mac. Nothing is claimed about these.
 
+## 27 December 2026: what has changed since
+
+The box *Read your card* with its countdown and the button *Go on* are gone; the 15 seconds before a computer plays stay. Whoever runs out of time loses the turn and the next player calls; there is nothing to choose any more. The turn timer can be off in online rooms. Tested with the rules, with live rooms of 2 to 8 players round by round, on one phone, and against computers: all passed. The pages were looked at in a browser at phone size, not on Android. Where the tables below speak of 48 cards, open cards or other rules for the clock, they describe the version of that day.
+
+## 26 December 2026: what has changed since, and how it was tested
+
+Everything below this section is from 25 December. On the 26th the game got more figures (IPL 16, ODI 14), 52 cards, stars and dots, 15 seconds to read against computers and sets of your own, and lost *Open cards* and the numbers on the cards. **This is in the code only: there is no build with it, and it wasn't tried on Android or on a real phone.**
+
+| Tested | Result | How |
+|---|---|---|
+| The rules with the new figures and 52 cards | Passed | 96 whole matches (56 in rooms, 16 on one phone, 24 against computers) under the eyes of the referee, 23,341 comparisons, 559 ties, 3,415 forbidden tries refused: no wrong winner. Every new figure was called at least 485 times. |
+| The new IPL figures | Passed | All 2,887 careers since 2008 added up again from the match files. The figures that were there before came out the same. |
+| The new ODI figures | Passed | Compared with Wikipedia's lists of each country's players: 73 bowlers agree fully, the others differ only by the date of the list. Six wrong figures were found and corrected (Narine, Ashwin, Chahal, Shami, Mishra, Azharuddin). |
+| Average, economy and balls per wicket fit together | Passed | On all 210 cards, worked out from each other |
+| Stars and dots | Passed | Counted again in the plain way for every figure of every card. Bumrah's stars: wickets, bowling average, economy, balls per wicket, best bowling. |
+| 15 seconds to read | Passed | The same with no clock and with 20, 30, 40, 45, 60 and 90 seconds, on all three levels, against 1 to 7 computers; no computer plays meanwhile; *Go on*, a second tap, a break, your own turn, and once you are out |
+| Nobody can open the cards | Passed | The server ignores it when a phone asks for it, and no phone is sent a card of somebody else |
+| Sets of your own | Passed | Everybody, nobody or a copy; six taps at once; players of the other format can't get in; only their owner sees and changes them; own players, wrong figures, photos; at most 12 sets with 30 own players; a room with the host's set; a deleted set; a deleted account |
+| Every card can be read | Passed | All 210 cards upright (360 points wide) and sideways (740 × 360), pixel by pixel: weakest contrast 5.5 to 1, smallest letters 10.4 and 10.0, figures 17.7 and 22.7 or larger, nothing cut off. Tamil and Hindi on 30 cards each: figures 16.4 or larger. |
+| Whole matches on screens | Passed | In a browser at phone size, in English, Tamil and Hindi, IPL and ODI, with 2 to 8 players, and one on a passed phone with a set of your own |
+| All automatic tests | Passed | 818 of 818 |
+| Android, iPhone, real phones | **Not run** | No build was wanted |
+
 ## Test cases
 
 | # | Tested | Result | How |

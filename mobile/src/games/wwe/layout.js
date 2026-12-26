@@ -69,21 +69,20 @@ function seat(area, side) {
  * down the right side. The middle belongs to the cards in play:
  *   banner   what is happening, whose turn it is and the clock
  *   caller   the card of whoever is choosing, face down
- *   open     the same, face up and large enough to read (with the "Open cards" rule)
  *   big      your card on your turn, large enough to tap a stat
  *   hand     your card while someone else chooses
  *   area     where all the cards meet to be compared (see `spread`)
  * Cards fly between these places, so they are worked out here rather than left to the layout engine.
  * `names` are the opponents' in that order, `me` is yours, and `mic` says whether you have one here.
- * `strip`: how much wider than high your card may be while somebody else chooses.
+ * How much wider than high your card may be, on a sideways phone: `broad` on your turn, `strip` while somebody else chooses.
  */
-export function tableLayout(W, H, { names, me, mic, strip = 4.1 }) {
+export function tableLayout(W, H, { names, me, mic, strip = 4.1, broad = 2.35 }) {
   const opponents = names.length;
   const wide = W > H * 1.15;
   const side = Math.floor(opponents / 2); // how many on each side
   const top = opponents % 2 === 1; // the odd one out sits at the top
   const y1 = H - LINE - 3;
-  let ring, banner, caller, open, hand, big, area, seats, columns;
+  let ring, banner, caller, hand, big, area, seats, columns;
 
   if (wide) {
     const topH = top ? clamp(H * 0.12, 44, 58) : 0;
@@ -99,10 +98,8 @@ export function tableLayout(W, H, { names, me, mic, strip = 4.1 }) {
     hand = box(ring.x + (ring.w - hw) / 2, y1 - 6 - hh, hw, hh);
     const ch = hand.y - 7 - y;
     caller = box(ring.x + (ring.w - ch / RATIO) / 2, y, ch / RATIO, ch);
-    const ow = Math.min(ring.w - 20, ch * 3.8);
-    open = box(ring.x + (ring.w - ow) / 2, y, ow, ch);
     const bh = y1 - 6 - y;
-    const w = Math.min(ring.w - 18, bh * 2.35, 760);
+    const w = Math.min(ring.w - 18, bh * broad, 760);
     big = box(ring.x + (ring.w - w) / 2, y, w, bh);
     area = box(ring.x + ROPE, y, ring.w - ROPE * 2, bh - 5);
     const tall = H - TITLE - 4;
@@ -121,7 +118,6 @@ export function tableLayout(W, H, { names, me, mic, strip = 4.1 }) {
     const cy = banner.y + banner.h + 7;
     const ch = clamp(y0 + side * seatH - cy, H < 700 ? 92 : 118, 210);
     caller = box((W - ch / RATIO) / 2, cy, ch / RATIO, ch);
-    open = caller;
     const y = Math.max(y0 + side * seatH, cy + ch) + 8;
     ring = box(6, y, W - 12, y1 - y);
     area = box(12, y + 6, W - 24, ring.h - 12);
@@ -142,7 +138,7 @@ export function tableLayout(W, H, { names, me, mic, strip = 4.1 }) {
   const full = line(mic ? 136 : 0);
   const compact = Boolean(mic) && full.cut; // the name goes before the word "Everyone" beside the mic
   return {
-    wide, slim, ring, banner, caller, open, hand, big, area,
+    wide, slim, ring, banner, caller, hand, big, area,
     seats: [
       ...Array.from({ length: side }, (_, i) => seat(columns(false, side - 1 - i), 'left')),
       ...(top ? [seats] : []),

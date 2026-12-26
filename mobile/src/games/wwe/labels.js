@@ -12,11 +12,9 @@ export function ruleLabels(config, game, cards) {
   const { rules } = game ?? {};
   return [
     tr('common.cards', { n: deckSize(config, cards, game?.limits) }),
-    tr('common.turns', { n: config.turnSeconds }),
+    config.turnSeconds ? tr('common.turns', { n: config.turnSeconds }) : tr('common.noTimer'),
     config.maxRounds ? tr('common.rounds', { n: config.maxRounds }) : tr('wwe.label.all'),
-    config.openCards && tr('wwe.label.open'),
     config.nextTurn === 'rotate' && tr('wwe.label.rotate'),
     config.tieRule !== 'repick' && tr('wwe.label.tie', { rule: pick('tieRule', rules?.tieRule, config.tieRule) }),
-    config.timeoutRule !== 'random' && tr('wwe.label.timeout', { rule: pick('timeoutRule', rules?.timeoutRule, config.timeoutRule) }),
   ].filter(Boolean);
 }

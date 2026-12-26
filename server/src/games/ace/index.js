@@ -3,9 +3,12 @@
 
 import { createGameStore } from '../../platform/gameStore.js';
 import { PlayError } from '../../platform/errors.js';
-import { LIMITS, RULES, defaultConfig } from './config.js';
+import { LIMITS, defaultConfig } from './config.js';
 import { numbers } from './record.js';
 import { AceRooms } from './rooms.js';
+
+// Apps up to 2.1.1 list these on the page of a room. There is nothing to choose any more, but without a list they would stop.
+const RULES = { limit: [], limitSet: [], atLimit: [] };
 
 export const ace = {
   id: 'ace',

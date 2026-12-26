@@ -1,6 +1,7 @@
 export const TITLE = 46; // the title bar, which lies over the desk
 export const ME = 38; // the line on your sheet with your name and your mic
 const EDGE = 8;
+const COMFY = 38; // a box on your sheet of this size is easy to read and to hit
 const LETTERS = 0.98; // the row of letters over the numbers, in boxes
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -38,10 +39,15 @@ function sheetIn(area, size, atTop) {
 /**
  * Where everything on the desk goes, for any screen and up to seven others. You are at the bottom and
  * the others sit round the edges, clockwise from you: up the left side, across the top, down the right.
+ * Phones stay upright for a match, so the upright desk is the one to look after. The wide one is for
+ * tablets and browsers.
+ *   seats   a name tag for each of the others. The picture (`face`: its size) sticks out over the top of it by
+ *           `over`; `right`: they sit on the right; `bar`: it lies in one line with the name instead
  *   note    the number that was called last, large
  *   say     what is happening, next to it: whose turn it is, and the clock
- *   sheet   your own sheet
- *   pad     the numbers that can be called (`slip`: the size of one)
+ *   sheet   your own sheet. It gets all the room there is
+ *   pad     the numbers that can be called (`slip`: the size of one). Every number is on your own sheet too, so where
+ *           the pad would make the boxes there small there is none: null
  * Things fly between these places, so they are worked out here rather than left to the layout engine.
  */
 export function tableLayout(W, H, { others, size, numbers }) {
@@ -70,32 +76,41 @@ export function tableLayout(W, H, { others, size, numbers }) {
     pad = box(rx, caption.y + 21, rest, sheet.y + sheet.h - caption.y - 21);
     slip = bestSlips(pad, numbers);
     const tall = (H - TITLE - 6) / Math.max(1, side);
-    const sh = Math.min(tall - 14, 82);
-    const column = (right, row) => box(right ? W - seatW - EDGE : EDGE, TITLE + 2 + tall * row + (tall - sh) / 2, seatW, sh);
+    const tag = tagOf(H < 420 ? 34 : 42);
+    const column = (right, row) => ({ ...box(right ? W - seatW - EDGE : EDGE, TITLE + 2 + tall * row + (tall - tag.h - tag.over) / 2 + tag.over, seatW, tag.h), ...tag, right });
     seats = place(side, column, top && { ...box((W - barW) / 2, 3, barW, TITLE - 7), bar: true });
   } else {
-    const seatW = clamp(W * 0.285, 98, 190);
-    const barH = top ? 46 : 0;
-    const barW = Math.min(W * 0.76, 330);
     const small = H < 760;
-    const seatH = side ? clamp((H * 0.3 - barH) / side, small ? 62 : 72, 96) : 0;
-    const ring = Math.max(side * seatH, side ? (small ? 142 : 172) : small ? 92 : 104); // a note, and what is said under it
-    const y0 = TITLE + 3 + barH;
-    const mw = Math.min(W - (side ? seatW + EDGE + 8 : EDGE) * 2, 470);
+    const tag = tagOf(small ? 28 : 36);
+    const deep = tag.over + tag.h;
+    const row = others <= 3; // so few sit next to each other across the desk
+    const seatW = row ? Math.min((W - EDGE * 2 - 10 * (others - 1)) / others, 190) : clamp(W * 0.285, 90, 190);
+    const barH = !row && top ? 42 : 0;
+    const pitch = deep + (small ? 4 : 9);
+    const y0 = TITLE + 3 + (row ? deep + 7 : barH);
+    const ring = row ? (small ? 92 : 108) : Math.max(side * pitch, small ? 150 : 178); // a note, and what is said next to it or under it
+    const mw = Math.min(W - (row ? EDGE : seatW + EDGE + 8) * 2, 470);
     middle = box((W - mw) / 2, y0, mw, ring);
     const pw = Math.min(W - EDGE * 2, Math.max(620, Math.min(W * 0.82, 840)));
     const cols = pw > 520 ? (numbers > 52 ? 16 : 13) : numbers > 49 ? 11 : 9;
     const rows = Math.ceil(numbers / cols);
     const sh = clamp(((pw - 5 * (cols - 1)) / cols) * 0.94, 30, 54);
     const ph = rows * sh + 5 * (rows - 1);
-    pad = box((W - pw) / 2, H - ph - 6, pw, ph);
-    caption = box(pad.x, pad.y - 21, pw, 18);
-    slip = slips(pad, numbers, cols);
     const y1 = y0 + ring + 7;
-    sheet = sheetIn(box(EDGE, y1, W - EDGE * 2, caption.y - 5 - y1), size);
-    const row = ring / Math.max(1, side);
-    const column = (right, r) => box(right ? W - seatW - EDGE : EDGE, y0 + row * r + (row - Math.min(row - 12, 80)) / 2 + 3, seatW, Math.min(row - 12, 80));
-    seats = place(side, column, top && { ...box((W - barW) / 2, TITLE + 1, barW, 42), bar: true });
+    const above = (bottom) => sheetIn(box(EDGE, y1, W - EDGE * 2, bottom - 26 - y1), size);
+    const [beside, alone] = [above(H - ph - 6), above(H - 2)];
+    const keep = beside.cell >= Math.min(COMFY, alone.cell);
+    sheet = keep ? beside : alone;
+    pad = keep ? box((W - pw) / 2, H - ph - 6, pw, ph) : null;
+    slip = keep ? slips(pad, numbers, cols) : null;
+    caption = box((W - pw) / 2, (keep ? pad.y : H - 2) - 21, pw, 18);
+    const step = ring / Math.max(1, side);
+    const column = (right, r) => ({ ...box(right ? W - seatW - EDGE : EDGE, y0 + step * r + (step - deep) / 2 + tag.over, seatW, tag.h), ...tag, right });
+    const x0 = (W - seatW * others - 10 * (others - 1)) / 2;
+    const barW = Math.min(W * 0.62, 250);
+    seats = row
+      ? Array.from({ length: others }, (_, i) => ({ ...box(x0 + i * (seatW + 10), TITLE + 3 + tag.over, seatW, tag.h), ...tag, right: i === others - 1 && others > 1 }))
+      : place(side, column, top && { ...box((W - barW) / 2, TITLE + 1, barW, 38), bar: true });
   }
 
   // In a narrow middle the note is on top of what is said, otherwise beside it.
@@ -104,6 +119,9 @@ export function tableLayout(W, H, { others, size, numbers }) {
   const say = stacked ? box(middle.x, middle.y + note + 5, middle.w, middle.h - note - 5) : box(middle.x + note + 14, middle.y, middle.w - note - 14, middle.h);
   return { wide, seats, sheet, middle, stacked, note: stacked ? box(middle.x + (middle.w - note) / 2, middle.y, note, note) : box(middle.x + 2, middle.y + (middle.h - note) / 2, note, note), say, pad, caption, slip };
 }
+
+/** A name tag with a picture of this size on its upper edge: half of the picture sticks out, and the name is under it. */
+const tagOf = (face) => ({ face, over: Math.round(face / 2), h: Math.round(face / 2) + 22 });
 
 const move = (r, dx, dy) => ({ ...r, x: r.x + dx, y: r.y + dy });
 const shift = (s, dx, dy) => ({ ...move(s, dx, dy), grid: move(s.grid, dx, dy), me: move(s.me, dx, dy) });

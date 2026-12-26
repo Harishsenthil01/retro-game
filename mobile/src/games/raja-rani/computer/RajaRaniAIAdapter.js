@@ -1,17 +1,18 @@
 /**
  * How the computer plays Raja Rani. It knows its own card and what everybody at the table has seen.
  *
- *   easy    points at anybody who can still be accused
- *   medium  remembers everybody who turned out not to have the card it is looking for
- *   hard    also remembers every card that has changed hands, and uses that when it looks for the next role
+ *   easy    remembers who turned out not to have the card it is looking for
+ *   medium  also knows which card it has given away itself, and who got it
+ *   hard    also remembers where every card went that it knows, however often it has changed hands
  *
- * On no level it points at the player who has just been shown not to have the card: everybody at the table saw that.
+ * On no level it points at somebody whom everybody at the table has seen to hold another card. That goes for swaps too:
+ * after "wrong" the hunter holds the card that wasn't the one they looked for, and it stays with them until it moves again.
  */
 import { GameSpecificAIAdapter, pick } from '../../../platform/computer/GameSpecificAIAdapter.js';
 
 export class RajaRaniAIAdapter extends GameSpecificAIAdapter {
   memory() {
-    return { round: 0, seen: 0, role: null, not: {}, is: {} };
+    return { round: 0, seen: 0, role: null, not: {}, is: {}, own: {} };
   }
 
   observe(memory, view, me) {
@@ -28,11 +29,14 @@ export class RajaRaniAIAdapter extends GameSpecificAIAdapter {
         delete memory.not[accusedId];
         memory.not[seekerId] = ruledOut;
         delete memory.is[seekerId];
+        delete memory.own[accusedId];
+        memory.own[seekerId] = accusedId === me;
         if (accusedId === me) memory.is[seekerId] = memory.role; // I know what I gave away
         else if (moved !== undefined) memory.is[seekerId] = moved;
       } else if (rule === 'reshuffle') {
         memory.is = {};
         memory.not = {};
+        memory.own = {};
       } else memory.not[accusedId] = [...(memory.not[accusedId] ?? []), targetRole];
     }
     memory.seen = from + view.log.length;
@@ -45,17 +49,12 @@ export class RajaRaniAIAdapter extends GameSpecificAIAdapter {
 
   choose({ view, legal, memory, level, rng }) {
     const target = view.targetRole;
-    if (level === 'easy') {
-      const last = view.log.at(-1);
-      const wrong = last?.kind === 'wrong' && last.rule === 'swap' ? last.seekerId : null; // they now hold the card that was wrong
-      const others = legal.filter((id) => id !== wrong);
-      return pick(others.length ? others : legal, rng);
-    }
     const possible = legal.filter((id) => !memory.not[id]?.includes(target));
-    if (level === 'medium') return pick(possible.length ? possible : legal, rng);
-    const sure = legal.find((id) => memory.is[id] === target);
+    if (level === 'easy') return pick(possible.length ? possible : legal, rng);
+    const knows = (id) => memory.is[id] !== undefined && (level === 'hard' || memory.own[id]);
+    const sure = legal.find((id) => knows(id) && memory.is[id] === target);
     if (sure !== undefined) return sure;
-    const left = possible.filter((id) => memory.is[id] === undefined);
+    const left = possible.filter((id) => !knows(id));
     return pick(left.length ? left : possible.length ? possible : legal, rng);
   }
 }

@@ -9,7 +9,7 @@ import { success, warn } from '../../lib/haptics';
 import { reducedMotion } from '../../lib/motion';
 import { useToast } from '../../state/toast';
 import { Inlay } from './Deco';
-import { placeIn, nameWidth } from './Penalties';
+import { cardOf, moves, placeIn, nameWidth } from './Penalties';
 import { MiniCards, PlayingCard } from './PlayingCard';
 import { fitLabel, fitTitle } from './fit';
 import { tr } from '../../platform/language';
@@ -29,7 +29,7 @@ export default function RoundResult({ table, W, H, left }) {
   const helpers = seatHelpers(table);
   const { name, realName, isHost } = helpers;
   const entry = match.log.at(-1);
-  const card = penaltyFor(entry.round);
+  const card = penaltyFor(cardOf(entry));
   const [a] = useState(() => new Animated.Value(reducedMotion() ? 1 : 0));
   useEffect(() => {
     if (!local && entry.loserId === me) warn();
@@ -63,9 +63,10 @@ export default function RoundResult({ table, W, H, left }) {
   const each = two ? (inner - 14) / 2 : inner;
   const column = nameWidth(each, Math.max(...people.map((p) => p.cards.length)), { rest: 100, w: 20, least: each * 0.36, none: 4 });
   const last = Boolean(entry.ends);
+  const moved = moves(entry, name);
   const who = (id, extra) => ({ name: name(id), you: id === me && !local, ...extra });
   const title = tr('ace.say.loses', who(entry.loserId, { round: entry.round }));
-  const more = entry.out ? tr('ace.result.out', who(entry.loserId)) : entry.ends === 'rounds' ? tr('ace.result.last') : entry.ends === 'limit' ? tr('ace.result.limit') : entry.winnerId !== null ? tr('ace.result.first', who(entry.winnerId)) : null;
+  const more = entry.ends === 'rounds' ? tr('ace.result.last') : entry.winnerId !== null ? tr('ace.result.first', who(entry.winnerId)) : null;
   const cardW = wide ? Math.min(side - 34, (height - 96) / 1.5) : 74;
 
   const penalty = (
@@ -88,6 +89,7 @@ export default function RoundResult({ table, W, H, left }) {
                 <Text style={{ fontFamily: f.display, fontSize: fitTitle(title, inner - (wide ? 0 : 100), wide ? 27 : 25, 15), lineHeight: 34, color: '#fffaf0' }} numberOfLines={1} accessibilityRole="header">{title}</Text>
                 {!!more && <Text style={{ fontFamily: f.uiBold, fontSize: fitLabel(more, inner - (wide ? 0 : 100), 14.5, 11), lineHeight: 19, color: c.gold }} numberOfLines={1}>{more}</Text>}
                 {!wide && <Text style={{ fontFamily: f.uiSemi, fontSize: 13.5, lineHeight: 18, color: c.muted }}>{tr('ace.result.card', { card: cardName(card) })}</Text>}
+                {moved.length > 0 && <Text style={{ fontFamily: f.uiSemi, fontSize: 13, lineHeight: 17, color: c.muted }} numberOfLines={wide ? 1 : 3}>{moved.join(wide ? ' · ' : '\n')}</Text>}
               </View>
             </View>
             <ScrollView style={{ flexShrink: 1, flexGrow: wide ? 1 : 0 }} contentContainerStyle={two ? { flexDirection: 'row', flexWrap: 'wrap', columnGap: 14 } : undefined} showsVerticalScrollIndicator={false}>

@@ -10,7 +10,7 @@ export const BASE_SET = { id: null, name: BASE.name, builtIn: true, cards: BASE.
 const PATIENCE = 2500;
 
 /** What the server has now; or, if it doesn't answer soon, the copy this phone kept the last time. */
-async function latest(path) {
+export async function latest(path) {
   const fresh = cachedApi(path);
   const copy = await cacheGet(`GET ${path}`).catch(() => null);
   if (!copy) return fresh;

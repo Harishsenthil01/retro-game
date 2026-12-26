@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Check, ChevronLeft, ListOrdered, X } from 'lucide-react-native';
 import Text from '../../lib/Text';
-import Fit from '../../lib/Fit';
+import { shortName } from '../../platform/computer/AIPlayerFactory';
 import { roomHelpers, useRoom, whereOf } from '../../state/room';
 import { useToast } from '../../state/toast';
 import Board, { MOVE_KINDS, keyOf } from './Board';
@@ -59,15 +59,16 @@ export default function Game({ room }) {
       return next;
     });
   }, []);
+  const crowd = land && r.seats.length > 7; // little room for the message
   const latest = useMemo(() => {
     for (let i = r.log.length - 1; i >= 0; i--) {
       const e = r.log[i];
       if ((MOVE_KINDS.has(e.kind) || e.kind === 'late') && !played.has(keyOf(e))) continue;
-      const d = describeEvent(e, { deck, name, me: room.me, gone: r.gone });
+      const d = describeEvent(e, { deck, name: crowd ? (id) => shortName(name(id)) : name, me: room.me, gone: r.gone });
       if (d) return d;
     }
     return null;
-  }, [r.log, deck, room.players, room.me, played]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [r.log, deck, room.players, room.me, played, crowd]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // One tap accuses: no confirm step. Two fingers, or two quick taps, still make one guess.
   const sent = useRef(null);
@@ -87,22 +88,21 @@ export default function Game({ room }) {
     }
   };
 
-  const crowd = land && r.seats.length > 8; // seats down to the bottom: a short message
   const feed = (
     <Pressable onPress={() => router.push('/scores')} style={[s.feed, land && s.feedLand, latest && s[`feed_${latest.tone}`]]}>
       {r.myRole === null ? (
         <T v="small" style={{ textAlign: 'center' }}>{tr('raja.game.watching')}</T>
       ) : latest ? (
         <>
-          {crowd ? <Fit style={s.feedTitle}>{latest.title}</Fit> : <Text style={[s.feedTitle, latest.title.length > 34 && s.feedLong]} numberOfLines={land ? 3 : 1}>{latest.title}</Text>}
-          <T v="small" style={low && { fontSize: 11.5, lineHeight: 14.5 }} numberOfLines={land && !crowd ? 3 : 2}>{latest.text}</T>
+          <Text style={[s.feedTitle, (crowd || latest.title.length > 34) && s.feedLong]} numberOfLines={crowd ? 2 : land ? 3 : 1}>{latest.title}</Text>
+          <T v="small" style={(low || crowd) && { fontSize: 11.5, lineHeight: 14.5 }} numberOfLines={land ? 3 : 2}>{latest.text}</T>
         </>
       ) : (
         <T v="small" style={{ textAlign: 'center' }}>{amSeeker ? tr('raja.game.tap', { role: roleName(target) }) : tr('raja.game.watch')}</T>
       )}
     </Pressable>
   );
-  const chain = <Chain round={r} />;
+  const chain = <Chain round={r} named={land && r.deck.length <= 5 && winW >= 720} />;
   const board = (
     <Board room={room} onPick={pick} aimId={accuse?.userId} serverNow={serverNow} hideMine={hideCard} onToggleHide={() => setHideCard((h) => !h)} onPlayed={onPlayed} corner={land ? feed : null} />
   );
@@ -111,7 +111,7 @@ export default function Game({ room }) {
     return (
       <View style={{ flex: 1, paddingHorizontal: 8 }}>
         <View style={[s.bar, { paddingTop: insets.top + 4 }]}>
-          <Row gap={6}>
+          <Row gap={6} style={{ flex: 1 }}>
             <IconBtn icon={ChevronLeft} size={36} label={tr('common.back')} onPress={goBack} />
             <SoundButton />
             <View style={{ marginLeft: 4 }}>
@@ -120,7 +120,7 @@ export default function Game({ room }) {
             </View>
           </Row>
           {chain}
-          <Row gap={6}>
+          <Row gap={6} style={{ flex: 1, justifyContent: 'flex-end' }}>
             <HowButton size={36} solo={room.solo} />
             <IconBtn icon={ListOrdered} size={36} label={tr('raja.scoreboard')} onPress={() => router.push('/scores')} />
             <LeaveButton room={room} />
@@ -154,29 +154,27 @@ export default function Game({ room }) {
   );
 }
 
-/** The role chain as a compact stepper: found roles ticked, the one being hunted named. */
-export function Chain({ round: { deck, step, phase, targetRole, revealed, gone = [] } }) {
+/** The way through the round: every role in its colour, found ones ticked, the one being hunted lit. `named`: with every name. */
+export function Chain({ round: { deck, step, phase, targetRole, revealed, gone = [] }, named = false }) {
   const done = phase === 'done';
   const known = new Set(Object.values(revealed));
+  const tight = deck.length > 6;
   return (
-    <View style={s.chain} accessibilityLabel={done || targetRole === null ? tr('raja.game.found') : tr('raja.game.hunting', { role: roleName(deck[targetRole]) })}>
+    <View style={s.chain} accessible accessibilityLabel={done || targetRole === null ? tr('raja.game.found') : tr('raja.game.hunting', { role: roleName(deck[targetRole]) })}>
       {deck.map((role, i) => {
         // Passed over (nobody was picked in time): whoever holds it is still a secret.
         const state = gone.includes(i) ? 'gone' : done ? 'done' : i === targetRole ? 'hunt' : i > step ? 'todo' : known.has(i) ? 'done' : 'secret';
         const p = paletteOf(role);
+        const full = state === 'done' || state === 'hunt';
+        const ink = full ? '#fff' : state === 'secret' ? p.main : C.muted;
+        const words = named || state === 'hunt';
         return (
           <View key={role.id} style={s.link}>
-            {i > 0 && <View style={[s.line, state !== 'todo' && state !== 'gone' && { backgroundColor: p.main }]} />}
-            {state === 'hunt' ? (
-              <View style={[s.hunt, { borderColor: p.main }]}>
-                <RoleIcon icon={role.icon} size={12} color={p.main} strokeWidth={2.6} />
-                <Text style={[s.huntText, { color: p.main }]} numberOfLines={1}>{roleName(role)}?</Text>
-              </View>
-            ) : (
-              <View style={[s.node, state === 'done' && { backgroundColor: p.main, borderColor: p.main }, state === 'secret' && { borderColor: p.main }, state === 'gone' && { opacity: 0.45 }]}>
-                {state === 'done' ? <Check size={11} color="#fff" strokeWidth={3.2} /> : state === 'secret' ? <Text style={[s.huntText, { color: p.main }]}>?</Text> : state === 'gone' ? <X size={11} color={C.faint} strokeWidth={3} /> : <RoleIcon icon={role.icon} size={11} color={C.faint} strokeWidth={2.4} />}
-              </View>
-            )}
+            {i > 0 && <View style={[s.line, tight && { width: 5 }, state !== 'todo' && state !== 'gone' && { backgroundColor: p.main }]} />}
+            <View style={[s.step, words ? s.stepNamed : { width: 26 }, { borderColor: state === 'hunt' ? '#fff6d8' : state === 'todo' || state === 'gone' ? 'rgba(206,178,255,0.3)' : p.main }, full && { backgroundColor: p.main }, state === 'gone' && { opacity: 0.45 }]}>
+              {state === 'gone' ? <X size={12} color={ink} strokeWidth={3} /> : state === 'done' ? <Check size={12} color={ink} strokeWidth={3.4} /> : <RoleIcon icon={role.icon} size={13} color={ink} strokeWidth={2.4} />}
+              {words && <Text style={[s.stepText, { color: ink }]} numberOfLines={1}>{roleName(role)}{state === 'hunt' || state === 'secret' ? '?' : ''}</Text>}
+            </View>
           </View>
         );
       })}
@@ -185,12 +183,12 @@ export function Chain({ round: { deck, step, phase, targetRole, revealed, gone =
 }
 
 const s = StyleSheet.create({
-  chain: { flexDirection: 'row', alignItems: 'center' },
+  chain: { flexDirection: 'row', alignItems: 'center', padding: 3, borderRadius: 17, backgroundColor: 'rgba(14,5,32,0.6)' },
   link: { flexDirection: 'row', alignItems: 'center' },
-  line: { width: 12, height: 2, borderRadius: 1, backgroundColor: 'rgba(255,255,255,0.14)' },
-  node: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(206,178,255,0.25)', backgroundColor: 'rgba(20,8,44,0.7)' },
-  hunt: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 26, paddingHorizontal: 9, borderRadius: 13, borderWidth: 1.5, backgroundColor: 'rgba(20,8,44,0.85)' },
-  huntText: { fontFamily: F.num, fontSize: 13, letterSpacing: 0.6, maxWidth: 90 },
+  line: { width: 9, height: 2.5, backgroundColor: 'rgba(255,255,255,0.16)' },
+  step: { height: 26, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, borderRadius: 13, borderWidth: 1.5, backgroundColor: 'rgba(20,8,44,0.8)' },
+  stepNamed: { paddingHorizontal: 9 },
+  stepText: { fontFamily: F.uiX, fontSize: 12.5, lineHeight: 17, maxWidth: 92 },
   bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingBottom: 2 },
   barTitle: { fontFamily: F.display, fontSize: 15, color: C.gold2 },
   barSub: { fontFamily: F.ui, fontSize: 11, color: C.muted },

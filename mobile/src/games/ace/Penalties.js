@@ -8,7 +8,7 @@ import { MiniCard, MiniCards, PlayingCard } from './PlayingCard';
 import { tr } from '../../platform/language';
 import { cardName } from './labels';
 import { SEQUENCE, penaltyCards, penaltyFor } from './local/penalty';
-import { BRIGHT, CLUB } from './theme';
+import { CLUB } from './theme';
 
 const { c, f } = CLUB;
 
@@ -36,19 +36,18 @@ export function Collections({ rows, fresh, width }) {
   );
 }
 
-/** All 52 penalty cards in their order, four to a rank. `loser(round)` is the name of whoever got it. */
-export function Sequence({ round, rounds, loser, width, playing }) {
+/** The penalty cards in their order, four to a rank. `owner(n)` is the name of whoever has the n-th one now. */
+export function Sequence({ rounds, owner, width }) {
   const across = width > 620 ? 13 : width > 430 ? 8 : 4;
   const w = Math.min(40, (width - (across - 1) * 7) / across);
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: Math.max(7, (Math.min(width, across * 74) - across * w) / Math.max(1, across - 1)), rowGap: 9 }}>
       {SEQUENCE.slice(0, rounds).map((card, i) => {
-        const who = loser(i + 1);
-        const now = playing && i + 1 === round;
+        const who = owner(i + 1);
         return (
-          <View key={card} style={{ width: w, alignItems: 'center', gap: 3, opacity: who || now ? 1 : 0.5 }} accessible accessibilityLabel={`${tr('common.round', { n: i + 1 })}: ${[cardName(card), who ?? (now && tr('common.now'))].filter(Boolean).join(', ')}`}>
-            <MiniCard card={card} w={w * 0.92} glow={now ? BRIGHT : undefined} />
-            <Fit style={{ fontFamily: f.uiBold, fontSize: 10.5, lineHeight: 13, color: now ? BRIGHT : who ? c.text : c.faint, maxWidth: w + 12 }} min={0.75}>{String(who ?? (now ? tr('common.now') : i + 1))}</Fit>
+          <View key={card} style={{ width: w, alignItems: 'center', gap: 3, opacity: who ? 1 : 0.5 }} accessible accessibilityLabel={[cardName(card), who].filter(Boolean).join(', ')}>
+            <MiniCard card={card} w={w * 0.92} />
+            <Fit style={{ fontFamily: f.uiBold, fontSize: 10.5, lineHeight: 13, color: who ? c.text : c.faint, maxWidth: w + 12 }} min={0.75}>{String(who ?? i + 1)}</Fit>
           </View>
         );
       })}
@@ -61,23 +60,39 @@ export function Rounds({ log, name }) {
   const who = (id, more) => ({ name: name(id), you: name(id) === tr('common.you'), ...more });
   return log.map((x, i) => (
     <View key={x.round} style={[s.round, i > 0 && s.under]}>
-      <PlayingCard card={penaltyFor(x.round)} w={38} />
+      <PlayingCard card={penaltyFor(cardOf(x))} w={38} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <T v="bold" numberOfLines={2}>{tr(x.out ? 'ace.row.lostOut' : 'ace.row.lost', who(x.loserId, { round: x.round }))}</T>
         <T v="small">{[x.winnerId !== null && tr('ace.row.won', who(x.winnerId)), x.order?.length > 1 && tr('ace.row.then', { names: x.order.slice(1).map(name).join(', ') })].filter(Boolean).join(', ') || tr('ace.row.nobody')}</T>
         <T v="small" style={{ color: c.faint }} numberOfLines={1}>{x.left?.length ? tr('ace.say.leftWith', { cards: tr('ace.cards', { n: x.left.length }) }) : tr('ace.lostLast')}</T>
+        {moves(x, name).map((line) => <T key={line} v="small" style={{ color: c.gold }}>{line}</T>)}
       </View>
     </View>
   ));
 }
 
+/** The number of the card the loser of a round took. (Matches saved before the cards moved: that of the round.) */
+export const cardOf = (entry) => entry.card ?? entry.round;
+/** What else moved after a round, in words: from whom the loser took the card, and what the winner gave back. */
+export function moves({ winnerId, from = null, back = null, ...entry }, name) {
+  const say = (key, id, n) => tr(`ace.move.${key}`, { name: name(id), you: name(id) === tr('common.you'), card: cardName(penaltyFor(n)) });
+  return [from !== null && say('from', from, cardOf(entry)), back !== null && say('back', winnerId, back)].filter(Boolean);
+}
+/** The penalty cards somebody had before this round was over. */
+export function heldBefore(match, entry, id) {
+  const now = match.penalties[id].filter((n) => id !== entry.loserId || n !== cardOf(entry));
+  if (id === (entry.from ?? null)) now.push(cardOf(entry));
+  if (id === entry.winnerId && (entry.back ?? null) !== null) now.push(entry.back);
+  return now.sort((a, b) => a - b);
+}
+
 /** The rows for Collections, from a match on the table. */
-export function rowsOf(match, { name, realName, outBy }, hide = null) {
+export function rowsOf(match, { name, realName, outBy }) {
   const entry = match.log.at(-1);
   return match.seats.map((id) => ({
     id,
     name: { shown: name(id), real: realName(id) },
-    cards: penaltyCards(match.penalties[id].filter((r) => r !== hide)),
+    cards: penaltyCards(match.penalties[id]),
     note: outBy(id) === 'left' ? tr('common.leftMatch') : outBy(id) === 'limit' ? tr('ace.watch.out') : tr('common.roundsWon', { n: match.won[id] }),
     entry,
   }));

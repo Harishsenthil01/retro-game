@@ -7,6 +7,7 @@ import Text from '../../../../lib/Text';
 import { Btn, Chip, Empty, Field, Header, IconBtn, Page, Row, Sheet, Spinner, T } from '../../../../kit';
 import CardGrid from '../../../../games/wwe/CardGrid';
 import { CreditsButton } from '../../../../games/wwe/CreditsPage';
+import { marked } from '../../../../games/wwe/Mark';
 import Viewer from '../../../../games/wwe/Viewer';
 import { ARENA } from '../../../../games/wwe/theme';
 import { api } from '../../../../lib/api';
@@ -39,7 +40,7 @@ export default function SetScreen() {
   const shown = useMemo(() => {
     const q = find.trim().toLowerCase();
     // The ones somebody added come first, or they'd be hard to find behind all the originals.
-    return (set?.list ?? []).filter((x) => !q || x.name.toLowerCase().includes(q) || x.subtitle?.toLowerCase().includes(q)).sort((a, b) => a.original - b.original);
+    return (set ? marked(set.list, set.attributes) : []).filter((x) => !q || x.name.toLowerCase().includes(q) || x.subtitle?.toLowerCase().includes(q)).sort((a, b) => a.original - b.original);
   }, [set, find]);
 
   const run = async (what, job) => {

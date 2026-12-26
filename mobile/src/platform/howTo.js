@@ -3,7 +3,7 @@ import { tr } from './language';
 
 /** `mode`: 'online', 'local' (one phone passed around) or 'solo' (against the computer). Returns [[title, text], …]. `say`: how the game looks up its words. */
 export function howSteps(game, count, mode, say = tr) {
-  const last = mode === 'solo' ? [tr('computer.how'), tr('computer.how.text')]
+  const last = mode === 'solo' ? [tr('computer.how'), [say(`${game}.how.solo.text`, undefined, ''), tr('computer.how.text')].filter(Boolean).join(' ')]
     : mode === 'local' ? [tr('common.how.local'), say(`${game}.how.local.text`)]
       : [tr('common.how.online'), tr('common.how.online.text')];
   return [...Array.from({ length: count }, (_, i) => [say(`${game}.how.${i + 1}`), say(`${game}.how.${i + 1}.text`)]), last];
