@@ -15,25 +15,11 @@ const without = (cards, gone) => cards.filter((x) => !gone.includes(x));
 /** The penalty card of a round: the four Aces, the four Kings and so on, each in the order spades, clubs, diamonds, hearts. */
 export const costs = (round) => LOW_TO_HIGH.at(-Math.ceil(round / 4)) + 'SCDH'[(round - 1) % 4];
 
-/** Which cards of a hand may be played. `pile`: what its owner has just had to take, in the order it was played. */
-export function mayPlay(hand, table, pile = []) {
-  if (table.length) {
-    const follow = hand.filter((x) => suit(x) === suit(table[0].card));
-    return follow.length ? follow : hand; // without the suit any card cuts
-  }
-  const rested = without(hand, pile);
-  if (rested.length) return rested;
-  return pile.length ? [pile.at(-1)] : hand;
+/** Which cards of a hand may be played: the suit that was led, or any card. Whoever leads is free, also after taking a pile. */
+export function mayPlay(hand, table) {
+  const follow = table.length ? hand.filter((x) => suit(x) === suit(table[0].card)) : [];
+  return follow.length ? follow : hand; // without the suit any card cuts
 }
-
-const TOGETHER = {
-  pair: (cards) => cards.some((a) => cards.filter((b) => rank(a) === rank(b)).length >= 2),
-  three: (cards) => cards.some((a) => cards.filter((b) => rank(a) === rank(b)).length >= 3),
-  four: (cards) => cards.some((a) => cards.filter((b) => rank(a) === rank(b)).length === 4),
-  suit: (cards) => cards.some((a) => cards.filter((b) => suit(a) === suit(b)).length >= 2),
-  every: (cards) => ['S', 'C', 'D', 'H'].every((s) => cards.some((x) => suit(x) === s)),
-};
-const tooMany = (cards, { limit, limitCards, limitSet }) => (limit === 'cards' ? cards.length >= limitCards : limit === 'set' ? TOGETHER[limitSet](cards) : false);
 
 /** What the referee needs of a table a phone was shown. */
 export function told({ match: m, status }) {
@@ -152,16 +138,22 @@ export class AceReferee {
 
   close(loser) {
     const winner = this.safe[0] ?? null;
-    this.penalties[loser].push(this.round);
+    // The loser takes the first card of the order they don't have, from whoever has it. The winner ends up with one less:
+    // that very card if it was theirs, or else their last one.
+    const mine = new Set(this.penalties[loser]);
+    let card = 1;
+    while (mine.has(card)) card += 1;
+    const from = this.seats.find((id) => id !== loser && this.penalties[id].some((n) => n === card)) ?? null;
+    if (from !== null) this.penalties[from] = this.penalties[from].filter((n) => n !== card);
+    this.penalties[loser] = [...mine, card].sort((a, b) => a - b);
+    const back = winner !== null && winner !== from ? this.penalties[winner].pop() ?? null : null;
+    const cards = Object.values(this.penalties).flat();
+    assert.equal(new Set(cards).size, cards.length, `round ${this.round}: a penalty card is with two players`);
     this.count[loser].lost += 1;
     if (winner !== null) this.won[winner] += 1;
     const { rules } = this;
-    const reached = this.here().includes(loser) && tooMany(this.penalties[loser].map(costs), rules);
-    const out = reached && rules.atLimit === 'out';
-    const others = this.here().length - (out ? 1 : 0);
-    const ends = reached && !out ? 'limit' : others < 2 ? 'last_player' : this.round >= rules.rounds ? 'rounds' : null;
-    this.log.push({ round: this.round, winnerId: winner, loserId: loser, order: this.safe.filter((id) => id !== loser), left: sorted(this.hands[loser]), laps: this.lap, out, ends });
-    if (out) this.gone.push({ id: loser, round: this.round, why: 'limit' });
+    const ends = this.here().length < 2 ? 'last_player' : this.round >= rules.rounds ? 'rounds' : null;
+    this.log.push({ round: this.round, winnerId: winner, loserId: loser, order: this.safe.filter((id) => id !== loser), left: sorted(this.hands[loser]), laps: this.lap, ends, card, from, back });
     Object.assign(this, { phase: 'result', turn: null, last: null });
   }
 
@@ -193,9 +185,8 @@ export class AceReferee {
   end(reason) {
     const place = (id) => {
       const g = this.gone.findIndex((x) => x.id === id);
-      const why = g < 0 ? null : this.gone[g].why;
-      // Still in: fewest penalty cards, then most rounds won. Then whoever was put out, the last one first, and then whoever left.
-      return why === null ? [0, this.penalties[id].length, -this.won[id]] : [why === 'limit' ? 1 : 2, -g, 0];
+      // Still in: fewest penalty cards, then most rounds won. Then whoever left, the last one first.
+      return g < 0 ? [0, this.penalties[id].length, -this.won[id]] : [1, -g, 0];
     };
     const better = (a, b) => { const [x, y] = [place(a), place(b)]; const i = x.findIndex((v, k) => v !== y[k]); return i < 0 ? 0 : x[i] - y[i]; };
     const rows = this.seats.map((id) => ({

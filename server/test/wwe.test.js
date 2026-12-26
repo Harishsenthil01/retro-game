@@ -11,7 +11,7 @@ import { BUILT_IN } from '../src/games/wwe/superstars.js';
 
 delete process.env.DATABASE_URL;
 const BASE_SET = 200; // cards in the built-in set
-const DECK = 48; // the most one match is played with
+const DECK = 52; // the most one match is played with
 const TIMING = { wwe: { dealMs: 30, revealMs: 30, cardMs: 0, graceMs: 0, hostAwayMs: 150 } };
 let app, base;
 
@@ -668,6 +668,32 @@ test('database trouble during a match never stops the table', async () => {
   close(players);
 });
 
+test('without a clock everybody has all the time they want, and whoever leaves still can’t hold the others up', async () => {
+  const { players, code } = await room(3, { turnSeconds: 0, cardLimit: 24 });
+  const live = app.games.wwe.rooms.rooms.get(code);
+  assert.ok((await players[0].emit('wwe:start')).ok);
+  await until(() => players.every((p) => p.state.match?.phase === 'choose'));
+  const thinking = players.find((p) => p.id === live.match.callerId);
+  const { turn } = live.match;
+  await new Promise((done) => setTimeout(done, 150));
+  assert.deepEqual([live.match.turn, live.match.phase, live.match.deadline], [turn, 'choose', null], 'nobody plays for them, and no time runs');
+  // They close the app: when their time to come back is over, the others go on.
+  const { timing } = app.games.wwe.rooms.absence;
+  const before = timing.backMs;
+  timing.backMs = 60;
+  try {
+    thinking.socket.close();
+    await until(() => live.match.out.some((o) => o.userId === thinking.id));
+    const others = players.filter((p) => p !== thinking);
+    await until(() => others.every((p) => p.state.match.callerId !== thinking.id && p.state.match.phase === 'choose'));
+    const next = others.find((p) => p.id === live.match.callerId);
+    assert.ok((await next.emit('wwe:pick', { stat: next.state.match.callable[0], turn: next.state.match.turn })).ok);
+  } finally {
+    timing.backMs = before;
+  }
+  for (const p of players) p.socket.close();
+});
+
 test('eight players at one table, and never a ninth', async () => {
   const { players, code } = await room(8);
   const ninth = await player('ninth');
@@ -675,7 +701,7 @@ test('eight players at one table, and never a ninth', async () => {
   assert.ok((await players[0].emit('wwe:start')).ok);
   await until(() => players.every((p) => p.state.match?.phase === 'choose'));
   for (const p of players) {
-    assert.deepEqual(Object.values(p.state.match.counts), Array(8).fill(DECK / 8));
+    assert.deepEqual(Object.values(p.state.match.counts).sort(), [6, 6, 6, 6, 7, 7, 7, 7], 'as evenly as 52 cards go');
     assert.deepEqual(Object.keys(p.state.match.cards), [String(p.id)], 'each player sees their own card and nobody else’s');
   }
   const first = caller(players);
