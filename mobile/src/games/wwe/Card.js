@@ -1,14 +1,13 @@
 /**
- * The trump card, after the original playing cards: white border, number in an oval, the wrestler
- * filling the top and a silver-blue name plate. The stats are on a dark scoreboard: what it is on
- * the left, the number large and yellow on the right.
+ * The trump card, after the classic wrestling cards: ivory border, number in an oval, the wrestler in front of
+ * a sunburst, and a burgundy name plate with a gold edge. The stats are on a navy scoreboard: what it is and the
+ * number, both as large as they can be. No pictures beside them.
  * Measurements are in hundredths of the card's width (`u`), so it looks the same at any size.
  */
 import { memo, useEffect, useId, useState } from 'react';
 import { Animated, Easing, Image, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Defs, LinearGradient as SvgGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
-import { BicepsFlexed, CalendarDays, Crown, Dumbbell, Ruler, Shirt, Star, Swords, Trophy, Weight, Zap } from 'lucide-react-native';
 import Text from '../../lib/Text';
 import { getServer } from '../../lib/api';
 import { bump } from '../../lib/haptics';
@@ -32,6 +31,17 @@ const STAR = 'M50 18l9.400 19.700 21.600 2.800-15.800 15 4 21.400L50 66.500 30.8
 export const span = (text) => widthOf(text, F.num);
 /** The largest size, up to `max`, at which a line of capitals (set slightly apart) fits `width`. */
 export const fit = (text, width, max) => Math.min(max, (width - text.length * 0.5) / (Math.max(0.5, widthOf(text.toUpperCase(), F.display)) * 1.04));
+
+/** A name for a small card: on one line, or on two where one would be too small to read. { lines, size } */
+export function nameLines(name, width, max) {
+  const one = fit(name, width, max);
+  const words = name.split(' ');
+  if (one > max * 0.78 || words.length < 2) return { lines: [name], size: one };
+  // Broken where both lines are about as long.
+  const at = words.slice(1).map((_, i) => i + 1).sort((a, b) => Math.abs(words.slice(0, a).join(' ').length - words.slice(a).join(' ').length) - Math.abs(words.slice(0, b).join(' ').length - words.slice(b).join(' ').length))[0];
+  const lines = [words.slice(0, at).join(' '), words.slice(at).join(' ')];
+  return { lines, size: Math.min(max * 0.86, ...lines.map((l) => fit(l, width, max))) };
+}
 
 /** The number in full size with its unit after it, smaller. */
 function Value({ attr, value, size, color, style }) {
@@ -84,57 +94,46 @@ export const CardArt = memo(function CardArt({ photo, art, uri, small }) {
 });
 
 function Plate({ u, card, plain, style }) {
+  const nick = !!card.subtitle && !plain;
   const id = useId().replace(/[^a-z0-9]/gi, '');
   return (
     <View style={{ height: 21 * u, marginTop: -15 * u, marginHorizontal: 1.5 * u, paddingBottom: 1.7 * u, zIndex: 2, alignItems: 'center', justifyContent: 'center', ...style }}>
       <Svg width="100%" height="100%" viewBox="0 0 91 20" preserveAspectRatio="none" style={StyleSheet.absoluteFill}>
         <Defs>
           <SvgGradient id={`p${id}`} x1="0" y1="0" x2="0" y2="1">
-            {PRINT.plate.map((c, i) => <Stop key={c} offset={[0, 0.18, 0.62, 1][i]} stopColor={c} />)}
+            {PRINT.plate.map((c, i) => <Stop key={c} offset={[0, 0.3, 0.7, 1][i]} stopColor={c} />)}
           </SvgGradient>
         </Defs>
-        <Path d="M10 1.500H81C86.500 1.500 90 5 90 10S86.500 18.500 81 18.500H10C4.500 18.500 1 15 1 10S4.500 1.500 10 1.500Z" fill={`url(#p${id})`} stroke="#0f1a2c" strokeWidth={0.9} />
-        <Path d="M11 3.300H80C84.500 3.300 88 6 88 10S84.500 16.700 80 16.700H11C6.500 16.700 3 14 3 10S6.500 3.300 11 3.300Z" fill="#16294a" fillOpacity={0.55} stroke="#dfe9f6" strokeOpacity={0.55} strokeWidth={0.5} />
+        <Path d="M5 1H86L90 5V15L86 19H5L1 15V5Z" fill={`url(#p${id})`} stroke="#1c0406" strokeWidth={0.8} />
+        <Path d="M6 2.800H85L88.200 6V14L85 17.200H6L2.800 14V6Z" fill="none" stroke={PRINT.edge} strokeWidth={0.75} />
       </Svg>
-      <Text style={[st.plateName, { fontSize: fit(card.name, 78 * u, 10.8 * u), lineHeight: 11 * u, textShadowOffset: { width: 0, height: 0.55 * u }, maxWidth: 80 * u }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{card.name}</Text>
-      {!!card.subtitle && !plain && <Text style={[st.plateNick, { fontSize: 4.6 * u, lineHeight: 5.4 * u, maxWidth: 80 * u }]} numberOfLines={1}>{card.subtitle}</Text>}
+      <Text style={[st.plateName, { fontSize: fit(card.name, 80 * u, (nick ? 10.4 : 12) * u), lineHeight: (nick ? 10.8 : 13) * u, textShadowOffset: { width: 0, height: 0.5 * u }, maxWidth: 82 * u }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{card.name}</Text>
+      {nick && <Text style={[st.plateNick, { fontSize: 4.5 * u, lineHeight: 5 * u, maxWidth: 80 * u }]} numberOfLines={1}>{card.subtitle}</Text>}
     </View>
   );
 }
 
 /* ---------- stats */
 
-const ICONS = [
-  [/^rank/i, Trophy], [/fight|match|bout/i, Swords], [/chest/i, Shirt], [/bicep|arm/i, BicepsFlexed], [/height|tall|reach/i, Ruler], [/weight|heavy/i, Weight],
-  [/title|champion|belt|win/i, Crown], [/age|year|debut/i, CalendarDays], [/speed|quick/i, Zap], [/strength|power|lift|bench/i, Dumbbell],
-];
-/** A picture for a stat. Stats are made up by whoever builds a card set, so it goes by the name. */
-export const iconFor = (attr) => ICONS.find(([is]) => is.test(attr.name))?.[1] ?? Star;
-
 const blank = (value) => value === null || value === undefined;
-const nameSpan = (attr) => { const name = statName(attr).toUpperCase(); return widthOf(name, F.numSemi) + (scriptOf(name) ? 0 : name.length * 0.045); };
-
-const NEXT = 5; // between an icon and the name after it
+const SET = 0.05; // how far apart the letters of a name stand
+const nameSpan = (attr) => { const name = statName(attr).toUpperCase(); return widthOf(name, F.num) + (scriptOf(name) ? 0 : name.length * SET); };
 
 /**
- * One size for every name and one for every number on a card, so it reads like a scoreboard.
- * A wide, low plate has the icon and the name on one line; otherwise the icon is above the name.
+ * One size for every name and one for every number on a card, so it reads like a scoreboard. The name and the number stand
+ * side by side, or the name over the number: whichever makes them larger.
  */
 function statSizes(attributes, stats, w, h) {
-  const line = w > h * 3;
-  const pad = Math.max(4, Math.min(14, w * 0.065));
-  const name = line ? Math.min(h * 0.42, 20) : Math.min(h * 0.27, 21);
-  const icon = line ? name * 1.05 : name * 1.12;
-  const value = h * (line ? 0.66 : 0.54);
-  const room = w - pad * 2 - 4 - 6 - (line ? NEXT : 0); // without the space between name and number, and that after the icon
-  const fits = (star) => Math.min(1, ...attributes.map((a) => {
-    const text = (nameSpan(a) + star) * name;
-    return room / ((line ? icon + text : Math.max(icon, text)) + valueSpan(a, stats?.[a.key]) * value * 1.03);
-  }));
-  const both = fits(MARK); // with room for a star behind every name
-  const swap = line && both < 0.72; // too narrow for that: the star or the dot stands where the icon is
-  const k = swap ? fits(0) : both;
-  return { line, swap, pad, name: name * k, icon: icon * k, value: value * k };
+  const pad = Math.max(4, Math.min(16, w * 0.055));
+  const room = w - pad * 2 - 3;
+  const names = Math.max(...attributes.map(nameSpan)) + MARK; // with room for a star behind the longest one
+  const values = Math.max(...attributes.map((a) => valueSpan(a, stats?.[a.key]))) * 1.04;
+  // Side by side: each pair has to fit, and the name may be nearly as large as the number.
+  const line = { name: h * 0.46, value: h * 0.64 };
+  const k = Math.min(1, ...attributes.map((a) => (room - 8) / ((nameSpan(a) + MARK) * line.name + valueSpan(a, stats?.[a.key]) * 1.04 * line.value)));
+  const beside = { over: false, pad, name: line.name * k, value: line.value * k };
+  const above = { over: true, pad, name: Math.min(h * 0.32, room / names), value: Math.min(h * 0.45, room / values) };
+  return above.name >= beside.name * 0.98 && above.value >= beside.value * 0.85 ? above : beside;
 }
 
 /**
@@ -145,7 +144,6 @@ function statSizes(attributes, stats, w, h) {
 function Stat({ attr, value, mark, w, h, size, radius, onPick, state, order }) {
   const picked = state === 'picked';
   const live = Boolean(onPick) && !blank(value);
-  const Icon = iconFor(attr);
   const [glow] = useState(() => new Animated.Value(0));
   useEffect(() => {
     if (!live || picked || reducedMotion()) return undefined;
@@ -159,33 +157,31 @@ function Stat({ attr, value, mark, w, h, size, radius, onPick, state, order }) {
     return () => loop.stop();
   }, [glow, order, live, picked]);
   const ink = picked ? '#ffffff' : PRINT.label;
-  const sign = <Mark mark={mark} size={size.swap ? size.icon : size.name} flush={size.swap} star={picked ? '#ffffff' : '#ffd23f'} dot={picked ? '#ffffff' : '#ff6b74'} />;
   const label = (
-    <View style={size.line ? st.nameLine : { gap: size.name * 0.12 }}>
-      {size.swap && mark ? <View style={{ width: size.icon, alignItems: 'center' }}>{sign}</View> : <Icon size={size.icon} color={picked ? '#ffffff' : PRINT.value} strokeWidth={2.4} />}
-      <View style={st.marked}>
-        <Text style={[st.label, { fontSize: size.name, lineHeight: size.name * 1.14, letterSpacing: size.name * 0.045, color: ink }]} numberOfLines={1}>{statName(attr)}</Text>
-        {!size.swap && sign}
-      </View>
+    <View style={st.marked}>
+      <Text style={[st.label, { fontSize: size.name, lineHeight: size.name * 1.18, letterSpacing: size.name * SET, color: ink }]} numberOfLines={1}>{statName(attr)}</Text>
+      <Mark mark={mark} size={size.name} star={picked ? '#ffffff' : '#ffd23f'} dot={picked ? '#ffffff' : '#ff6b74'} />
     </View>
   );
-  const box = [st.stat, { width: w, height: h, borderRadius: radius, paddingHorizontal: size.pad, opacity: state === 'other' ? 0.36 : 1 }];
+  const box = [st.stat, size.over && st.over, { width: w, height: h, borderRadius: radius, paddingHorizontal: size.pad, opacity: state === 'other' ? 0.36 : 1 }];
+  const inset = Math.max(2, Math.min(4, h * 0.05));
   const body = (
     <>
       <LinearGradient colors={picked ? PRINT.statCalled : live ? PRINT.statLive : PRINT.stat} style={StyleSheet.absoluteFill} />
-      {live && <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#ffffff', opacity: glow.interpolate({ inputRange: [0, 1], outputRange: [0, 0.26] }) }]} />}
+      {h > 84 && <View pointerEvents="none" style={[st.keyline, { left: inset, right: inset, top: inset, bottom: inset, borderRadius: Math.max(1, radius - inset), borderColor: picked ? 'rgba(255,255,255,0.45)' : PRINT.keyline }]} />}
+      {live && <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#ffffff', opacity: glow.interpolate({ inputRange: [0, 1], outputRange: [0, 0.2] }) }]} />}
       {label}
       <Value attr={attr} value={value} size={size.value} color={picked ? '#ffffff' : PRINT.value} style={{ fontFamily: size.value > 19 ? F.card : F.num }} />
     </>
   );
-  if (!live) return <View style={[box, { borderColor: picked ? '#ffb3b8' : 'rgba(255,255,255,0.13)', borderWidth: 1 }]}>{body}</View>;
+  if (!live) return <View style={[box, { borderColor: picked ? '#ffb3b8' : 'rgba(233,196,106,0.34)', borderWidth: 1 }]}>{body}</View>;
   return (
-    <Animated.View style={{ transform: [{ scale: glow.interpolate({ inputRange: [0, 1], outputRange: [1, 1.045] }) }] }}>
+    <Animated.View style={{ transform: [{ scale: glow.interpolate({ inputRange: [0, 1], outputRange: [1, 1.03] }) }] }}>
       <Pressable
         onPress={() => { bump(); onPick(attr.key); }}
         accessibilityRole="button"
         accessibilityLabel={tr('wwe.call.label', { stat: statName(attr), value: statText(attr, value) })}
-        style={({ pressed }) => [box, { borderColor: PRINT.value, borderWidth: 1.5, borderBottomWidth: pressed ? 1.5 : 4, borderBottomColor: '#b98a12', transform: [{ translateY: pressed ? 2 : 0 }, { scale: pressed ? 0.96 : 1 }] }]}
+        style={({ pressed }) => [box, { borderColor: PRINT.edge, borderWidth: 1.5, borderBottomWidth: pressed ? 1.5 : 4, borderBottomColor: '#a57518', transform: [{ translateY: pressed ? 2 : 0 }, { scale: pressed ? 0.96 : 1 }] }]}
       >
         {body}
       </Pressable>
@@ -226,7 +222,8 @@ function WweTrumpCard({ card, attributes, width, height = width * RATIO, onPick,
   const rows = Math.ceil(attributes.length / 2);
   const gap = (onPick ? 1.7 : 1.3) * u;
   const pad = 1.9 * u;
-  const rowH = Math.max((rows > 3 ? 12 : 13.6) * u, onPick ? 44 : 0);
+  // The picture keeps the larger half; the rest of the height goes to the stats.
+  const rowH = Math.max(onPick ? 44 : 0, Math.min(22 * u, ((height - 6 * u) * (rows > 3 ? 0.5 : 0.41)) / rows - gap));
   return (
     <View style={[st.paper, { width, height, borderRadius: 5.5 * u, padding: 3 * u }, style]} accessible={!onPick} accessibilityLabel={spoken(card, attributes)}>
       <View style={[st.inner, { borderRadius: 3.2 * u }]}>
@@ -258,7 +255,7 @@ function Oval({ u, no }) {
 function WweSplitCard({ card, attributes, width, height, onPick, can, picked, again }) {
   const edge = Math.max(3, Math.min(5, height * 0.02));
   const inner = { w: width - edge * 2, h: height - edge * 2 };
-  const photo = Math.min(inner.w * 0.37, inner.h * 0.82);
+  const photo = Math.min(inner.w * 0.36, inner.h * 0.82);
   const u = photo / 94;
   const low = width > height * 3; // your card while others play: a low strip, with three stats in a row
   const pad = low ? 5 : 8;
@@ -268,7 +265,7 @@ function WweSplitCard({ card, attributes, width, height, onPick, can, picked, ag
         <View style={{ width: photo, overflow: 'hidden', backgroundColor: '#101015' }}>
           <CardArt photo={card.photo} art={card.art} />
           <Oval u={u} no={card.no} />
-          <Plate u={u} card={card} plain={u < 1.3} style={{ position: 'absolute', left: 0, right: 0, bottom: 2 * u, marginTop: 0 }} />
+          <Plate u={u} card={card} plain={u < 2} style={{ position: 'absolute', left: 0, right: 0, bottom: 2 * u, marginTop: 0 }} />
         </View>
         <View style={{ padding: pad }}>
           <Board card={card} attributes={attributes} w={inner.w - photo - pad * 2} h={inner.h - pad * 2} cols={low ? 3 : 2} gap={low ? 4 : 7} radius={low ? 6 : 9} onPick={onPick} can={can} picked={picked} again={again} />
@@ -283,6 +280,7 @@ function WweMiniCard({ card, attr, hide, width, height = width * RATIO, tone, st
   const u = width / 100;
   const value = attr ? card.stats?.[attr.key] : null;
   const [main, unit] = attr ? statParts(attr, value) : ['', ''];
+  const name = nameLines(card.name, 85 * u, 15 * u);
   const size = Math.min(25 * u, (84 * u) / (span(main) + (unit ? 0.27 + span(unit) * 0.56 : 0) || 1));
   return (
     <View style={[st.paper, { width, height, borderRadius: 7 * u, padding: 3.6 * u }, tone === 'win' && { backgroundColor: ARENA.c.gold }, style]} accessible accessibilityLabel={attr && !hide ? `${card.name}, ${attr.name} ${statText(attr, value)}` : card.name}>
@@ -290,8 +288,8 @@ function WweMiniCard({ card, attr, hide, width, height = width * RATIO, tone, st
         <View style={{ flex: 1, overflow: 'hidden', backgroundColor: '#101015' }}>
           <CardArt photo={card.photo} art={card.art} small />
         </View>
-        <View style={{ backgroundColor: '#16294a', paddingVertical: 2 * u, paddingHorizontal: 2 * u, borderTopWidth: 1, borderTopColor: '#9fb6d3' }}>
-          <Text style={[st.smallName, { fontSize: fit(card.name, 83 * u, 14 * u), lineHeight: 16.5 * u }]} numberOfLines={1}>{card.name}</Text>
+        <View style={{ backgroundColor: PRINT.ribbon, paddingVertical: 2 * u, paddingHorizontal: 2 * u, borderTopWidth: Math.max(1, 1.4 * u), borderBottomWidth: attr ? Math.max(1, 1.4 * u) : 0, borderColor: PRINT.edge }}>
+          <Text style={[st.smallName, { fontSize: name.size, lineHeight: name.lines.length > 1 ? name.size * 1.14 : 17 * u }]} numberOfLines={name.lines.length}>{name.lines.join('\n')}</Text>
         </View>
         {attr && (
           <View style={[st.miniStat, tone === 'win' && { backgroundColor: ARENA.c.gold }]}>
@@ -356,13 +354,14 @@ const st = StyleSheet.create({
   flat: { backgroundColor: PRINT.paper, borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(0,0,0,0.4)' },
   inner: { flex: 1, overflow: 'hidden', backgroundColor: PRINT.board },
   oval: { position: 'absolute', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: '#ffffff', borderWidth: 1, borderColor: 'rgba(0,0,0,0.35)' },
-  plateName: { fontFamily: F.card, color: PRINT.plateName, textTransform: 'uppercase', letterSpacing: 0.4, textAlign: 'center', textShadowColor: '#1c0b00', textShadowRadius: 1.5 },
+  plateName: { fontFamily: F.card, color: PRINT.plateName, textTransform: 'uppercase', letterSpacing: 0.4, textAlign: 'center', textShadowColor: '#1c0406', textShadowRadius: 1 },
   smallName: { fontFamily: F.card, color: PRINT.plateName, textTransform: 'uppercase', letterSpacing: 0.4, textAlign: 'center' }, // no glow: with many cards on the screen it costs more time than everything else
   plateNick: { fontFamily: F.numSemi, color: PRINT.plateNick, letterSpacing: 0.3, textAlign: 'center' },
   stat: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', overflow: 'hidden' },
-  nameLine: { flexDirection: 'row', alignItems: 'center', gap: NEXT },
+  over: { flexDirection: 'column', justifyContent: 'center' },
+  keyline: { position: 'absolute', borderWidth: StyleSheet.hairlineWidth * 2 },
   marked: { flexDirection: 'row', alignItems: 'center' },
-  label: { fontFamily: F.numSemi, textTransform: 'uppercase' },
+  label: { fontFamily: F.num, textTransform: 'uppercase' },
   value: { fontFamily: F.num },
   miniStat: { backgroundColor: PRINT.board, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 },
 });

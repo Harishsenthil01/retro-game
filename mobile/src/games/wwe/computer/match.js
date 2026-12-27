@@ -66,4 +66,6 @@ export const createSolo = (id, { limits = LIMITS, readMs = 0 } = {}) => createSo
   }),
 });
 
-export const solo = createSolo('wwe');
+/** Before a computer plays you have this long to read your new card, on every level and with every clock (games/cricket/match.js has the same). */
+export const READ_MS = 15_000;
+export const solo = createSolo('wwe', { readMs: READ_MS });

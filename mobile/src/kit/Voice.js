@@ -130,7 +130,7 @@ function TalkToSheet({ room, open, onClose }) {
  */
 const STEPS = 5;
 const WAYS = { speaker: Volume2, headset: Headphones, earpiece: Ear };
-function Loudness({ open }) {
+export function Loudness({ open }) {
   const k = useKit();
   const [now, setNow] = useState(null);
   useEffect(() => {

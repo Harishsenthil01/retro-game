@@ -18,7 +18,7 @@ export const LIMITS = {
 /** How long each step of a match is shown, in ms. */
 export const PACE = {
   dealMs: 6200, // the cards are shuffled and dealt, and everyone sees who was picked to start
-  revealMs: 4000, // the cards meet in the middle, are compared, the winner lights up for a second, and they go there
+  revealMs: 5000, // the cards meet in the middle, are compared, the winner lights up for two seconds, and they go there
   cardMs: 300, // they turn over one by one, so every card adds a little
   graceMs: 800, // after the clock reaches zero: online, a tap made just in time may still be on its way
 };

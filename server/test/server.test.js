@@ -23,7 +23,7 @@ async function until(ok, what, ms = 8000) {
 const listen = async (app) => { await new Promise((done) => { app.server.listen(0, '127.0.0.1', done); }); return `http://127.0.0.1:${app.server.address().port}`; };
 const stumbles = [];
 const { error } = console;
-before(() => { console.error = (...x) => stumbles.push(x.map(String).join(' ').slice(0, 300)); });
+before(() => { console.error = (...x) => { const line = x.map(String).join(' ').slice(0, 300); if (!line.includes('MODULE_TYPELESS')) stumbles.push(line); }; }); // that one is only about how a file of the app is read here
 after(() => { console.error = error; });
 
 let serial = 0;
@@ -251,6 +251,29 @@ describe('what belongs to everybody', { concurrency: 1 }, () => {
     await b.connect(url, { app: '2.3.0' });
     await until(() => b.voice, 'for the voices');
     assert.equal(b.voice.old, undefined);
+  });
+
+  test('large messages come packed to apps that can unpack, and as before to the others', async () => {
+    const { people: [a, b] } = await table(url);
+    const { unpack } = await import('../../mobile/src/lib/unpack.js');
+    a.socket.close();
+    let packed = 0;
+    let plain = 0;
+    const seen = [];
+    await new Promise((done) => {
+      a.socket = connect(url, { auth: { token: a.token, app: '2.3.0', pack: 1 }, transports: ['websocket'], forceNew: true });
+      unpack(a.socket);
+      a.socket.on('z', (d) => { packed += d.length ?? d.byteLength; });
+      a.socket.on('ace:state', (s) => { a.state = s; plain += JSON.stringify(s).length; });
+      a.socket.onAny((event) => seen.push(event));
+      a.socket.on('connect', done);
+    });
+    assert.ok((await a.emit('ace:start')).ok);
+    await until(() => a.state?.match && b.state?.match, 'for the match');
+    await playOne([a, b]);
+    assert.ok(seen.includes('ace:state'), 'also whoever listens to everything hears it by its own name');
+    assert.ok(packed > 0 && packed < plain * 0.6, `${packed} instead of ${plain}`);
+    assert.equal(a.state.match.turn, b.state.match.turn);
   });
 
   test('passwords: both ways of checking them agree', async () => {

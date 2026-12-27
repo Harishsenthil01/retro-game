@@ -17,6 +17,7 @@ import { pages } from './platform/pages.js';
 import { createAllowance } from './platform/allowance.js';
 import { createHandover } from './platform/handover.js';
 import { addressOf, bucket, perMinute } from './platform/limits.js';
+import { sendTo } from './platform/packed.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -52,14 +53,12 @@ export async function createApp({ dataDir, databaseUrl, store: given, timing, fl
   app.use('/api', express.json({ limit: '64kb' })); // no other page takes anything
   const server = http.createServer(app);
   // Phones change between Wi-Fi and mobile data without a word, so a dead connection should be noticed soon.
-  // What the tables send is text with the same words again and again: packed it is a fifth of the size. A message from a phone
-  // is never large. Other connections than the game's own are left alone: voiceRelay.js looks after them.
+  // A message from a phone is never large. Other connections than the game's own are left alone: voiceRelay.js looks after them.
   const io = new Server(server, {
     cors: { origin: allowOrigin }, pingInterval: 12_000, pingTimeout: 12_000, maxHttpBufferSize: 100_000, destroyUpgrade: false,
-    perMessageDeflate: { threshold: 700, serverNoContextTakeover: true, clientNoContextTakeover: true, concurrencyLimit: 4, zlibDeflateOptions: { level: 4, memLevel: 7 } },
   });
 
-  const emitToUser = (userId, event, payload) => io.to(`user:${userId}`).emit(event, payload);
+  const emitToUser = sendTo(io); // packed, for apps that can unpack
   const rooms = new RoomManager({ store, timing, emitToUser });
   // Close the raw connection (not a polite disconnect): the app then reconnects, is refused, and shows sign-in.
   // A short wait lets the reply that explains why reach the phone first.
@@ -304,6 +303,7 @@ export async function createApp({ dataDir, databaseUrl, store: given, timing, fl
     }
     if (!user) return next(new Error('unauthorized'));
     socket.data.user = user;
+    socket.data.packs = socket.handshake.auth?.pack === 1;
     next();
   });
 

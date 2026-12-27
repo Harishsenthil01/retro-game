@@ -23,16 +23,19 @@ export const ARENA = {
   },
 };
 
-/** Colours printed on the cards themselves, after the original playing cards. */
+/** Colours printed on the cards themselves, after the classic wrestling cards: ivory paper, navy, burgundy and gold. */
 export const PRINT = {
-  paper: '#f7f5ef',
+  paper: '#f6efdc',
   board: '#0b1220', // the scoreboard the stats are on
-  stat: ['#25345a', '#121d36'],
-  statLive: ['#35497c', '#1a2748'],
+  stat: ['#1d2a4c', '#111a33'],
+  statLive: ['#2a3d6e', '#182444'],
   statCalled: ['#f2323f', '#a80d19'],
   label: '#ffffff',
   value: '#ffd84a',
-  plate: ['#eef4fb', '#9fb6d3', '#3f5f8c', '#1d2f4e'],
-  plateName: '#ff7a1a',
-  plateNick: '#f3f7ff',
+  edge: '#e9c46a', // the gold line round everything
+  keyline: 'rgba(233,196,106,0.3)',
+  plate: ['#a3202c', '#8a1722', '#6b0f19', '#4a0910'],
+  ribbon: '#7a131d',
+  plateName: '#fff3cf',
+  plateNick: '#f2d28a',
 };

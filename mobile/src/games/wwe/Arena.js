@@ -14,12 +14,12 @@ export function ArenaBackdrop({ dim }) {
   );
 }
 
-/** Text on a slanted block, for titles and announcements. */
-export function Slab({ children, color, ink = '#fff', size = 22, style }) {
+/** Text on a slanted block, for titles and announcements. `lines`: how many it may take. */
+export function Slab({ children, color, ink = '#fff', size = 22, lines = 1, style }) {
   const { c, f, s } = useLook();
   return (
     <View style={[s.slab, { backgroundColor: color ?? c.accent, paddingHorizontal: size * 0.6, borderRadius: size * 0.14 }, style]}>
-      <Text style={{ fontFamily: f.display, fontSize: size, lineHeight: size * 1.28, letterSpacing: size * 0.03, color: ink, textTransform: 'uppercase', transform: [{ skewX: '10deg' }] }} numberOfLines={1}>{children}</Text>
+      <Text style={{ fontFamily: f.display, fontSize: size, lineHeight: size * 1.28, letterSpacing: size * 0.03, color: ink, textTransform: 'uppercase', textAlign: 'center', transform: [{ skewX: '10deg' }] }} numberOfLines={lines}>{children}</Text>
     </View>
   );
 }

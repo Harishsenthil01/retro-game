@@ -52,7 +52,7 @@ A change here must not reach the other games, and the other way round.
 - The base set has 150 cards with real photos. It had 200 until 27 December 2026, when the user sent a list of the *Top 150 WWE Superstars* and had 50 removed. The 103 from that list that were in the game come first, in its order, which is also their rank; the other 47 are the best known whose photo has a clear licence. The list also names 39 people the game never had (28 women, among them Charlotte Flair, Becky Lynch and Rhea Ripley, and men such as Dean Ambrose and Tyler Bate). The user wanted cards removed, not new ones made. **It is fixed: no name, stat or photo of these can change, not in a copied set either.** The server refuses it, repairs them at every start, and `server/test/originals.test.js` fails if one is changed in the code.
 - Only new cards can be added: by players in a set of their own, by accounts in `ADMIN_USERS` for everyone, or in a release at the **end** of the list in `server/src/games/wwe/superstars.js` (see the README, *The cards*). Each row begins with a key that never changes and is never used again: the server and copied sets know a card by it.
 - A match uses at most **52** cards, drawn at random from the set (48 until 27 December 2026).
-- A star next to what a card is good at, a dot next to what it is weak at, compared with its whole set (`marksOf`). Where a plate is too narrow the mark takes the place of the icon.
+- A star next to what a card is good at, a dot next to what it is weak at, compared with its whole set (`marksOf`). 
 - The rules end with a section *Information*, which is also at the top of the photo credits. Its sentence was given by the user word for word (`wwe.info.photos`), and a test compares it: "These photos are shared by the people who took them under free licences. Each one was cut out and placed on a new background for its card. The changed pictures are shared under the same licence as the original."
 
 **A match**
@@ -67,7 +67,9 @@ A change here must not reach the other games, and the other way round.
 
 **Look.** Dark wrestling arena, crimson light, steel, gold only for champions; bold slanted capitals. A rectangular ring, never an oval. Seats round the edges with picture, name, pile and card count close together; at the top and bottom they form one line. The back of the cards is a champion's gold plate with a steel star on quilted red leather (`mobile/art/wwe/back.mjs`); the flat star it had before looked poor to the user. Stats are big buttons: name on one side, value on the other. No pointing hand: the buttons themselves show they can be tapped. "How to play" has a card to try it on.
 
-**Against the computer.** 1–7 computers. They see their own top card and know how good each value is among all cards of the set.
+**The card, since 27 December 2026** (the user: "I don't want that icon, only the name, even more bigger", "a classic experience"): ivory border, the wrestler before a sunburst in the card's own colour (`mobile/art/wwe/stage.mjs`), a burgundy name plate with a gold edge, navy plates for the stats. No icons beside the stats. The name of a stat is nearly as large as its number, above it or beside it, whichever is larger (`statSizes`). Use the room there is: upright, the ring begins right under the banner and your card fills it. Small cards print long names on two lines. Check every change upright, sideways and in a wide window.
+
+**Against the computer.** 1–7 computers. They see their own top card and know how good each value is among all cards of the set. Before one of them plays you have 15 seconds to read your new card, as in Cricket Cards; after the reveal the winner stays in view for about two seconds.
 
 **Code.** Server `server/src/games/wwe/`, phone `mobile/src/games/wwe/` and `mobile/src/app/(app)/wwe/`. It is the model for new games: built on the platform, touching nothing of Raja Rani.
 

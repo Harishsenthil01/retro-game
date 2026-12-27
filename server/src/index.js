@@ -2,6 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createApp } from './app.js';
 import { stayAwake } from './platform/awake.js';
+import { kind } from './platform/passwords.js';
 import { watch } from './platform/watch.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -12,7 +13,7 @@ const app = await createApp({ dataDir });
 const { server, store, restored } = app;
 
 server.listen(port, '0.0.0.0', () => {
-  console.log(`Retro Game server on http://localhost:${port}  (db: ${store.kind}, restored rooms: ${restored})`);
+  console.log(`Retro Game server on http://localhost:${port}  (db: ${store.kind}, restored rooms: ${restored}, password check: ${kind})`);
   if (process.env.NODE_ENV === 'production' && !process.env.JWT_SECRET) {
     console.warn('JWT_SECRET is not set; using a secret stored in the database.');
   }
