@@ -219,6 +219,7 @@ An emulator can't show these:
 - **The loudspeaker stays on,** also when somebody has waited alone for a while, and headphones are used if there are any.
 - **Voices need half the data** and far fewer packets, so the game server can carry more of them. Nothing is sent while nobody speaks.
 - If somebody's app is too old to be heard, the list says so.
+- **WWE Cards, a classic look:** every wrestler stands in front of a sunburst in the card's own colour, the name is on a burgundy plate with a gold edge, and the stats have no icons any more but names two to four times as large. Upright, the ring fills all the room and your card is much larger. Computers wait 15 seconds, as in Cricket Cards, so that you can read your card, and the winner stays in view for two seconds.
 - On the server: matches move to a new version without a break, live messages are a fifth of the size, limits against misuse, an allowance for voices ([report](../docs/server-report.md)).
 - **WWE Cards: 150 superstars instead of 200,** in the order of a list of the top 150, with new ranks to match. Sets that players made lose the same 50 originals; cards they added themselves stay.
 

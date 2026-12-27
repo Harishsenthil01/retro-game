@@ -41,7 +41,7 @@ If you ever change a cricketer's photo in another way than by cropping it, the c
 | | WWE Cards | Cricket Cards |
 |---|---|---|
 | Photos | 150, in `mobile/assets/wrestlers/`, JPEG 720 × 641 | 127, in `mobile/assets/cricketers/`, JPEG 560 × 500 |
-| What was done to them | cut out and placed on a new background | cropped, nothing else |
+| What was done to them | cut out and placed on a new background: a sunburst in the card's own colour (`mobile/art/wwe/stage.mjs`) | cropped, nothing else |
 | Who took them | `CREDITS` in `mobile/src/games/wwe/photos.js` | `CREDITS` in `mobile/src/games/cricket/photos.js` |
 | May they be changed? | No. `server/test/originals.test.js` fails if one of them or its card is different. | Only by a better photo with a licence of its own |
 
