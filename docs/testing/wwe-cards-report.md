@@ -10,6 +10,8 @@ Everything that was run passed, after the fixes below. 1 was **not run**: it nee
 
 ## 27 December 2026: what has changed since
 
+**150 cards instead of 200,** with new ranks. Compared with the old set: apart from the rank, every figure and every photo of the 150 is the same, and one name is written out (Shawn Michaels). A database with the old 200 was started with the new server: the 50 leave the set and its copies, and cards that players added stay. All WWE tests passed with the new set, and an older app played with it.
+
 Up to 52 cards instead of 48, and *Open cards* is gone. Whoever runs out of time loses the turn and the next player calls; there is nothing to choose any more. The turn timer can be off in online rooms. Tested with the rules, with live rooms of 2 to 8 players round by round, on one phone, and against computers: all passed. The pages were looked at in a browser at phone size, not on Android. Where the tables below speak of 48 cards, open cards or other rules for the clock, they describe the version of that day.
 
 ## 26 December 2026: what has changed since, and how it was tested

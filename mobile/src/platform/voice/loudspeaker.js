@@ -7,6 +7,10 @@ export const speaker = {
   off: () => { if (--holders === 0) audioOut.stop(); },
   /** After a phone call, or another app that used the sound: take it back. */
   again: () => { if (holders > 0) { audioOut.stop(true); audioOut.start(); } },
+  /** Somebody talks: make sure it comes out of the loudspeaker or the headset. */
+  keep: () => { if (holders > 0) audioOut.keep(); },
+  loudness: () => audioOut.loudness(),
+  setLoudness: (volume) => audioOut.setLoudness(volume),
 };
 
 /* ---------- is anybody talking? The app's own sounds and music keep quiet meanwhile, so nothing gets into the talking. */
@@ -16,6 +20,8 @@ export function setTalking(line, on) {
   const was = lines.size > 0;
   if (on) lines.add(line);
   else lines.delete(line);
+  if (on) speaker.keep();
+  else if (!lines.size) audioOut.rest();
   if (was !== lines.size > 0) listeners.forEach((tell) => tell(!was));
 }
 export const onTalking = (tell) => {

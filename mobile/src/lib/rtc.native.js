@@ -14,24 +14,52 @@ try {
 
 export const { RTCIceCandidate, RTCPeerConnection, RTCSessionDescription, mediaDevices } = W;
 
+/** A part of our own (modules/voice-relay): the way over the game server, and on Android the sound of voices. */
+const Relay = requireOptionalNativeModule('VoiceRelay');
+
+const LOUDER = 1.6; // on the loudspeaker: a phone on the table is further away than one at the ear
+const voices = new Map();
+
 /**
- * Voices come out of the loudspeaker (it's a table game), not the earpiece. As soon as there is a headset, by cable or
- * Bluetooth, they move there by themselves: that is what 'video' stands for here. The loudspeaker is not forced,
- * because then a headset would be left out and everybody's voice would come back through the microphone.
+ * Voices come out of the loudspeaker (it's a table game), not the earpiece, and out of a headset, by cable or Bluetooth, if
+ * there is one. An iPhone does that by itself: that is what 'video' stands for here. On Android the loudspeaker is only lent to
+ * an app, so our own part (Sound.kt) looks after it: `keep` when somebody starts to talk, `rest` when it is quiet again.
  */
 export const audioOut = {
   start() {
     try { InCallManager?.start({ media: 'video', auto: false }); } catch {}
+    try { Relay?.sound?.('start'); } catch {}
   },
   stop() {
+    try { Relay?.sound?.('stop'); } catch {}
     try { InCallManager?.stop(); } catch {}
   },
-  attach() {}, // remote audio plays by itself on iOS and Android
-  detach() {},
+  keep() {
+    try { Relay?.sound?.('keep'); } catch {}
+    setTimeout(() => { for (const track of voices.values()) loud(track); }, 400); // by then it is known where the sound goes
+  },
+  rest() {
+    try { Relay?.sound?.('rest'); } catch {}
+  },
+  attach(id, track) { // remote audio plays by itself on iOS and Android
+    voices.set(id, track);
+    loud(track);
+  },
+  detach(id) { voices.delete(id); },
+  /** { volume: 0 to 1, out: 'speaker' | 'headset' | 'earpiece' }, or null where the phone doesn't tell. */
+  loudness() {
+    try { return Relay?.loudness?.() ?? null; } catch { return null; }
+  },
+  setLoudness(volume) {
+    try { Relay?.setLoudness?.(volume); } catch {}
+  },
 };
 
-/** The way over the game server for voices that can't go directly (modules/voice-relay), on Android and iPhone. */
-const Relay = requireOptionalNativeModule('VoiceRelay');
+function loud(track) {
+  try { track._setVolume?.(audioOut.loudness()?.out === 'headset' ? 1 : LOUDER); } catch {}
+}
+
+/** The way over the game server for voices that can't go directly, on Android and iPhone. */
 export const voiceRelay = Relay && {
   open: ({ server, token, peer, line }) => Relay.open(`${server.replace(/^http/, 'ws')}/voice`, token, peer, line),
   close: ({ peer, line }) => Relay.close(peer, line),

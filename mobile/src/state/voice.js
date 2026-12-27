@@ -42,6 +42,7 @@ export function VoiceProvider({ children, room: given, channel = '', paused = fa
   const [muted, setMuted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [reach, setReach] = useState({}); // userId → 'open' | 'connecting' | 'again' | 'failed' | 'away' (see VoiceLine)
+  const [old, setOld] = useState([]); // whose app is too old to be heard on every network
   const [loud, setLoud] = useState(''); // the ids of whoever is speaking right now, my own too
 
   const line = useRef(null);
@@ -121,7 +122,10 @@ export function VoiceProvider({ children, room: given, channel = '', paused = fa
     const onState = (st) => {
       if (st.code !== code) return;
       setSpeakers(st.speakers);
-      l.expect(st.speakers.filter((s) => s.userId !== me && (!s.private || s.toMe)).map((s) => s.userId));
+      setOld(st.old ?? []);
+      const forMe = st.speakers.filter((s) => s.userId !== me && (!s.private || s.toMe)).map((s) => s.userId);
+      l.expect(forMe);
+      if (forMe.length) speaker.keep(); // the phone may have taken the loudspeaker back since the last one talked
       // The server turned my mic off (my listener left, or I was away for long): follow it.
       if (!st.speakers.some((s) => s.userId === me) && mic.current && Date.now() - toldAt.current > 2500) stopLocal();
     };
@@ -255,15 +259,15 @@ export function VoiceProvider({ children, room: given, channel = '', paused = fa
 
   /**
    * One player's voice, in a word: 'speaking', 'on' (mic on, nothing said just now), 'muted' (mic off), or what is
-   * wrong with the connection: 'connecting', 'again', 'failed', 'away'. My own is only about my microphone.
+   * wrong with the connection: 'connecting', 'again', 'failed', 'old' (their app doesn't know the way over the server), 'away'. My own is only about my microphone.
    */
   const statusOf = useCallback((userId) => {
-    if (userId !== me && reach[userId] !== 'open') return reach[userId] ?? 'away';
+    if (userId !== me && reach[userId] !== 'open') return old.includes(userId) && ['again', 'failed'].includes(reach[userId]) ? 'old' : reach[userId] ?? 'away';
     const s = speakers.find((x) => x.userId === userId);
     if (!s) return 'muted';
     if (s.private && !s.toMe && userId !== me) return 'on'; // they are talking to somebody else: that's all this phone knows
     return loud.split(',').includes(String(userId)) ? 'speaking' : 'on';
-  }, [speakers, reach, me, loud]);
+  }, [speakers, reach, me, loud, old]);
 
   /** Who can't hear me yet although I am talking to them. */
   const missing = useMemo(() => (live ? people.filter((p) => p.online && (target === null || target === p.id) && reach[p.id] !== 'open').map((p) => p.id) : []), [live, target, reach, peopleKey]); // eslint-disable-line react-hooks/exhaustive-deps

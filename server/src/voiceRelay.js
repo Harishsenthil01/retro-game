@@ -14,14 +14,24 @@ export const RELAY_PATH = '/voice';
 const HEAD = 5;
 const PER_SECOND = 1200; // one voice is 50 packets a second to each listener
 const FULL = 48_000; // bytes still waiting for a phone: old sound is worth less than new, so it is left out
+const AROUND = 70; // what the network adds to every packet, in bytes
+const MOST = 4; // connections of one player: a second phone, and an old one that hasn't been noticed as gone yet
 
-export function voiceRelay({ server, authenticate, mates }) {
+/**
+ * mates (a, b) → are they in a room together?   allowance: how much internet voices may use (platform/allowance.js)
+ */
+export function voiceRelay({ server, authenticate, mates, allowance = { spend: () => true } }) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 1500 + HEAD, perMessageDeflate: false });
   const phones = new Map(); // userId → its open connections
 
   server.on('upgrade', async (req, socket, head) => {
-    if (req.url?.split('?')[0] !== RELAY_PATH) return; // the game's own connection is Socket.IO's business
+    const path = req.url?.split('?')[0] ?? '';
+    if (path.startsWith('/socket.io')) return; // the game's own connection is Socket.IO's business
     socket.on('error', () => {});
+    if (path !== RELAY_PATH) {
+      socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n');
+      return;
+    }
     const user = await authenticate((req.headers.authorization ?? '').replace(/^Bearer\s+/i, '')).catch(() => null);
     if (socket.destroyed) return;
     if (!user) {
@@ -33,7 +43,9 @@ export function voiceRelay({ server, authenticate, mates }) {
 
   function join(id, ws) {
     if (!phones.has(id)) phones.set(id, new Set());
-    phones.get(id).add(ws);
+    const mine = phones.get(id);
+    mine.add(ws);
+    if (mine.size > MOST) [...mine][0].terminate(); // the oldest one
     let second = 0;
     let count = 0;
     ws.isAlive = true;
@@ -53,8 +65,20 @@ export function voiceRelay({ server, authenticate, mates }) {
       const theirs = phones.get(to);
       if (!theirs || !mates(id, to)) return;
       data.writeUInt32BE(id, 0);
-      for (const phone of theirs) if (phone.readyState === phone.OPEN && phone.bufferedAmount < FULL) phone.send(data);
+      for (const phone of theirs) {
+        if (phone.readyState !== phone.OPEN || phone.bufferedAmount >= FULL || !allowance.spend(data.length + AROUND)) continue;
+        together(phone);
+        phone.send(data);
+      }
     });
+  }
+
+  /** Packets for the same phone that arrive at the same moment leave together. That is most of the server's work with voices. */
+  function together(phone) {
+    const line = phone._socket;
+    if (!line?.cork || line.writableCorked) return;
+    line.cork();
+    setImmediate(() => line.uncork());
   }
 
   // Hosts and mobile networks drop connections that are quiet for long, and a phone can vanish without a word.
@@ -72,6 +96,10 @@ export function voiceRelay({ server, authenticate, mates }) {
 
   return {
     phones,
+    /** Their account is gone, or they have to sign in again. */
+    drop(id) {
+      for (const phone of phones.get(id) ?? []) phone.terminate();
+    },
     close() {
       clearInterval(heartbeat);
       for (const ws of wss.clients) ws.terminate();

@@ -12,6 +12,12 @@ export const audioOut = {
     for (const a of players.values()) a.srcObject = null;
     players.clear();
   },
+  keep() {
+    for (const a of players.values()) if (a.paused && a.srcObject) a.play().catch(() => {}); // the browser waited for a first tap
+  },
+  rest() {},
+  loudness: () => null, // a browser has the volume of the computer
+  setLoudness() {},
   attach(id, track) {
     let a = players.get(id);
     if (!a) {

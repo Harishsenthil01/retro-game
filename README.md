@@ -5,12 +5,12 @@ One app and one account for several games. Friends play together from their own 
 | Game | Players | In short |
 |---|---|---|
 | **Raja Rani** | 3–10 online, 3–5 on one phone | The classic chit game: **Raja → Rani → Mandri → Police → Thief**. A wrong guess can swap cards, and money adds up over the rounds. |
-| **WWE Cards** | 2–8 | Trump cards with 200 wrestlers. Call your best stat, win everyone's card, and collect the whole deck. |
+| **WWE Cards** | 2–8 | Trump cards with 150 wrestlers. Call your best stat, win everyone's card, and collect the whole deck. |
 | **Paper Bingo** | 2–8 | The school notebook game, with sheets from 5 × 5 to 8 × 8 that you fill in yourself or let the game fill in. Take turns calling a number; full lines on your own sheet cross out B-I-N-G-O. |
 | **Ace in Cards** | 2–8 | The South Indian game Ace, also known as Kazhudhai (Donkey), with a full pack of 52 cards. Follow the suit, or cut. The last one holding cards loses the round and gets its penalty card. |
 | **Cricket Cards** | 2–8 | Trump cards with 127 real cricketers and their real figures, in two formats: **IPL**, or **ODI / World Cup**. Call your best figure and collect the whole deck. |
 
-The app for Android is at **version 2.2.0** (`retro-game-2.2.0.apk`), with new royal cards in Raja Rani, computers that think ahead and moving penalty cards in Ace in Cards, more figures, stars and sets of your own in Cricket Cards, an upright Paper Bingo in which only you see your letters, and all corrections of a deep test of the five games ([what changed](mobile/ANDROID_RELEASE.md#6-what-changed)). **The server that is online is built from this repository since 27 December 2026.** New in 2.1.0: Cricket Cards, Google sign-in, a new password by email, three languages, computer players, settings, sounds, Bingo sheets up to 8 × 8, a new rule for players who are gone, repaired voice chat, new lettering and one layout for all screens. It goes out in this order: [first the server, then the app](#releasing). The server in this repository runs at `https://raja-rani-game-r9p6.onrender.com`. This repository holds everything that makes the app: the server, the website and the React Native phone app in `mobile/`.
+The app for Android is at **version 2.3.0** (`retro-game-2.3.0.apk`), with voices that are loud enough and arrive on every network, new royal cards in Raja Rani, computers that think ahead and moving penalty cards in Ace in Cards, more figures, stars and sets of your own in Cricket Cards, an upright Paper Bingo in which only you see your letters, and all corrections of a deep test of the five games ([what changed](mobile/ANDROID_RELEASE.md#6-what-changed)). **The server that is online is built from this repository since 27 December 2026.** New in 2.1.0: Cricket Cards, Google sign-in, a new password by email, three languages, computer players, settings, sounds, Bingo sheets up to 8 × 8, a new rule for players who are gone, repaired voice chat, new lettering and one layout for all screens. It goes out in this order: [first the server, then the app](#releasing). The server in this repository runs at `https://raja-rani-game-r9p6.onrender.com`. This repository holds everything that makes the app: the server, the website and the React Native phone app in `mobile/`.
 
 ## Quick start
 
@@ -85,7 +85,7 @@ In a lobby there is no hurry, so it is 10 minutes there: people leave the app to
 | | Computers | What they go by |
 |---|---|---|
 | **Raja Rani** | 2–9 | Who has been ruled out, whose card has moved, and how often a player has been accused. With more than five players extra roles join the court (Senapati, Guru, Poet, Merchant, Soldier), so everybody has one. |
-| **WWE Cards** | 1–7 | Their own top card, and how good each of its stats is among all 200. |
+| **WWE Cards** | 1–7 | Their own top card, and how good each of its stats is among all cards of the set. |
 | **Paper Bingo** | 1–7 | Their own sheet only: which lines need the fewest numbers, on every size. |
 | **Ace in Cards** | 1–7 | Their own hand, what has been played, and who had none of a suit. |
 | **Cricket Cards** | 1–7 | Like WWE Cards, for IPL and for ODI: their own top card, and how good each figure is among all cards of the format. Before one of them plays you get [15 seconds to read](#time-to-read) your new card. |
@@ -126,7 +126,7 @@ All texts are in one place, `mobile/src/platform/language/dictionary/`: a key wi
 
 | Rule | Choices (the first is the default) |
 |---|---|
-| Card set | Superstars (the 200 originals), or a set of your own |
+| Card set | Superstars (the 150 originals), or a set of your own |
 | Cards to play with | All, up to **52** per match, or fewer. A bigger set is drawn from at random, so every match has a different mix. |
 | Players | Up to 8 |
 | Time per turn | 45 seconds (10–120), or off, also in online rooms |
@@ -138,10 +138,10 @@ All texts are in one place, `mobile/src/platform/language/dictionary/`: a key wi
 ### The cards
 
 - **Stars and dots.** Next to what a card is good at there is a star, next to what it is weak at a dot, worked out from all the cards of its set: a star for a value that beats at least four in five of the others, a dot for one that beats at most one in five. A card without any star gets one for its best value, if that beats half of them. So the best call can be seen at a glance (`marksOf` in `engine.js`).
-- **The 200 original cards are fixed.** Nobody can change their names, stats or photos, in the built-in set or in a copy of it. The server refuses it, puts the originals right again every time it starts, and a test fails if one of them is changed in the code.
-- **Players can add their own.** *Card manager → New card set* starts from the 200 originals or from an empty set. In a set of your own you can add wrestlers with stats and a photo, change or delete the ones you added, and choose which cards are in the deck. A set without originals can also have its own stats.
+- **The 150 original cards are fixed.** Nobody can change their names, stats or photos, in the built-in set or in a copy of it. The server refuses it, puts the originals right again every time it starts, and a test fails if one of them is changed in the code.
+- **Players can add their own.** *Card manager → New card set* starts from the 150 originals or from an empty set. In a set of your own you can add wrestlers with stats and a photo, change or delete the ones you added, and choose which cards are in the deck. A set without originals can also have its own stats.
 - **New originals for everyone** go at the **end** of the list in `server/src/games/wwe/superstars.js`:
-  1. Add a row after the last one. Never change, move or delete a row: a card is known by its place in the list.
+  1. Add a row after the last one, with the next free number in front (201 is the first; a number is never used twice). Never change that number: a card is known by it, also in the sets people made. The rank is its place in the list.
   2. Put its photo in `mobile/assets/wrestlers/` as a JPEG of 720 × 641, like the others. The file name is the wrestler's name in small letters with dashes, for example `john-cena.jpg`.
   3. Add the photo to `PHOTOS`, and who took it to `CREDITS`, in `mobile/src/games/wwe/photos.js`.
   4. Run `npm run copy-rules` and `npm test`.
@@ -149,7 +149,9 @@ All texts are in one place, `mobile/src/platform/language/dictionary/`: a key wi
 
 **Rules, cards and tests in detail:** [guidelines.md](guidelines.md), for WWE Cards and Cricket Cards.
 
-**Photos.** All 200 are real photos from Wikimedia Commons, under licences that allow this use: Creative Commons Attribution (68), Attribution-ShareAlike (92), public domain (38) and CC0 (2). Most licences ask for credit, so the app names the photographer on each card's page and behind the © at the top of the card manager. The *Information* section at the end of the rules, and above that list, says on what terms the photos are used and that they were changed. Keep both. Many of the public domain photos are only known to be free of copyright in the United States.
+**Photos.** All 150 are real photos from Wikimedia Commons, under licences that allow this use, also in an app that is sold: Creative Commons Attribution (61), Attribution-ShareAlike (69), public domain (18) and CC0 (2). Checked again at the source on 27 December 2026: every photo is still there with the licence named in the app, none forbids selling or changing, and none has a request for deletion. Most licences ask for credit, so the app names the photographer on each card's page and behind the © at the top of the card manager. The *Information* section at the end of the rules, and above that list, says on what terms the photos are used and that they were changed. Keep both.
+
+**Nine photos rest on something weaker:** Hulk Hogan, Bruno Sammartino, Ric Flair, Roddy Piper, Rick Rude, Ultimate Warrior, Mr. Perfect, Kerry Von Erich and The Iron Sheik. Nobody gave permission for them; they are free in the United States because they were printed there before March 1989 without a proper copyright notice. In other countries that may be seen differently. Better replace them by photos whose photographer has released them.
 
 **Before you sell or publish the app:** the photo licences cover copyright in the pictures only. The WWE name, the wrestlers' names and their likenesses belong to WWE and the wrestlers, and need their permission. The stats are sample values for play.
 
@@ -344,7 +346,9 @@ Tap the mic next to your name to talk; tap again to stop. Long-press it, or tap 
 - **When there is no direct way** (many mobile networks, some offices), the app sends the same encrypted sound over the game server instead (`/voice`, `server/src/voiceRelay.js`), on Android and on iPhone. This needs no setting. The server passes the packets on and can't listen to them.
 - **The line repairs itself.** Each phone keeps checking that sound really leaves and arrives. A connection that breaks, or never came about, is built again, also in the middle of a sentence, and without touching the match. After a short loss of internet the mic is still on.
 - **You can see how it stands.** The list behind the mic says for everybody, and for yourself: connected with the mic on or off, speaking, connecting, reconnecting, or failed and still trying.
-- **Bad reception:** the sound gets lighter when the line is weak and better again when it recovers, and every bit of speech is sent twice when up to four people listen, so single lost packets aren't heard. Echo and noise are taken out by the phone.
+- **Loud enough, and at the right place.** Android gives voices the volume for calls, which is often very low, and takes the loudspeaker back from an app that is quiet for six seconds. So the app turns that volume up to 70 % when a room opens, asks for the loudspeaker again whenever somebody talks, and uses headphones if there are any (`mobile/modules/voice-relay`, `Sound.kt`). The list behind the mic has a volume of its own for voices.
+- **Everybody needs app 2.3.0 or newer** to be heard on every network. If somebody can't be reached because their app is older, the list says so.
+- **Bad reception:** the sound gets lighter when the line is weak and better again when it recovers, and every bit of speech is sent twice when up to four people listen, so single lost packets aren't heard. Echo and noise are taken out by the phone. While nobody speaks, hardly anything is sent.
 - While your mic is off, nothing is sent at all. In the background, or during a phone call, the mic is off by itself and comes back with the app. If the player you're talking to privately leaves, your mic switches off rather than falling back to everyone.
 - **Browsers** only have the direct way. If they have to be reached on strict networks too, give the server a TURN service: the `CLOUDFLARE_TURN_*` or `TURN_*` variables below.
 - **Why not everything over one server (SFU)?** With eight people at most, phone to phone is the shortest way and costs nothing, and free hosting has no open UDP ports, which such a server needs. What didn't work before were the pairs without a direct way, and those now go over the game server.
@@ -460,7 +464,7 @@ On GitHub, signed in as the owner, choose **Add file → Upload files** and drag
 
 Phones with the older app keep working with the new server. Their *History* pages are empty from then on, because matches aren't kept any more.
 
-**4. Send the app to people.** The newest APK is `retro-game-2.2.0.apk`. How to build and how to install it is in [mobile/ANDROID_RELEASE.md](mobile/ANDROID_RELEASE.md).
+**4. Send the app to people.** The newest APK is `retro-game-2.3.0.apk`. How to build and how to install it is in [mobile/ANDROID_RELEASE.md](mobile/ANDROID_RELEASE.md).
 
 **Hosting it somewhere else.** The server is one Node process (website, API and live connections), so any Node host with WebSocket support works.
 
@@ -485,8 +489,13 @@ Phones with the older app keep working with the new server. Their *History* page
 | `STUN_URLS` | Voice chat: comma-separated STUN servers (default: Google's public STUN). |
 | `CLOUDFLARE_TURN_KEY_ID`, `CLOUDFLARE_TURN_API_TOKEN` | Voice chat, if you want it: [Cloudflare's TURN service](https://developers.cloudflare.com/realtime/turn/) for browsers on strict networks. The app itself doesn't need it. |
 | `TURN_URL` with `TURN_SECRET`, or with `TURN_USERNAME` and `TURN_CREDENTIAL` | The same with a TURN server of your own. |
+| `VOICE_GB` | Gigabytes a month that voices may use over this server. On Render 3 unless it is set, elsewhere no limit. When they are used up, voices only go directly from phone to phone, and the games go on. |
 | `GOOGLE_CLIENT_ID` | Switches on *Continue with Google*: the ID of the **Web application** client. Several with commas between them. |
 | `FIREBASE_API_KEY` | Switches on the emails for a forgotten password and for confirming an address: the **Web API Key** of the Firebase project. |
+
+**5 GB a month.** Render's free plan includes [5 GB of data](https://render.com/docs/outbound-bandwidth) a month and, without a card, stops *all* free services of the account beyond that. Live messages are packed and voices have an allowance of their own (`VOICE_GB`), so that this doesn't happen. The amount used is on Render under *Billing*. Once an hour the server writes a line into its log: phones, rooms, voices, memory, and how long somebody had to wait at worst.
+
+**A new version doesn't disturb a match.** The new server asks the old one to save every match and let go, and the phones connect again by themselves (`server/src/platform/handover.js`). How the server was checked, how much it can take and where else it can run: [docs/server-report.md](docs/server-report.md).
 
 **Staying awake.** Render puts a free server to sleep after 15 minutes without a visitor, and waking it takes up to a minute; the app says so, opens meanwhile, and goes on by itself. So that this hardly ever happens, the server visits itself every 10 minutes (`server/src/platform/awake.js`), except from 3 to 6 at night by the clock in India. That pause matters: all free services of a Render account share 750 hours a month, day and night would be up to 744, and beyond 750 Render stops every one of them until the next month. With the pause it is about 650. `REST_HOURS` in the service's environment changes it (`3-6`; empty for never). A paid server doesn't sleep at all. Rooms are saved to the database, so a restart restores games in progress.
 
@@ -595,7 +604,7 @@ The full recipe, with everything a new game must keep and what it must have of i
 npm test
 ```
 
-815 tests: the rules of all five games (thousands of random matches: no card ever lost or doubled, every Bingo sheet right after every call, one penalty card for every round), real games over live connections, privacy of cards and sheets, turn order and double taps, timeouts, ties, reconnecting, restoring rooms after a restart, deleted accounts and database failures, the fixed 200 cards, the places on the table for every screen and number of players, Pass & Play with the phone's real database code, whole matches against one to nine computers on every level, Google sign-in and the links for a new password (with stand-ins for Google and Firebase), the matches of earlier versions added up exactly once, players who disappear in every possible way, the cricketers and their figures, card sets of your own, the contrast of all card colours, whole matches of all five games under the eyes of a referee, deleting an account, the voice line with its iPhone part, and the three languages. Set `TEST_DATABASE_URL` to run the multiplayer tests against an external PostgreSQL server, and `FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099` to run `server/test/sign-in.test.js` against Firebase's own test tool.
+829 tests: the rules of all five games (thousands of random matches: no card ever lost or doubled, every Bingo sheet right after every call, one penalty card for every round), real games over live connections, privacy of cards and sheets, turn order and double taps, timeouts, ties, reconnecting, restoring rooms after a restart, deleted accounts and database failures, the fixed 200 cards, the places on the table for every screen and number of players, Pass & Play with the phone's real database code, whole matches against one to nine computers on every level, Google sign-in and the links for a new password (with stand-ins for Google and Firebase), the matches of earlier versions added up exactly once, players who disappear in every possible way, the cricketers and their figures, card sets of your own, the contrast of all card colours, whole matches of all five games under the eyes of a referee, deleting an account, the voice line with its iPhone part, and the three languages. Set `TEST_DATABASE_URL` to run the multiplayer tests against an external PostgreSQL server, and `FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099` to run `server/test/sign-in.test.js` against Firebase's own test tool.
 
 **A referee for every game.** All five games are also played under the eyes of a referee that shares no code with the game. It knows the rules as they are written for the players, works out every move by itself and compares it with what every phone was told. The results of the last full test are in [docs/testing](docs/testing), one report for each game:
 

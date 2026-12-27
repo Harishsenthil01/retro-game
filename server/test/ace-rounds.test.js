@@ -14,7 +14,7 @@ const TIMING = { ace: { dealMs: 2, outMs: 1, cutMs: 1, resultMs: 4, graceMs: 0, 
 let app, base;
 const log = [];
 before(async () => {
-  app = await createApp({ databaseUrl: process.env.TEST_DATABASE_URL, timing: TIMING, clientDir: '/nonexistent' });
+  app = await createApp({ flood: { burst: Infinity, each: 0 }, databaseUrl: process.env.TEST_DATABASE_URL, timing: TIMING, clientDir: '/nonexistent' });
   await new Promise((r) => app.server.listen(0, r));
   base = `http://127.0.0.1:${app.server.address().port}`;
 });

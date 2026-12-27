@@ -40,7 +40,7 @@ If you ever change a cricketer's photo in another way than by cropping it, the c
 
 | | WWE Cards | Cricket Cards |
 |---|---|---|
-| Photos | 200, in `mobile/assets/wrestlers/`, JPEG 720 × 641 | 127, in `mobile/assets/cricketers/`, JPEG 560 × 500 |
+| Photos | 150, in `mobile/assets/wrestlers/`, JPEG 720 × 641 | 127, in `mobile/assets/cricketers/`, JPEG 560 × 500 |
 | What was done to them | cut out and placed on a new background | cropped, nothing else |
 | Who took them | `CREDITS` in `mobile/src/games/wwe/photos.js` | `CREDITS` in `mobile/src/games/cricket/photos.js` |
 | May they be changed? | No. `server/test/originals.test.js` fails if one of them or its card is different. | Only by a better photo with a licence of its own |
@@ -96,7 +96,7 @@ Both games are played by the same engine, `server/src/games/wwe/engine.js`. The 
 **Before the match**
 
 - 2 to 8 players. Whoever opens the room is the host, chooses the rules and starts. Others join with the code. For Cricket Cards the host chooses **IPL**, **ODI / World Cup** or a set of their own for the whole room.
-- A match has at most 52 cards, and at least 2 for each player. The deck is drawn at random: from 200 superstars, 90 IPL cards or 120 ODI cards.
+- A match has at most 52 cards, and at least 2 for each player. The deck is drawn at random: from 150 superstars, 90 IPL cards or 120 ODI cards.
 
 **The deal**
 

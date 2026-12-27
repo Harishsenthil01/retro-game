@@ -20,6 +20,8 @@ final class Relay: NSObject, URLSessionWebSocketDelegate {
   private static let full = 24_000
   /// WebRTC tries from every network of the phone. One is answered; another takes over when that has been silent this long.
   private static let silent: TimeInterval = 2
+  /// The first byte of a packet says what it is (RFC 7983): 20 to 63 the exchange of keys, 128 to 191 sound.
+  private static func isSound(_ first: UInt8) -> Bool { (20...63).contains(first) || (128...191).contains(first) }
 
   struct Problem: LocalizedError {
     let errorDescription: String?
@@ -60,10 +62,12 @@ final class Relay: NSObject, URLSessionWebSocketDelegate {
       self.ports = ports
     }
 
-    func accept(_ address: Data, on port: Port) -> Bool {
+    /// `sound`: it is sound and not only a question whether there is a way. Sound always comes from the network that WebRTC has
+    /// chosen, so that one is answered from now on, without waiting for the others to fall silent.
+    func accept(_ address: Data, on port: Port, sound: Bool) -> Bool {
       let now = ProcessInfo.processInfo.systemUptime
       if address != from || port !== via {
-        if from != nil, now - heard < Relay.silent { return false }
+        if !sound, from != nil, now - heard < Relay.silent { return false }
         from = address
         via = port
       }
@@ -190,7 +194,7 @@ final class Relay: NSObject, URLSessionWebSocketDelegate {
       }
       guard count > 0 else { return }
       let from = withUnsafeBytes(of: &address) { Data($0.prefix(Int(length))) }
-      guard link.accept(from, on: port), ready, let task, waiting < Relay.full else { continue }
+      guard link.accept(from, on: port, sound: Relay.isSound(buffer[Relay.head])), ready, let task, waiting < Relay.full else { continue }
       withUnsafeBytes(of: link.key.peer.bigEndian) { peer in
         for index in 0..<4 { buffer[index] = peer[index] }
       }

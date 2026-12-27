@@ -31,7 +31,7 @@ CREATE TABLE IF NOT EXISTS wwe_cards (
   id         SERIAL PRIMARY KEY,
   set_id     INTEGER NOT NULL REFERENCES wwe_sets(id) ON DELETE CASCADE,
   no         INTEGER NOT NULL,
-  base_no    INTEGER, -- which original card this is; null for a card somebody added
+  base_no    INTEGER, -- which original card this is (its key in superstars.js); null for a card somebody added
   name       TEXT NOT NULL,
   subtitle   TEXT NOT NULL DEFAULT '',
   stats      JSONB NOT NULL,
@@ -47,7 +47,7 @@ CREATE INDEX IF NOT EXISTS wwe_sets_owner ON wwe_sets (owner_id);
 `;
 
 const CARD_COLUMNS = 'id, set_id, no, base_no, name, subtitle, stats, art, photo_id, enabled';
-const ORIGINALS = 'jsonb_to_recordset($1::jsonb) AS b(no int, name text, subtitle text, stats jsonb, art jsonb)';
+const ORIGINALS = 'jsonb_to_recordset($1::jsonb) AS b(key int, no int, name text, subtitle text, stats jsonb, art jsonb)';
 const FIXED = 'The original cards can’t be changed. Add a card of your own instead.';
 
 const publicCard = (c) => ({ id: c.id, setId: c.set_id, no: c.no, original: c.base_no !== null, name: c.name, subtitle: c.subtitle, stats: c.stats, art: c.art, photo: c.photo_id, enabled: c.enabled });
@@ -57,8 +57,9 @@ export async function createCardStore(store, { admins = [] } = {}) {
   const { query, exec, one, many } = store.sql;
   await exec(SCHEMA);
 
-  // The built-in set is what superstars.js says. A card added there joins the set the next time the
-  // server starts, and originals always read the same as the ones in the app, in copies too.
+  // The built-in set is what superstars.js says. A card added there joins the set the next time the server starts,
+  // one that was taken out leaves it, and originals always read the same as the ones in the app, in copies too. Cards
+  // that somebody added themselves are never touched, and matches keep the cards they were dealt.
   const stats = JSON.stringify(BUILT_IN.attributes);
   const originals = JSON.stringify(BUILT_IN.cards);
   const { id: builtInId } = await one(
@@ -66,16 +67,17 @@ export async function createCardStore(store, { admins = [] } = {}) {
      ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name, description = EXCLUDED.description RETURNING id`,
     [BUILT_IN.slug, BUILT_IN.name, BUILT_IN.description, stats],
   );
+  await query('DELETE FROM wwe_cards WHERE base_no IS NOT NULL AND base_no <> ALL($1::int[])', [BUILT_IN.cards.map((c) => c.key)]);
   await query(
     `INSERT INTO wwe_cards (set_id, no, base_no, name, subtitle, stats, art)
-     SELECT $2, b.no, b.no, b.name, b.subtitle, b.stats, b.art FROM ${ORIGINALS} ORDER BY b.no
+     SELECT $2, b.no, b.key, b.name, b.subtitle, b.stats, b.art FROM ${ORIGINALS} ORDER BY b.no
      ON CONFLICT (set_id, base_no) DO NOTHING`,
     [originals, builtInId],
   );
   await query(
-    `UPDATE wwe_cards c SET name = b.name, subtitle = b.subtitle, stats = b.stats, art = b.art, updated_at = now()
+    `UPDATE wwe_cards c SET no = b.no, name = b.name, subtitle = b.subtitle, stats = b.stats, art = b.art, updated_at = now()
        FROM ${ORIGINALS}
-      WHERE c.base_no = b.no AND (c.name, c.subtitle, c.stats, c.art) IS DISTINCT FROM (b.name, b.subtitle, b.stats, b.art)`,
+      WHERE c.base_no = b.key AND (c.no, c.name, c.subtitle, c.stats, c.art) IS DISTINCT FROM (b.no, b.name, b.subtitle, b.stats, b.art)`,
     [originals],
   );
   await query(

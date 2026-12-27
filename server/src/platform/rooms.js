@@ -11,6 +11,8 @@ import { PlayError } from './errors.js';
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O/1/I
 const HOST_AWAY_MS = 45_000;
+const SAVE_MS = 200;
+const SAVE_PLAY_MS = 5000;
 
 export const normalizeCode = (c) => String(c ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
 
@@ -65,6 +67,7 @@ export class GameRooms {
 
   setTimer(room, name, ms, fn) {
     this.clearTimer(room, name);
+    if (this.halted) return;
     const key = `${room.code}:${name}`;
     const t = setTimeout(() => {
       this.timers.delete(key);
@@ -128,11 +131,34 @@ export class GameRooms {
     room.updatedAt = Date.now();
     this.absence.plan(room);
     this.broadcast(room);
-    if (this.timers.has(`${room.code}:save`)) return;
-    this.setTimer(room, 'save', 200, () => { this.saveNow(room); });
+    // In the middle of a match every few seconds is enough: a match is large, and the end of the server saves everything
+    // as well (halt). Its beginning and its end are saved at once.
+    const soon = room.status !== room.savedAs;
+    if (!soon && this.timers.has(`${room.code}:save`)) return;
+    this.setTimer(room, 'save', soon || !this.inPlay(room) ? this.timing.saveMs ?? SAVE_MS : this.timing.savePlayMs ?? SAVE_PLAY_MS, () => { this.saveNow(room); });
+  }
+
+  /** The end of this server, or a newer one takes over: every clock stops, and every room is saved as it is now. */
+  async halt() {
+    await this.exclusive(() => {
+      this.halted = true;
+      for (const t of this.timers.values()) clearTimeout(t);
+      this.timers.clear();
+      for (const room of this.rooms.values()) this.saveNow(room);
+    });
+    await this.settled();
+  }
+
+  /** The newer server never came: go on from what was saved. */
+  async goOn() {
+    this.halted = false;
+    this.rooms.clear();
+    this.userRoom.clear();
+    return this.restore();
   }
 
   saveNow(room) {
+    room.savedAs = room.status;
     return this.background(room, 'room', () => (this.rooms.get(room.code) === room ? this.saved.saveRoom(room) : null));
   }
 

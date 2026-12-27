@@ -3,7 +3,7 @@
     "name": "Retro Game",
     "slug": "raja-rani",
     "scheme": "rajarani",
-    "version": "2.2.0",
+    "version": "2.3.0",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -12,7 +12,7 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.rajarani.game",
       "requireFullScreen": true,
-      "buildNumber": "9",
+      "buildNumber": "10",
       "config": {
         "usesNonExemptEncryption": false
       },
@@ -108,7 +108,7 @@
     },
     "android": {
       "package": "com.rajarani.game",
-      "versionCode": 9,
+      "versionCode": 10,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundImage": "./assets/adaptive-back.png",

@@ -5,13 +5,14 @@
  */
 import { useEffect, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
-import { AudioLines, Check, ChevronDown, Loader, Lock, Mic, MicOff, RefreshCw, Users, Volume2, VolumeX, WifiOff } from 'lucide-react-native';
+import { AudioLines, Check, ChevronDown, Ear, Headphones, Loader, Lock, Mic, MicOff, Minus, Plus, RefreshCw, Smartphone, Users, Volume2, VolumeX, WifiOff } from 'lucide-react-native';
 import Text from '../lib/Text';
 import { Avatar, Btn, IconBtn, Sheet, T, useKit } from './index';
 import { useVoice } from '../state/voice';
 import Fit from '../lib/Fit';
 import { tap } from '../lib/haptics';
 import { ThinkingDots, useThinking } from '../platform/computer/Robot';
+import { speaker } from '../platform/voice/loudspeaker';
 import { tr } from '../platform/language';
 
 function usePulse(on) {
@@ -72,7 +73,7 @@ export function MicButton({ room, size = 42, compact, style }) {
 }
 
 /** A player's voice as an icon and a word: speaking, mic on, mic off, or what is wrong with the connection. */
-const STATUS = { speaking: [AudioLines, 'good'], on: [Mic, 'good'], muted: [MicOff, 'muted'], connecting: [Loader, 'gold'], again: [RefreshCw, 'gold'], failed: [WifiOff, 'bad'], away: [WifiOff, 'faint'] };
+const STATUS = { speaking: [AudioLines, 'good'], on: [Mic, 'good'], muted: [MicOff, 'muted'], connecting: [Loader, 'gold'], again: [RefreshCw, 'gold'], failed: [WifiOff, 'bad'], old: [Smartphone, 'bad'], away: [WifiOff, 'faint'] };
 export function VoiceStatus({ userId, style }) {
   const k = useKit();
   const v = useVoice();
@@ -117,8 +118,45 @@ function TalkToSheet({ room, open, onClose }) {
       {row(null, tr('common.everyone'), tr('common.voice.all'), <View style={[s.all, { backgroundColor: k.c.good }]}><Users size={18} color="#0b0b10" strokeWidth={2.4} /></View>)}
       {others.map((p) => row(p.userId, p.username, <VoiceStatus userId={p.userId} />, <Avatar name={p.username} size={36} online={p.online} />))}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><T v="small">{tr('common.voice.you')}</T><VoiceStatus userId={room.me} /></View>
+      <Loudness open={open} />
       {v.live && <Btn title={tr('common.voice.off')} icon={MicOff} variant="second" onPress={() => { v.stop(); onClose(); }} />}
     </Sheet>
+  );
+}
+
+/**
+ * How loud the others are, and where they come out of this phone. Voices have a volume of their own, the one for calls, and the
+ * buttons at the side only change it while somebody talks. Nothing here where the phone doesn't tell, as in a browser.
+ */
+const STEPS = 5;
+const WAYS = { speaker: Volume2, headset: Headphones, earpiece: Ear };
+function Loudness({ open }) {
+  const k = useKit();
+  const [now, setNow] = useState(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const look = () => setNow(speaker.loudness());
+    look();
+    const timer = setInterval(look, 700); // the buttons at the side of the phone change it as well
+    return () => clearInterval(timer);
+  }, [open]);
+  if (!now) return null;
+  const at = Math.max(1, Math.round(now.volume * STEPS));
+  const step = (to) => { tap(); speaker.setLoudness(to / STEPS); setNow({ ...now, volume: to / STEPS }); };
+  const Way = WAYS[now.out] ?? Volume2;
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+      <Way size={20} color={k.c.text} strokeWidth={2.2} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <T v="bold" fit>{tr('common.voice.loud')}</T>
+        <T v="small">{tr(`common.voice.out.${now.out}`)}</T>
+      </View>
+      <IconBtn icon={Minus} size={40} disabled={at <= 1} label={tr('common.voice.quieter')} onPress={() => step(at - 1)} />
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 3, height: 22 }} accessible accessibilityLabel={`${at} / ${STEPS}`}>
+        {Array.from({ length: STEPS }, (_, i) => <View key={i} style={{ width: 5, height: 8 + i * 3.5, borderRadius: 2, backgroundColor: i < at ? k.c.good : k.c.line2 }} />)}
+      </View>
+      <IconBtn icon={Plus} size={40} disabled={at >= STEPS} label={tr('common.voice.louder')} onPress={() => step(at + 1)} />
+    </View>
   );
 }
 
