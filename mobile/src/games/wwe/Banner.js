@@ -86,10 +86,11 @@ export function Pot({ n, rect }) {
 /** One announcement: a small line (two where there is little room) and a large one on a slanted block. */
 function Call({ room, lines, small, big, color, ink, size = 27 }) {
   const { s } = useLook();
+  const fits = fit(big, room - 46, size); // where that would be too small to read, it takes two lines
   return (
     <View style={{ alignItems: 'center', gap: 2 }} accessibilityLiveRegion="polite">
-      {!!small && <Text style={[s.small, { maxWidth: room }]} numberOfLines={lines}>{small}</Text>}
-      <Slab size={Math.max(14, fit(big, room - 46, size))} color={color} ink={ink} style={{ maxWidth: room }}>{big}</Slab>
+      {!!small && <Text style={[s.small, { maxWidth: room }]} numberOfLines={fits < 13.5 ? 1 : lines}>{small}</Text>}
+      <Slab size={Math.max(14, fits)} lines={fits < 13.5 ? 2 : 1} color={color} ink={ink} style={{ maxWidth: room }}>{big}</Slab>
     </View>
   );
 }

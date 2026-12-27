@@ -43,8 +43,8 @@ export const turnAt = (order) => TURN_AT + order * TURN_GAP;
 export function revealTimes(cards, length) {
   const verdict = turnAt(cards) + 240;
   const land = Math.max(verdict + 900, length - 330); // the pile reaches the winner
-  const leave = land - 640; // it leaves the middle
-  const gather = Math.max(verdict + 100, leave - 560); // the cards start to come together
+  const leave = land - 760; // it leaves the middle, slowly enough to see where it goes
+  const gather = Math.max(verdict + 100, leave - 620); // the cards start to come together
   return { verdict, gather, leave, land };
 }
 

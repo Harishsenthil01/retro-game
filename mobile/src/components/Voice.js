@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { AudioLines, Check, ChevronDown, Loader, Lock, Mic, MicOff, RefreshCw, Users, Volume2, VolumeX, WifiOff } from 'lucide-react-native';
+import { AudioLines, Check, ChevronDown, Loader, Lock, Mic, MicOff, RefreshCw, Smartphone, Users, Volume2, VolumeX, WifiOff } from 'lucide-react-native';
 import Text from '../lib/Text';
 import { useVoice } from '../state/voice';
-import { Avatar, IconBtn, Sheet, T } from './ui';
+import * as kit from '../kit/Voice';
+import { Avatar, IconBtn, palace, Sheet, T } from './ui';
 import Fit from '../lib/Fit';
 import { C, F } from '../lib/theme';
 import { tap } from '../lib/haptics';
@@ -68,8 +69,10 @@ export function MicButton({ room, size = 50, showTarget = true, row = false }) {
   );
 }
 
+const Loudness = palace(kit.Loudness);
+
 /** A player's voice as an icon and a word: speaking, mic on, mic off, or what is wrong with the connection. */
-const STATUS = { speaking: [AudioLines, C.good], on: [Mic, C.good], muted: [MicOff, C.muted], connecting: [Loader, C.gold2], again: [RefreshCw, C.gold2], failed: [WifiOff, C.bad], away: [WifiOff, C.faint] };
+const STATUS = { speaking: [AudioLines, C.good], on: [Mic, C.good], muted: [MicOff, C.muted], connecting: [Loader, C.gold2], again: [RefreshCw, C.gold2], failed: [WifiOff, C.bad], old: [Smartphone, C.bad], away: [WifiOff, C.faint] };
 export function VoiceStatus({ userId, style }) {
   const v = useVoice();
   if (!v?.available) return null;
@@ -117,6 +120,7 @@ export function TalkToSheet({ room, open, onClose }) {
         ))}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><T v="small">{tr('common.voice.you')}</T><VoiceStatus userId={room.me} /></View>
       </ScrollView>
+      <Loudness open={open} />
       {v.live && (
         <Pressable onPress={() => { v.stop(); onClose(); }} style={st.stop}><MicOff size={16} color={C.bad} /><Text style={st.stopText}>{tr('common.voice.off')}</Text></Pressable>
       )}

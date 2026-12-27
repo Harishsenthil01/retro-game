@@ -154,15 +154,13 @@ test('a break while you read keeps the time that is left; on your own turn and o
   host.close();
 });
 
-test('in WWE Cards the computers play as before', opts, async () => {
-  let any = false;
-  const stop = wweSolo.game.table;
-  wweSolo.game.table = (x) => { any ||= Boolean(x.reading); return stop(x); };
-  try {
-    const t = await reading(wweSolo, { key: 'wwe' });
-    assert.deepEqual([t.status, t.reading, any], ['finished', null, false]);
-  } finally { wweSolo.game.table = stop; }
-  await wweSolo.settled();
+test('in WWE Cards the computers wait just as long', opts, async () => {
+  const t = await reading(wweSolo, { key: 'wwe' });
+  assert.equal(t.reading.deadline - t.reading.opened, 15_000);
+  assert.notEqual(t.match.callerId, ME);
+  const { turn } = t.match;
+  await wait(() => { const now = wweSolo.currentTable(); return !now.reading && now.match.phase === 'reveal'; }, 'for the computer’s call');
+  assert.equal(wweSolo.currentTable().match.turn, turn, 'in the same turn');
   wweSolo.close();
 });
 

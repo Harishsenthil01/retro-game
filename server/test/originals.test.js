@@ -31,5 +31,5 @@ test('every photo has a card, and every card says who took its photo and under w
 });
 
 test('their photos are as they were made', { skip: !existsSync(photos) && 'mobile app not present' }, () => {
-  assert.equal(print(first.map((c) => readFileSync(`${photos}${c.art.stock}.jpg`))), 'faee5cc6dbb73dcec57663c5ab4b8c0082ce929b0a09e036c7c985ff6d06bcea');
+  assert.equal(print(first.map((c) => readFileSync(`${photos}${c.art.stock}.jpg`))), 'd9cebc8a68df16c9f0cf06f61dc1e22d43986c6666fbb565f7ac8496fc138b51');
 });

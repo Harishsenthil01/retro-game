@@ -13,7 +13,7 @@ import { C, F } from '../lib/theme';
 const ornament = require('../../assets/ornament.png');
 
 /** A part of the kit that is always dressed for the palace, wherever it is used. */
-const palace = (Part) => function InThePalace(props) { return <kit.Kit theme={PALACE}><Part {...props} /></kit.Kit>; };
+export const palace = (Part) => function InThePalace(props) { return <kit.Kit theme={PALACE}><Part {...props} /></kit.Kit>; };
 
 export const { Row } = kit;
 export const IconBtn = palace(kit.IconBtn);

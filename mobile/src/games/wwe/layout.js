@@ -112,26 +112,34 @@ export function tableLayout(W, H, { names, me, mic, strip = 4.1, broad = 2.35 })
     const seatW = clamp(W * 0.27, 90, 170);
     const seatH = clamp(H * 0.115, 82, 130);
     const x = side ? seatW + 12 : PAD;
-    const mid = Math.min(W - x * 2, 480);
-    const topH = top ? seatH + 2 : 0;
+    // With one player at each side at most, the banner lies below them and has the whole width. With more it lies between them.
+    const mid = Math.min(side > 1 ? W - x * 2 : W - 20, 480);
+    const topH = top || side === 1 ? seatH + 2 : 0;
     banner = box((W - mid) / 2, y0 + topH, mid, H < 700 ? 56 : 66);
-    const cy = banner.y + banner.h + 7;
+    // The ring takes all the room under the banner and the players at the sides.
+    const under = banner.y + banner.h + 5;
+    const top0 = Math.max(under, y0 + side * seatH + 3);
+    const cy = top0 > under + 40 ? under + 2 : top0 + 10; // the caller's card: between the players at the sides, or in the ring
     const ch = clamp(y0 + side * seatH - cy, H < 700 ? 92 : 118, 210);
     caller = box((W - ch / RATIO) / 2, cy, ch / RATIO, ch);
-    const y = Math.max(y0 + side * seatH, cy + ch) + 8;
-    ring = box(6, y, W - 12, y1 - y);
-    area = box(12, y + 6, W - 24, ring.h - 12);
-    // Your card is upright where there is height for it, and split in two where there isn't.
-    const split = area.w > area.h * 0.92;
-    const h = split ? Math.min(area.h, area.w * 0.8) : Math.min(area.h, area.w * 0.98 * RATIO, 640);
-    const w = split ? Math.min(area.w, h * 2.35) : Math.min(area.w, h / 1.32, 430);
-    big = box((W - w) / 2, area.y + (area.h - h) / 2, w, h);
-    hand = big;
+    ring = box(6, top0, W - 12, y1 - top0);
+    area = box(12, top0 + 6, W - 24, ring.h - 12);
+    // Your card has the whole ring on your turn, and the part below the caller's card while somebody else chooses. It is
+    // upright where there is height for it, and split in two where there isn't.
+    const place = (r) => {
+      const split = r.w > r.h * 1.02;
+      const h = split ? Math.min(r.h, r.w * 0.8) : Math.min(r.h, r.w * 0.98 * RATIO, 880);
+      const w = split ? Math.min(r.w, h * 2.35) : Math.min(r.w, h / 1.34, 640);
+      return box((W - w) / 2, r.y + (r.h - h) / 2, w, h);
+    };
+    big = place(area);
+    const y = Math.max(top0 + 6, cy + ch + 8);
+    hand = place(box(12, y, W - 24, y1 - 6 - y));
     columns = (right, row) => box(right ? W - seatW - 9 : 9, y0 + seatH * row, seatW, seatH - 5);
     seats = top ? seat(box((W - seatW) / 2, y0 - 2, seatW, seatH - 5), 'top') : null;
   }
 
-  // Tied cards wait beside the banner where there is room, inside it if not, or on top of the caller's place.
+  // Tied cards wait beside the banner where there is room, inside it if not, or in the corner of the ring.
   const beside = wide && ring.w - banner.w > 190;
   const slim = banner.w < 240; // upright on a phone, with players on both sides of the banner
   const line = (room) => lineup(W, { y: H - LINE + 5, h: LINE - 9, face: 30, name: me, size: 14, most: wide ? ring.w : W - 16, mic: room });
@@ -147,7 +155,7 @@ export function tableLayout(W, H, { names, me, mic, strip = 4.1, broad = 2.35 })
     me: compact ? { ...line(94), compact } : full,
     // Where the deck is shuffled, and where tied cards wait.
     deck: centre(area),
-    pot: beside ? box(ring.x + ring.w - 92, banner.y + 5, 84, 38) : slim ? box((W - 84) / 2, caller.y + 5, 84, 38) : box(banner.x + banner.w - 88, banner.y + (banner.h - 38) / 2, 84, 38),
+    pot: beside ? box(ring.x + ring.w - 92, banner.y + 5, 84, 38) : slim ? box(W - 84 - 16, ring.y + 10, 84, 38) : box(banner.x + banner.w - 88, banner.y + (banner.h - 38) / 2, 84, 38),
     potInside: !beside && !slim,
   };
 }

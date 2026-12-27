@@ -2,6 +2,7 @@
 // reach each other directly.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import WebSocket from 'ws';
 import { closeSockets, connect } from './sockets.js';
 import { createApp } from '../src/app.js';
@@ -250,6 +251,17 @@ test('a voice gets smaller where it gets lost, and larger again when that is ove
   const many = new Quality(1);
   for (let i = 0; i < 100; i++) many.report({});
   assert.equal(many.rate, RATES[1], 'in a large room every voice is a little smaller from the start');
+});
+
+test('both voice panels, the kit’s and Raja Rani’s own, know every status and have words for it', () => {
+  const read = (file) => readFileSync(new URL(`../../mobile/src/${file}`, import.meta.url), 'utf8');
+  const all = ['speaking', 'on', 'muted', 'connecting', 'again', 'failed', 'old', 'away'];
+  for (const file of ['kit/Voice.js', 'components/Voice.js']) {
+    const [, map] = read(file).match(/const STATUS = \{(.*)\};/);
+    assert.deepEqual([...map.matchAll(/(\w+): \[/g)].map((m) => m[1]).sort(), [...all].sort(), file);
+    assert.match(read(file), /<Loudness /, `${file} has the volume of the voices`);
+  }
+  for (const status of all) assert.ok(read('platform/language/dictionary/common.js').includes(`'voice.is.${status}'`), status);
 });
 
 test('every player has a status: connecting, connected, speaking, reconnecting, failed', async () => {

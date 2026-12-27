@@ -4,6 +4,7 @@ import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { io } from 'socket.io-client';
 import { getServer, getToken } from '../lib/api';
+import { PACKS, unpack } from '../lib/unpack';
 import { useAuth } from './auth';
 import { useToast } from './toast';
 import { setServerTime } from '../platform/missing/clock';
@@ -29,11 +30,12 @@ export function RoomProvider({ children }) {
   useEffect(() => {
     if (!user) return undefined;
     const s = io(getServer(), {
-      auth: (give) => give({ token: getToken(), app: Constants.expoConfig?.version }), // asked for at every connection: a new password brings a new token
+      auth: (give) => give({ token: getToken(), app: Constants.expoConfig?.version, ...PACKS }), // asked for at every connection: a new password brings a new token
       transports: ['websocket'],
       reconnectionDelay: 500,
       reconnectionDelayMax: 3000,
     });
+    unpack(s);
     s.on('connect', () => setConnected(true));
     s.on('disconnect', (reason) => {
       setConnected(false);
