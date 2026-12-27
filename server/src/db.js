@@ -145,7 +145,7 @@ export async function openDatabase({ url = process.env.DATABASE_URL, dataDir } =
     const host = new URL(url).hostname;
     const privateHost = !host.includes('.') || /^(localhost|127\.|10\.|192\.168\.)/.test(host);
     const ssl = url.includes('sslmode=') ? undefined : process.env.PGSSL === 'disable' || (privateHost && process.env.PGSSL !== 'require') ? false : { rejectUnauthorized: false };
-    const pool = new pg.Pool({ connectionString: url, ssl, max: Number(process.env.PG_POOL_MAX) || 10 });
+    const pool = new pg.Pool({ connectionString: url, ssl, max: Number(process.env.PG_POOL_MAX) || 10, connectionTimeoutMillis: 15_000, query_timeout: 20_000 }); // a database that doesn't answer must not hold up the tables for ever
     // Without this, a connection the database closes while idle would crash the whole server.
     pool.on('error', (e) => console.error('idle database connection lost:', e.message));
     query = async (sql, params) => {
@@ -202,6 +202,12 @@ function createStore({ query, exec, close, kind }) {
     async setMetaIfMissing(key, value) {
       await query('INSERT INTO app_meta (key, value) VALUES ($1, $2) ON CONFLICT (key) DO NOTHING', [key, value]);
       return this.getMeta(key);
+    },
+    setMeta(key, value) {
+      return query('INSERT INTO app_meta (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = $2', [key, value]);
+    },
+    dropMeta(key) {
+      return query('DELETE FROM app_meta WHERE key = $1', [key]);
     },
 
     // ---- users

@@ -5,7 +5,7 @@ services:
     ports: ["4000:4000"]
     environment:
       DATABASE_URL: postgres://rajarani:rajarani@db:5432/rajarani
-      JWT_SECRET: ${JWT_SECRET:-change-me-to-a-long-random-string}
+      JWT_SECRET: ${JWT_SECRET:?set it to a long random string}
     depends_on:
       db: { condition: service_healthy }
     restart: unless-stopped

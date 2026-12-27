@@ -181,12 +181,14 @@ test('how voices are asked for: speech, with a spare copy of every packet for sm
   const sdp = ['v=0', 'm=audio 9 UDP/TLS/RTP/SAVPF 111 63 9 0 8', 'a=rtpmap:111 opus/48000/2', 'a=fmtp:111 minptime=10;useinbandfec=1', 'a=rtpmap:63 red/48000/2', 'a=fmtp:63 111/111', ''].join('\r\n');
   const few = tune(sdp, { listeners: 2 });
   assert.match(few, /m=audio 9 UDP\/TLS\/RTP\/SAVPF 63 111 9 0 8\r\n/);
-  assert.match(few, /a=fmtp:111 minptime=10;useinbandfec=1;usedtx=0;stereo=0;maxaveragebitrate=32000\r\n/);
+  assert.match(few, /a=fmtp:111 minptime=10;useinbandfec=1;usedtx=1;stereo=0;maxaveragebitrate=24000\r\na=ptime:40\r\n/);
   assert.match(few, /a=fmtp:63 111\/111/);
   const many = tune(sdp, { listeners: 7 });
   assert.match(many, /SAVPF 111 63 9 0 8/);
-  assert.match(many, /maxaveragebitrate=24000/);
+  assert.match(many, /maxaveragebitrate=20000/);
+  assert.equal(tune(`${sdp}a=ptime:20\r\na=maxptime:60\r\n`, {}).match(/ptime:/g).length, 1, 'said once');
   assert.match(tune(sdp.replace(/a=fmtp:111[^\r]*\r\n/, ''), {}), /a=rtpmap:111 opus\/48000\/2\r\na=fmtp:111 minptime=10;useinbandfec=1/);
+  assert.doesNotMatch(tune(`${sdp}a=rtcp-fb:111 transport-cc\r\na=extmap:3 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\n`, {}), /transport/, 'no reports for every packet');
   assert.equal(tune('v=0\r\n'), 'v=0\r\n');
 });
 
@@ -244,6 +246,7 @@ test('a voice gets smaller where it gets lost, and larger again when that is ove
   assert.equal(q.rate, RATES.at(-2), 'one step at a time');
   for (let i = 0; i < 100; i++) q.report({});
   assert.equal(q.rate, RATES[0]);
+  for (let i = 0; i < 5; i++) assert.equal(q.report({ lost: 0.5, packets: 4 }), false, 'a pause says nothing about the line');
   const many = new Quality(1);
   for (let i = 0; i < 100; i++) many.report({});
   assert.equal(many.rate, RATES[1], 'in a large room every voice is a little smaller from the start');

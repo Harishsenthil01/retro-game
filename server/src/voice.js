@@ -11,8 +11,9 @@ export class Voice {
    * `channel` goes in front of the event names, so every game has a voice line of its own.
    * `awayMs`: how long a phone may be without connection before its mic counts as off.
    */
-  constructor({ rooms, emitToUser, channel = '', awayMs = 20_000 }) {
+  constructor({ rooms, emitToUser, channel = '', awayMs = 20_000, isOld = () => false }) {
     this.rooms = rooms;
+    this.isOld = isOld; // (userId) => is their app too old to be heard everywhere?
     this.awayMs = awayMs;
     this.gone = new Map(); // userId -> timer
     this.emitToUser = (userId, event, payload) => emitToUser(userId, channel + event, payload);
@@ -65,7 +66,8 @@ export class Voice {
         ...(userId === viewerId ? { to: v.to } : {}),
       });
     }
-    return { code: room.code, speakers };
+    const old = [...members].filter((id) => id !== viewerId && this.isOld(id));
+    return { code: room.code, speakers, ...(old.length ? { old } : {}) };
   }
 
   broadcast(room) {

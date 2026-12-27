@@ -3,11 +3,12 @@
  * voice, and the others keep the full one. It goes down quickly, because a broken voice is worse than a plain one, and
  * comes back up slowly.
  */
-export const RATES = [32000, 24000, 16000, 10000]; // bits a second. Opus speech is still clear at 16000.
+export const RATES = [24000, 20000, 16000, 10000]; // bits a second. Opus speech is still clear at 16000.
 const BAD = { lost: 0.08, delay: 0.7 }; // more than 8 of 100 packets lost, or 0.7 s there and back
 const GOOD = { lost: 0.02, delay: 0.4 };
 const DOWN = 2; // so many bad reports in a row, about 2 seconds
 const UP = 10; // so many good ones
+const FEW = 15; // packets since the last report: in a pause one lost packet of ten says nothing about the line
 
 export class Quality {
   /** `best`: the highest step that makes sense, 1 in large rooms. */
@@ -22,9 +23,10 @@ export class Quality {
     return RATES[this.at];
   }
 
-  /** What the other phone reports about my voice: the share of packets that got lost (0 to 1), and seconds there and back. True if the rate has changed. */
-  report({ lost = 0, delay = 0 }) {
+  /** What the other phone reports about my voice: the share of packets that got lost (0 to 1) of how many, and seconds there and back. True if the rate has changed. */
+  report({ lost = 0, delay = 0, packets = Infinity }) {
     const was = this.at;
+    if (packets < FEW) return false;
     if (lost > BAD.lost || delay > BAD.delay) {
       this.good = 0;
       if (++this.bad >= DOWN && this.at < RATES.length - 1) {

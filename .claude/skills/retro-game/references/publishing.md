@@ -38,3 +38,5 @@ If it is allowed, commit and push as the README says. If it says 403, git on thi
 - the website opens.
 
 No test accounts there: real players are on it.
+
+Since 2.3.0 a deploy doesn't disturb a match: the new server asks the old one to save everything and let go (`server/src/platform/handover.js`). Its log says at the end *Rooms saved: …*, or that a newer server has them. Once an hour there is a line that begins with `status`. Under *Billing* is how much of the month's 5 GB is used; above that Render stops everything, so look at it when something new sends a lot.

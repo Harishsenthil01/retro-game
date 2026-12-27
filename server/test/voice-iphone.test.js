@@ -104,6 +104,12 @@ test('two iPhones hear each other over the server, also after the connection bro
   other.send('from the other network', a.port, '127.0.0.1');
   await wait(200);
   assert.ok(b.got.some((x) => x.text === 'from the other network'));
+
+  // Unless it is sound: that always comes from the network WebRTC has chosen, and no word of it gets lost.
+  b.got = [];
+  a.udp.send(Buffer.from([0x80, 111, 0, 1]), a.port, '127.0.0.1');
+  await wait(150);
+  assert.equal(b.got.length, 1);
   other.close();
 
   // Hanging up closes the way.

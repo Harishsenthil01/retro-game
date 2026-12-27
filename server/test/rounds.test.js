@@ -138,7 +138,7 @@ for (const [id, g] of Object.entries(GAMES)) {
 const managerOf = (id) => (id === 'raja' ? app.rooms : app.games[id].rooms);
 
 before(async () => {
-  app = await createApp({ databaseUrl: process.env.TEST_DATABASE_URL, timing: TIMING, clientDir: '/nonexistent' });
+  app = await createApp({ flood: { burst: Infinity, each: 0 }, databaseUrl: process.env.TEST_DATABASE_URL, timing: TIMING, clientDir: '/nonexistent' });
   await new Promise((r) => { app.server.listen(0, r); });
   base = `http://127.0.0.1:${app.server.address().port}`;
   console.error = (...a) => note(`the server reported: ${a.map((x) => x?.stack ?? x).join(' ').slice(0, 300)}`);

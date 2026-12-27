@@ -1,8 +1,8 @@
 import crypto from 'node:crypto';
-import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { createFirebase } from './firebase.js';
 import { createGoogle } from './google.js';
+import { hash, matches } from './platform/passwords.js';
 
 const USERNAME_RE = /^[A-Za-z0-9_]{3,20}$/;
 const EMAIL_RE = /^[^\s@<>",;]{1,64}@[^\s@<>",;]+\.[^\s@<>",;]{2,}$/;
@@ -123,7 +123,7 @@ export async function createAuth(store, { google: googleOptions, firebase: fireb
     const address = email ? await freeEmail(goodEmail(email)) : null;
     if (await store.findUserByName(name)) throw new HttpError(409, 'That username is taken.');
     try {
-      const user = await store.createUser(name, await bcrypt.hash(secretWord, 10), { email: address });
+      const user = await store.createUser(name, await hash(secretWord), { email: address });
       let verifySent = false;
       if (address && firebase.on) verifySent = await mail('confirm', address, language).catch((e) => { console.error('confirmation email failed:', e.message); return false; });
       return session(user, { verifySent });
@@ -143,7 +143,7 @@ export async function createAuth(store, { google: googleOptions, firebase: fireb
   async function login(name, password) {
     const users = await meant(name);
     for (const user of users) {
-      if (user.password_hash && (await bcrypt.compare(String(password ?? ''), user.password_hash))) return session(await store.updateUser(user.id, { last_login: new Date() }));
+      if (user.password_hash && (await matches(String(password ?? ''), user.password_hash))) return session(await store.updateUser(user.id, { last_login: new Date() }));
     }
     if (users.length && users.every((u) => !u.password_hash)) throw new HttpError(401, 'This account signs in with Google. Tap “Continue with Google”.');
     throw new HttpError(401, 'Wrong username or password.');
@@ -216,7 +216,7 @@ export async function createAuth(store, { google: googleOptions, firebase: fireb
       if (!user.email_verified) await proved(user, email);
       return { kind, username: user.username };
     }
-    const password_hash = await bcrypt.hash(goodPassword(password), 10);
+    const password_hash = await hash(goodPassword(password));
     if (!(await firebase.use(code, found))) throw oldLink();
     // Whoever reads this mailbox owns the address, unless other accounts name it as well: they keep theirs.
     // Everybody who was signed in has to sign in again.
@@ -228,15 +228,15 @@ export async function createAuth(store, { google: googleOptions, firebase: fireb
   async function changePassword(userId, current, password) {
     const secretWord = goodPassword(password);
     const user = await store.getUser(userId);
-    if (user.password_hash && !(await bcrypt.compare(String(current ?? ''), user.password_hash))) throw new HttpError(400, 'The current password is wrong.');
-    return session(await store.updateUser(userId, { password_hash: await bcrypt.hash(secretWord, 10), session: user.session + 1 }));
+    if (user.password_hash && !(await matches(String(current ?? ''), user.password_hash))) throw new HttpError(400, 'The current password is wrong.');
+    return session(await store.updateUser(userId, { password_hash: await hash(secretWord), session: user.session + 1 }));
   }
 
   /** Deleting an account for good, only for whoever knows its password (or, with Google alone, types its name). */
   async function deleteAccount(userId, { password, username }) {
     const user = await store.getUser(userId);
     if (user.password_hash) {
-      if (!(await bcrypt.compare(String(password ?? ''), user.password_hash))) throw new HttpError(400, 'Wrong password.');
+      if (!(await matches(String(password ?? ''), user.password_hash))) throw new HttpError(400, 'Wrong password.');
     } else if (String(username ?? '').trim().toLowerCase() !== user.username.toLowerCase()) {
       throw new HttpError(400, 'Type your username to delete the account.');
     }
@@ -308,7 +308,7 @@ export async function createAuth(store, { google: googleOptions, firebase: fireb
       return session(await store.updateUser(owner.id, facts(person, owner)));
     }
     if (same.length && !fresh) {
-      const mine = password === undefined ? null : (await Promise.all(same.map(async (u) => (u.password_hash && (await bcrypt.compare(String(password), u.password_hash)) ? u : null)))).find(Boolean);
+      const mine = password === undefined ? null : (await Promise.all(same.map(async (u) => (u.password_hash && (await matches(String(password), u.password_hash)) ? u : null)))).find(Boolean);
       if (password !== undefined && !mine) throw new HttpError(400, 'Wrong password.');
       if (!mine) throw new HttpError(409, 'An account with this email exists already.', { connect: { username: same[0].username, email: person.email } });
       person.done();
@@ -375,6 +375,8 @@ export async function createAuth(store, { google: googleOptions, firebase: fireb
     forgetPause: (address) => { for (const what of ['reset', 'confirm']) mailed.delete(`${what}:${address}`); attempts.delete(`mail:${address}`); },
     /** Which session a token belongs to; a new password starts the next one. */
     sessionOf: (token) => verify(token)?.session ?? -1,
+    /** A mark that only a server with the same secret can make (platform/handover.js). */
+    seal: (text) => crypto.createHmac('sha256', secret).update(text).digest('hex'),
     /** What this server can do, for the sign-in page. */
     can: { google: google.on, email: firebase.on },
   };

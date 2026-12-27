@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
+import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { io } from 'socket.io-client';
 import { getServer, getToken } from '../lib/api';
@@ -28,7 +29,7 @@ export function RoomProvider({ children }) {
   useEffect(() => {
     if (!user) return undefined;
     const s = io(getServer(), {
-      auth: (give) => give({ token: getToken() }), // asked for at every connection: a new password brings a new token
+      auth: (give) => give({ token: getToken(), app: Constants.expoConfig?.version }), // asked for at every connection: a new password brings a new token
       transports: ['websocket'],
       reconnectionDelay: 500,
       reconnectionDelayMax: 3000,

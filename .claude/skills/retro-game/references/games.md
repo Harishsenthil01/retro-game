@@ -43,14 +43,14 @@ A change here must not reach the other games, and the other way round.
 
 ## WWE Cards
 
-**In short.** Trump cards with 200 real wrestlers. Call your best stat; the best card takes them all; whoever holds every card is the champion.
+**In short.** Trump cards with 150 real wrestlers. Call your best stat; the best card takes them all; whoever holds every card is the champion.
 
 **Players.** 2–8, online and in Pass & Play.
 
 **The cards**
 - Six stats: rank, fights, chest, biceps, height, weight. For rank the lowest number wins, for the rest the highest.
-- The base set has 200 cards with real photos. **It is fixed: no name, stat or photo of these can change, not in a copied set either.** The server refuses it, repairs them at every start, and `server/test/originals.test.js` fails if one is changed in the code.
-- Only new cards can be added: by players in a set of their own, by accounts in `ADMIN_USERS` for everyone, or in a release at the **end** of the list in `server/src/games/wwe/superstars.js` (see the README, *The cards*).
+- The base set has 150 cards with real photos. It had 200 until 27 December 2026, when the user sent a list of the *Top 150 WWE Superstars* and had 50 removed. The 103 from that list that were in the game come first, in its order, which is also their rank; the other 47 are the best known whose photo has a clear licence. The list also names 39 people the game never had (28 women, among them Charlotte Flair, Becky Lynch and Rhea Ripley, and men such as Dean Ambrose and Tyler Bate). The user wanted cards removed, not new ones made. **It is fixed: no name, stat or photo of these can change, not in a copied set either.** The server refuses it, repairs them at every start, and `server/test/originals.test.js` fails if one is changed in the code.
+- Only new cards can be added: by players in a set of their own, by accounts in `ADMIN_USERS` for everyone, or in a release at the **end** of the list in `server/src/games/wwe/superstars.js` (see the README, *The cards*). Each row begins with a key that never changes and is never used again: the server and copied sets know a card by it.
 - A match uses at most **52** cards, drawn at random from the set (48 until 27 December 2026).
 - A star next to what a card is good at, a dot next to what it is weak at, compared with its whole set (`marksOf`). Where a plate is too narrow the mark takes the place of the icon.
 - The rules end with a section *Information*, which is also at the top of the photo credits. Its sentence was given by the user word for word (`wwe.info.photos`), and a test compares it: "These photos are shared by the people who took them under free licences. Each one was cut out and placed on a new background for its card. The changed pictures are shared under the same licence as the original."

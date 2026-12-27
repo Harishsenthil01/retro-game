@@ -12,7 +12,7 @@ delete process.env.DATABASE_URL;
 let app, base;
 const log = [];
 before(async () => {
-  app = await createApp({ databaseUrl: process.env.TEST_DATABASE_URL, timing: { revealMs: 4, backMs: 1500, lobbyBackMs: 9000, hostAwayMs: 9000 }, clientDir: '/nonexistent' });
+  app = await createApp({ flood: { burst: Infinity, each: 0 }, databaseUrl: process.env.TEST_DATABASE_URL, timing: { revealMs: 4, backMs: 1500, lobbyBackMs: 9000, hostAwayMs: 9000 }, clientDir: '/nonexistent' });
   await new Promise((r) => app.server.listen(0, r));
   base = `http://127.0.0.1:${app.server.address().port}`;
 });

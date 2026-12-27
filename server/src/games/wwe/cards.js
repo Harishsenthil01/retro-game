@@ -5,7 +5,7 @@ import { PlayError } from '../../platform/errors.js';
 
 export const CARD_LIMITS = {
   setsPerUser: 12,
-  cardsPerSet: 250, // a copy of the built-in 200 still has room for your own
+  cardsPerSet: 250, // a copy of the built-in 150 still has room for your own
   attributes: { min: 2, max: 8 },
   photoBytes: 400 * 1024,
   photosPerUser: 200,

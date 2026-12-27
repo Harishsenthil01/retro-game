@@ -10,7 +10,7 @@ import { createApp } from '../src/app.js';
 import { BUILT_IN } from '../src/games/wwe/superstars.js';
 
 delete process.env.DATABASE_URL;
-const BASE_SET = 200; // cards in the built-in set
+const BASE_SET = 150; // cards in the built-in set
 const DECK = 52; // the most one match is played with
 const TIMING = { wwe: { dealMs: 30, revealMs: 30, cardMs: 0, graceMs: 0, hostAwayMs: 150 } };
 let app, base;
@@ -100,8 +100,8 @@ test('the built-in set is ready to play, and nobody can change it', async () => 
   assert.equal(body.sets[0].cards, BASE_SET);
   assert.equal(body.sets[0].originals, BASE_SET);
   const { set } = (await api(`/wwe/sets/${body.sets[0].id}`, { token: a.token })).body;
-  const hbk = set.list.find((c) => c.name === 'S. Michaels');
-  assert.deepEqual(hbk.stats, { rank: 21, fights: 589, chest: 46, biceps: 18.5, height: 73, weight: 227 });
+  const hbk = set.list.find((c) => c.name === 'Shawn Michaels');
+  assert.deepEqual(hbk.stats, { rank: 6, fights: 589, chest: 46, biceps: 18.5, height: 73, weight: 227 });
   const tries = [
     [`/wwe/sets/${set.id}`, 'PUT', { name: 'Mine now' }],
     [`/wwe/sets/${set.id}`, 'DELETE'],
@@ -268,15 +268,21 @@ test('an admin can add cards for everyone but not change the originals, and the 
     await assert.rejects(cards.deleteCard(full.list[0].id, owner.id), no);
     await assert.rejects(cards.updateSet(set.id, owner.id, { name: 'Other' }), no);
     await assert.rejects(cards.deleteSet(set.id, owner.id), no);
-    const extra = await cards.addCard(set.id, owner.id, { name: 'Newcomer', stats: { rank: 201 } });
-    await cards.updateCard(extra.id, owner.id, { stats: { rank: 202 } });
+    const extra = await cards.addCard(set.id, owner.id, { name: 'Newcomer', stats: { rank: 151 } });
+    await cards.updateCard(extra.id, owner.id, { stats: { rank: 152 } });
     await a.store.renameUser(owner.id, 'renamed');
     const impostor = await a.store.createUser('the_owner', 'x');
 
     // Someone gets at the database, and a card is missing from it, like a new one in the next version.
     const copy = await cards.createSet(owner.id, { name: 'Copy', copyFrom: set.id });
     await a.store.sql.query(`UPDATE wwe_cards SET name = 'Nobody', stats = '{"rank": 0}' WHERE base_no = 1`);
-    await a.store.sql.query('DELETE FROM wwe_cards WHERE base_no = 200 AND set_id = $1', [set.id]);
+    await a.store.sql.query('DELETE FROM wwe_cards WHERE base_no = $2 AND set_id = $1', [set.id, BUILT_IN.cards.at(-1).key]);
+    // And a database from before 27 December 2026 has originals that were taken out since, here and in the copy, and other ranks.
+    const OLD = 200; // Mil Máscaras: his key is never used again
+    assert.ok(!BUILT_IN.cards.some((c) => c.key === OLD));
+    for (const s of [set.id, copy.id]) await a.store.sql.query(`INSERT INTO wwe_cards (set_id, no, base_no, name, stats, art) VALUES ($1, 200, $2, 'Mil Máscaras', '{"rank": 200}', '{}')`, [s, OLD]);
+    await a.store.sql.query('UPDATE wwe_cards SET no = base_no WHERE base_no IS NOT NULL');
+    const own = await cards.addCard(copy.id, owner.id, { name: 'My own', stats: { rank: 5 } });
     await a.close();
 
     a = await createApp(opts); // a restart keeps the new card, puts the originals right and still knows who the admin is
@@ -286,8 +292,11 @@ test('an admin can add cards for everyone but not change the originals, and the 
     assert.equal((await after.listSets(impostor.id)).length, 1, 'the built-in set is not added twice');
     const facts = ({ no: n, original, name, stats }) => ({ n, original, name, stats });
     const now = (await after.getSet(set.id, impostor.id)).list;
-    assert.deepEqual(now.map(facts), [...full.list.map(facts), { n: 201, original: false, name: 'Newcomer', stats: { rank: 202, fights: null, chest: null, biceps: null, height: null, weight: null } }]);
-    assert.equal((await after.getSet(copy.id, owner.id)).list[0].name, 'John Cena');
+    assert.deepEqual(now.map(facts), [...full.list.map(facts), { n: BASE_SET + 1, original: false, name: 'Newcomer', stats: { rank: 152, fights: null, chest: null, biceps: null, height: null, weight: null } }]);
+    const theirs = (await after.getSet(copy.id, owner.id)).list;
+    assert.deepEqual(theirs.filter((c) => c.original).map(facts), full.list.map(facts), 'the copy has the same originals');
+    assert.deepEqual(theirs.filter((c) => !c.original).map((c) => c.name), ['Newcomer', 'My own'], 'and what somebody added stays');
+    assert.ok(theirs.some((c) => c.id === own.id));
   } finally {
     delete process.env.ADMIN_USERS;
     await a.close();

@@ -28,7 +28,10 @@ services:
       # An address people can write to. Both app stores ask for one.
       - key: CONTACT_EMAIL
         sync: false
-      # Optional, see "Voice chat" in the README: only browsers on strict networks need it.
+      # Gigabytes a month for voices over this server, out of the 5 GB that the free plan has for everything.
+      - key: VOICE_GB
+        value: "3"
+      # Optional, see "Voice chat" in the README: voices go over Cloudflare then, and don't use up this server's data.
       - key: CLOUDFLARE_TURN_KEY_ID
         sync: false
       - key: CLOUDFLARE_TURN_API_TOKEN

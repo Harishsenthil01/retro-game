@@ -9,7 +9,7 @@ import { dealRound, applyGuess, applyTimeout, removePlayer, roundResults, target
 import { AWAY_TOO_LONG, Absence, Farewell } from './platform/absence.js';
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O/1/I
-const DEFAULT_TIMING = { revealMs: 5000, hostAwayMs: 45_000 };
+const DEFAULT_TIMING = { revealMs: 5000, hostAwayMs: 45_000, saveMs: 200, savePlayMs: 5000 };
 const TOO_FEW = 'Not enough players left to continue.';
 
 export const normalizeCode = (c) => String(c ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
@@ -39,6 +39,7 @@ export class RoomManager {
 
   setTimer(room, name, ms, fn) {
     this.clearTimer(room, name);
+    if (this.halted) return;
     const key = `${room.code}:${name}`;
     const t = setTimeout(() => {
       this.timers.delete(key);
@@ -87,7 +88,33 @@ export class RoomManager {
     room.updatedAt = Date.now();
     this.absence.plan(room);
     this.broadcast(room);
-    this.setTimer(room, 'persist', 200, () => this.store.saveRoom(room));
+    // In the middle of a game every few seconds is enough: the end of the server saves everything as well (halt).
+    const soon = room.status !== room.savedAs;
+    if (!soon && this.timers.has(`${room.code}:persist`)) return;
+    this.setTimer(room, 'persist', soon || !this.inPlay(room) ? this.timing.saveMs : this.timing.savePlayMs, () => this.save(room));
+  }
+
+  save(room) {
+    room.savedAs = room.status;
+    return this.store.saveRoom(room);
+  }
+
+  /** The end of this server, or a newer one takes over: every clock stops, and every room is saved as it is now. */
+  async halt() {
+    await this.exclusive(async () => {
+      this.halted = true;
+      for (const t of this.timers.values()) clearTimeout(t);
+      this.timers.clear();
+      for (const room of this.rooms.values()) await this.record('room', () => this.save(room));
+    });
+  }
+
+  /** The newer server never came: go on from what was saved. */
+  async goOn() {
+    this.halted = false;
+    this.rooms.clear();
+    this.userRoom.clear();
+    return this.restore();
   }
 
   broadcast(room) {

@@ -45,7 +45,7 @@ const stumbles = []; // what the server writes down when it didn't expect someth
 const { error } = console;
 before(async () => {
   console.error = (...x) => { stumbles.push(x.map(String).join(' ').slice(0, 300)); };
-  app = await createApp({ timing: TIMING, clientDir: '/nonexistent' });
+  app = await createApp({ flood: { burst: Infinity, each: 0 }, timing: TIMING, clientDir: '/nonexistent' });
   await new Promise((r) => app.server.listen(0, r));
   base = `http://127.0.0.1:${app.server.address().port}`;
   await person('room'); // account number 1 stays out of the rooms: 1 is one of the strange values, and there it would be somebody

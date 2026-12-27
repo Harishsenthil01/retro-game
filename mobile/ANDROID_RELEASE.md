@@ -2,14 +2,14 @@
 
 One APK, shared with everyone. Each phone runs it on its own: no Mac, no development server, no shared Wi-Fi. For Google Play and for iPhones see [STORES.md](STORES.md).
 
-> **The newest APK is `retro-game-2.2.0.apk`,** in the project folder, built on 27 December 2026 from this code ([what changed](#6-what-changed)). It is signed with the same key as before and installs over 2.1.0 and 2.0.0. There is no APK of 2.1.1: what it had is in this one.
+> **The newest APK is `retro-game-2.3.0.apk`,** in the project folder, built on 27 December 2026 from this code ([what changed](#6-what-changed)). It is signed with the same key as before and installs over 2.2.0, 2.1.0 and 2.0.0. **Everybody who wants to talk needs it:** older apps are quiet on many phones, and 2.0.0 can't talk on many mobile networks at all. There is no APK of 2.1.1: what it had is in this one.
 >
-> **The new server is online since 27 December 2026.** It works with the APKs 2.0.0 and 2.1.0 too. Everything that is decided on the server, such as the rules in rooms, is already new for them; the new screens come with the APK 2.2.0.
+> **The new server is online since 27 December 2026.** It works with the APKs 2.0.0 and 2.1.0 too. Everything that is decided on the server, such as the rules in rooms, is already new for them; the new screens come with the APK.
 >
 > `retro-game-2.1.0.apk` is the one before it. `retro-game-2.0.0.apk` came before that, with the first four games, and `raja-rani-1.2.0.apk` before that, with Raja Rani only.
 
 ```
-                 retro-game-2.2.0.apk  (same file for everyone)
+                 retro-game-2.3.0.apk  (same file for everyone)
                  /                                         \
    Phone A                                            Phone B
    Raja Rani, WWE Cards, Paper Bingo,                 Raja Rani, WWE Cards, Paper Bingo,
@@ -44,7 +44,7 @@ CI=1 npx expo prebuild --platform android --no-install
 cd android && ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
 ```
 
-The finished file is `mobile/android/app/build/outputs/apk/release/app-release.apk`. Copy it out as `retro-game-2.2.0.apk`. The last option makes the file smaller by leaving out the parts that only emulators on Intel computers need.
+The finished file is `mobile/android/app/build/outputs/apk/release/app-release.apk`. Copy it out as `retro-game-2.3.0.apk`. The last option makes the file smaller by leaving out the parts that only emulators on Intel computers need.
 
 Before sharing it, check that:
 
@@ -53,7 +53,7 @@ Before sharing it, check that:
 - It installs over the version people have, and the earlier Pass & Play games are still there.
 - *Continue with Google* opens Google's window. It only works in an APK signed with the release key, because Google knows the app by its package name and that key (README, *Switch on Google*).
 
-**The version** is already set for this release: `version` 2.2.0 (what people see) and `android.versionCode` 9. For the one after it raise both in `app.json`; the `versionCode` must go up every time.
+**The version** is already set for this release: `version` 2.3.0 (what people see) and `android.versionCode` 10. For the one after it raise both in `app.json`; the `versionCode` must go up every time.
 
 **For Google Play** the last command is `./gradlew bundleRelease` instead. The bundle is in `mobile/android/app/build/outputs/bundle/release/`.
 
@@ -199,7 +199,8 @@ WWE Cards and Cricket Cards have reports of their own: [wwe-cards-report.md](../
 
 An emulator can't show these:
 
-- [ ] Two phones hear each other over mobile data, with version 2.2.0 on both and the new server.
+- [ ] Two phones hear each other over mobile data, with version 2.3.0 on both and the new server.
+- [ ] Headphones, by cable and Bluetooth: the friends are heard in them, and in the loudspeaker again after taking them off.
 - [ ] An Android phone and an iPhone in one voice chat.
 - [ ] Voice with a headset, and with a phone call in between.
 - [ ] Signing in with a real Google account, once the client IDs are set.
@@ -212,6 +213,14 @@ An emulator can't show these:
 1.1.0 to 1.2.0 were checked on an Android 16 emulator: launch without a development server, airplane mode, data kept after a forced close and after an update, private storage, sign-up and rooms against a test server, connecting over mobile data only, and tapping through every Raja Rani screen without a crash.
 
 ## 6. What changed
+
+**2.3.0** (27 December 2026)
+- **Voices are loud enough.** Android plays them at the volume for calls, which was at 3 of 15 on the test phone: the app turns it up to 70 % when a room opens, and voices are a little louder on the loudspeaker. The list behind the mic has a minus and a plus for it, and says where the voices come out.
+- **The loudspeaker stays on,** also when somebody has waited alone for a while, and headphones are used if there are any.
+- **Voices need half the data** and far fewer packets, so the game server can carry more of them. Nothing is sent while nobody speaks.
+- If somebody's app is too old to be heard, the list says so.
+- On the server: matches move to a new version without a break, live messages are a fifth of the size, limits against misuse, an allowance for voices ([report](../docs/server-report.md)).
+- **WWE Cards: 150 superstars instead of 200,** in the order of a list of the top 150, with new ranks to match. Sets that players made lose the same 50 originals; cards they added themselves stay.
 
 **2.2.0** (27 December 2026)
 - **Cricket Cards: more figures.** 16 on an IPL card and 14 on an ODI card. New are fours, balls per wicket, match awards and five-wicket hauls. Six wrong ODI figures are corrected, and bowling rates need enough overs to count.

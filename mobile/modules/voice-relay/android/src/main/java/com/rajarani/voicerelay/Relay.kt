@@ -36,16 +36,22 @@ internal object Relay {
   private const val FULL = 24_000L
   /** WebRTC tries from every network of the phone. One is answered; another takes over when that has been silent this long. */
   private const val SILENT = 2_000L
+  /** The first byte of a packet says what it is (RFC 7983): 20 to 63 the exchange of keys, 128 to 191 sound. */
+  private fun isSound(first: Int) = first in 20..63 || first in 128..191
 
   private class Link(val peer: Int, val line: Int, val channels: List<DatagramChannel>, val port: Int) {
     @Volatile var from: SocketAddress? = null
     @Volatile var via: DatagramChannel? = null
     @Volatile var heard = 0L
 
-    fun accept(address: SocketAddress, channel: DatagramChannel): Boolean {
+    /**
+     * `sound`: it is sound and not only a question whether there is a way. Sound always comes from the network that WebRTC has
+     * chosen, so that one is answered from now on, without waiting for the others to fall silent.
+     */
+    fun accept(address: SocketAddress, channel: DatagramChannel, sound: Boolean): Boolean {
       val now = System.currentTimeMillis()
       if (address != from || channel !== via) {
-        if (from != null && now - heard < SILENT) return false
+        if (!sound && from != null && now - heard < SILENT) return false
         from = address
         via = channel
       }
@@ -148,7 +154,8 @@ internal object Relay {
       buffer.clear()
       buffer.putInt(link.peer).put(link.line.toByte())
       val from = channel.receive(buffer) ?: return
-      if (!link.accept(from, channel)) continue
+      if (buffer.position() <= HEAD) continue
+      if (!link.accept(from, channel, isSound(buffer.get(HEAD).toInt() and 0xff))) continue
       val to = socket ?: continue
       if (!ready || to.queueSize() > FULL) continue
       buffer.flip()

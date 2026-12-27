@@ -120,6 +120,12 @@ Then let one of them leave the room and come back, at least five times, and run 
 
 One account in two tabs or on two phones is a known limit: voices go to whichever answers first.
 
+**Packets are not sound.** For weeks the checks counted packets that arrived, and all was well, while the voices came out of the phone at the volume for calls, 3 of 15. So listen at the end as well: `adb shell dumpsys media.audio_flinger` has a *Signal power history* for every thread. Read the one of the **Output** thread (a friend who talks is at about −24 dB; −40 is too quiet); the **Input** thread is the microphone, and in the emulator that is always silent, −76. `dumpsys audio` says who has the loudspeaker (*Communication route clients*) and how loud calls are (`STREAM_VOICE_CALL`).
+
+**The test server must not stand still.** `emulator.mjs` reads the screen with a command that blocks its program, for ten seconds while something moves. If the test server runs in the same program, all voices over it break off meanwhile, and that looks like a fault of the app. Use plain touches while people talk.
+
+A voice sends 25 packets a second, and one every 0.4 seconds while nobody speaks.
+
 **Bad lines.** On one good Wi-Fi everything works; people's complaints come from everywhere else. `many-phones.mjs` puts a wire between its phones that can be made bad: `wire.loss = 0.15` loses packets, `wire.delay` holds them back, `wire.cut = () => true` leaves no direct way (then voices have to go over the server), `p.net(false)` takes the internet away. After each of these somebody has to be heard again within a few seconds, with the mic still on.
 
 ## 4. The real app

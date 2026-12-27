@@ -175,7 +175,7 @@ export class VoiceLine {
   /* ---------- one connection */
 
   link(id, online = false) {
-    const link = { id, online, tries: 0, began: 0, lostAt: 0, a: null, got: 0, out: 0, heardAt: 0, spokeAt: 0, stalls: 0, level: 0, met: false, quality: new Quality(this.links.size > 4 ? 1 : 0) };
+    const link = { id, online, tries: 0, began: 0, lostAt: 0, a: null, got: 0, out: 0, outThen: 0, heardAt: 0, spokeAt: 0, stalls: 0, level: 0, met: false, quality: new Quality(this.links.size > 4 ? 1 : 0) };
     this.links.set(id, link);
     return link;
   }
@@ -216,7 +216,7 @@ export class VoiceLine {
     const pc = new this.rtc.RTCPeerConnection({ ...PHONE, iceServers: this.servers() });
     const a = { link, call, pc, sender: null, ready: false, ice: [], chain: Promise.resolve(), fed: undefined, again: false };
     link.a = a;
-    Object.assign(link, { began: Date.now(), lostAt: 0, got: 0, out: 0, heardAt: 0, spokeAt: 0, level: 0 });
+    Object.assign(link, { began: Date.now(), lostAt: 0, got: 0, out: 0, outThen: 0, heardAt: 0, spokeAt: 0, level: 0 });
     pc.addEventListener('icecandidate', ({ candidate: c }) => {
       if (c?.candidate) this.tell(a, { type: 'ice', candidate: { candidate: c.candidate, sdpMid: c.sdpMid, sdpMLineIndex: c.sdpMLineIndex } });
     });
@@ -349,7 +349,9 @@ export class VoiceLine {
       if (speaks && mine > LOUD) this.loud.set(this.me, t);
       if (speaks && report && report.id !== link.reported) {
         link.reported = report.id;
-        if (link.quality.report(report)) await limit(a.sender, link.quality.rate);
+        const packets = out - link.outThen;
+        link.outThen = out;
+        if (link.quality.report({ ...report, packets })) await limit(a.sender, link.quality.rate);
         if (!this.alive(a)) return;
       }
       if (got > link.got) link.stalls = 0;
