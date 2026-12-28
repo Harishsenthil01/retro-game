@@ -10,7 +10,7 @@ One app and one account for several games. Friends play together from their own 
 | **Ace in Cards** | 2–8 | The South Indian game Ace, also known as Kazhudhai (Donkey), with a full pack of 52 cards. Follow the suit, or cut. The last one holding cards loses the round and gets its penalty card. |
 | **Cricket Cards** | 2–8 | Trump cards with 127 real cricketers and their real figures, in two formats: **IPL**, or **ODI / World Cup**. Call your best figure and collect the whole deck. |
 
-The app for Android is at **version 2.3.0** (`retro-game-2.3.0.apk`), with voices that are loud enough and arrive on every network, new royal cards in Raja Rani, computers that think ahead and moving penalty cards in Ace in Cards, more figures, stars and sets of your own in Cricket Cards, an upright Paper Bingo in which only you see your letters, and all corrections of a deep test of the five games ([what changed](mobile/ANDROID_RELEASE.md#6-what-changed)). **The server that is online is built from this repository since 27 December 2026.** New in 2.1.0: Cricket Cards, Google sign-in, a new password by email, three languages, computer players, settings, sounds, Bingo sheets up to 8 × 8, a new rule for players who are gone, repaired voice chat, new lettering and one layout for all screens. It goes out in this order: [first the server, then the app](#releasing). The server in this repository runs at `https://raja-rani-game-r9p6.onrender.com`. This repository holds everything that makes the app: the server, the website and the React Native phone app in `mobile/`.
+The app for Android is at **version 2.4.0** (`retro-game-2.4.0.apk`): [friends](#friends) in every game, invitations by a link that opens the room, 40 characters in 3D to choose from, voices that are loud enough and arrive on every network, and all corrections of a deep test of the five games ([what changed](mobile/ANDROID_RELEASE.md#6-what-changed)).
 
 ## Quick start
 
@@ -42,7 +42,7 @@ node server/scripts/wwe-bots.js <ROOM_CODE> 3 http://localhost:4000 cricket    #
 
 ## The app
 
-1. **Sign in once,** with Google, or with a username (or email) and password. The first screen belongs to Retro Game, not to one game. The same account works in every game.
+1. **Sign in once,** with Google, or with a username (or email) and password. Making an account needs a username, an email and a password. The first screen belongs to Retro Game, not to one game. The same account works in every game.
 2. **Pick a game** on the dashboard. If you left a room open, the dashboard offers to take you back to it. The list next to your picture changes the language.
 3. **Inside a game** you choose between two ways to play:
    - **Play with friends:** create a room, join with a code, or Pass & Play around one phone.
@@ -60,6 +60,7 @@ What every game has:
 - **Pass & Play:** everyone around one phone, without internet. The phone must have signed in once before. The player whose turn it is sees their cards or sheet only after taking the phone. A match is saved after every step and can be carried on later.
 - **No history.** A match that is over isn't kept. What stays is what everybody has done altogether: games, wins and each game's own numbers, on the profile.
 - **Computer players**, described [below](#playing-with-the-computer).
+- **Friends:** invite somebody who is online with one tap, or anybody with a link that opens the room, described [below](#friends).
 - **Three languages** and **one page of settings** for all games, [below](#languages-and-settings).
 - **Upright screens.** The phone turns sideways only while a match is being played, and not at all for Paper Bingo, where the sheet needs the height.
 
@@ -77,6 +78,27 @@ The same in every game, and the same for the host as for everybody else. The ser
 6. **Somebody who is there but lets two turns in a row run out** is asked "Are you still there?". One tap, and nothing has happened.
 
 In a lobby there is no hurry, so it is 10 minutes there: people leave the app to send the code to friends. Both times can be changed with `RECONNECT_SECONDS` and `LOBBY_AWAY_SECONDS`.
+
+## Friends
+
+One module for every game, today's and those to come: `server/src/social/` and `mobile/src/platform/social/`. A game doesn't know it, and nothing has to be done for a new one except to put `<Expected>`, `useStart` and `<PlayedWith>` into its waiting room and its result page.
+
+- **Finding people:** by the beginning of their name, by their player number (`RG 482 0913`), or after a match, on the result page and under *Played with*. Both have to agree. Whoever says no can't be asked again by the same person for a week.
+- **Who is there:** a green dot, and the game somebody is playing. The app has to be open and in front; 6 seconds after it is closed or put away, a friend counts as offline and shows when they were last here.
+- **Play:** one tap on a friend, then the game. The room is made with the rules used last, the friend gets a banner in whatever they are doing, and *Join* takes them there. During a match the banner is small, and leaving is asked about first. In the waiting room everybody sees who is still expected, and the host is asked before starting without them. Invitations last two hours and can be taken back.
+- **Invite, in every waiting room,** opens the phone's own sharing (WhatsApp, Telegram, SMS, email …) with a link like `https://<server>/i/…`. With the app installed it opens the room, without typing a code. Without it, the page leads to the store, and the invitation is still there after installing and signing up. The link is sealed, says nothing about the room to anybody who reads it, and ends after 24 hours or with the room. If the room is full, closed or playing, the app says so and offers a new one.
+- **Your own link to the app** is something else (`/get/…`): whoever makes an account through it is counted under *Invite friends*, and both can become friends with one tap.
+- **Pictures:** 40 characters in 3D, ten each for children, teenagers, adults and older people. The one you choose shows wherever your name does, in all games. They are our own work (`mobile/art/avatars/`).
+- **Safety:** remove, block and report behind the dots next to a name. Whoever is blocked can't find, ask or invite you and isn't told. *Settings → Friends and privacy* says who may ask, whether friends may invite, and whether they see that you are online or were here. Reports are for the people in `ADMIN_USERS`, at `GET /api/social/reports`.
+- **Limits** for requests, searches, links and invitations per minute, and 60 open requests at most. The server checks every step again.
+
+**Notifications while the app is closed** need a Firebase project, and are off until then; invitations wait in the app. To switch them on:
+
+1. In the [Firebase console](https://console.firebase.google.com) open your project (the one for the emails will do) and add an Android app with the package `com.rajarani.game`. Put its `google-services.json` into `mobile/` and build the app again.
+2. *Project settings → Service accounts → Generate new private key.* Put the content of that file, on one line, into `FCM_SERVICE_ACCOUNT` on Render. It is a secret: never into the code.
+3. For iPhones, store Apple's push key in the same project (*Cloud Messaging*).
+
+**Links without the app** need the addresses of the stores: `PLAY_STORE_URL` and `APP_STORE_URL`, or until then `APK_URL`, a place where the APK can be downloaded. For iPhones, `APPLE_TEAM_ID` makes the links open the app.
 
 ## Playing with the computer
 
@@ -358,7 +380,7 @@ Tap the mic next to your name to talk; tap again to stop. Long-press it, or tap 
 
 Both work as soon as the server has the settings for them; the app doesn't have to be built again. Until then *Continue with Google* and *Forgot password?* say that they aren't switched on yet, and signing in with a name and password works as always.
 
-**One Google project does both.** A Firebase project is a Google Cloud project with more in it, so make it in Firebase and use the same one for the Google sign-in.
+**One Google project does both.** A Firebase project is a Google Cloud project with more in it. In Firebase, choose *Add Firebase to a Google Cloud project* and take *Retro Game*, the one that has the Google sign-in.
 
 ### Switch on the emails (Firebase)
 
@@ -391,6 +413,8 @@ Then start the server in another terminal with `FIREBASE_AUTH_EMULATOR_HOST=127.
 
 ### Switch on Google
 
+**Steps 1 to 4 were done on 28 December 2026** in the Google Cloud project *Retro Game* (`retro-game-519109`): the sign-in is open to everybody, with one client for Android and one for the server. A new server only needs step 5. The game server of the preview on a Mac has the client ID in `.claude/launch.json`; it isn't a secret, every app that signs in gets to see it.
+
 In the [Google Cloud console](https://console.cloud.google.com), signed in with the account that should own this:
 
 1. Choose the project at the top (the one made in Firebase is in the list), and open **Google Auth Platform**. Fill in the app's name and your support email. Under **Audience** choose *External*.
@@ -401,8 +425,8 @@ In the [Google Cloud console](https://console.cloud.google.com), signed in with 
    ```
 
    Nothing has to be copied from this one. Google uses it to recognise the app.
-3. **Clients → Create client → Web application.** Leave the addresses empty. Copy its **Client ID** (it ends in `.apps.googleusercontent.com`).
-4. **Audience → Publish app,** so that everybody can sign in and not only test users. The app asks for name, email and picture only, which needs no review by Google. Showing the app's name and logo in Google's window does need their short *brand verification*.
+3. **Clients → Create client → Web application.** Under *Authorized JavaScript origins* only `http://localhost`, `http://localhost:8081` and `http://localhost:8082`, to try it in the preview; the app needs none. Copy its **Client ID** (it ends in `.apps.googleusercontent.com`).
+4. **Branding:** the home page, the page `/privacy` and the server's domain. No logo: with one, Google wants to verify the app first. Then **Audience → Publish app,** so that everybody can sign in and not only test users. The app asks for name, email and picture only, which needs no review by Google. Showing the app's name and logo in Google's window does need their short *brand verification*.
 5. On [dashboard.render.com](https://dashboard.render.com): `retro-game` → **Environment** → add `GOOGLE_CLIENT_ID` with the client ID from step 3, and save. The server restarts by itself.
 
 If Google's window closes and nothing happens, the package name or the SHA-1 in step 2 is wrong. An app from the Play Store is signed with a key of Google's; its SHA-1 (Play Console → *App integrity*) needs an Android client of its own. An iPhone app needs a third client, **iOS**, with the bundle ID `com.rajarani.game`: add its client ID to `GOOGLE_CLIENT_ID` on Render too, and give it to the build as `GOOGLE_IOS_CLIENT_ID`. Without it, an iPhone doesn't show the Google button.
@@ -414,7 +438,7 @@ If Google's window closes and nothing happens, the package name or the SHA-1 in 
 - **Kept on the server:** number, player name, full name, email, picture (its web address), how the account signs in, when it was made and last used, and the settings. Other players only ever see the player name.
 - **A new password** signs out every other phone.
 - **Only Google, no password:** such an account gets no link. The app says that Google helps with a forgotten Google password, and makes no password of its own unless the player asks for one in the settings.
-- **No email in the account:** then nobody can send a link. The app says so, and an email can be added in the settings.
+- **An email is required** for every new account since 2.4.0, in the app, on the website and on the server. Accounts from before keep working without one: then nobody can send a link. The app says so, and an email can be added in the settings. In the APK 2.0.0 and older there is no field for it, so new accounts need a newer app.
 - **Deleting an account:** in the app under *Settings → Delete account*, or without the app on the server's page `/delete-account`, with the password. Everything about the person goes at once, also the entry at Firebase.
 
 ## Privacy and problems
@@ -464,7 +488,7 @@ On GitHub, signed in as the owner, choose **Add file → Upload files** and drag
 
 Phones with the older app keep working with the new server. Their *History* pages are empty from then on, because matches aren't kept any more.
 
-**4. Send the app to people.** The newest APK is `retro-game-2.3.0.apk`. How to build and how to install it is in [mobile/ANDROID_RELEASE.md](mobile/ANDROID_RELEASE.md).
+**4. Send the app to people.** The newest APK is `retro-game-2.4.0.apk`. How to build and how to install it is in [mobile/ANDROID_RELEASE.md](mobile/ANDROID_RELEASE.md).
 
 **Hosting it somewhere else.** The server is one Node process (website, API and live connections), so any Node host with WebSocket support works.
 
@@ -483,13 +507,16 @@ Phones with the older app keep working with the new server. Their *History* page
 | `DATA_DIR` | Where the embedded database lives (default `server/data/pgdata`). |
 | `PGSSL` | `require` / `disable` to override automatic SSL detection for Postgres. |
 | `CORS_ORIGIN` | Comma-separated websites that may use the API. Unset → any. |
-| `ADMIN_USERS` | Comma-separated usernames that may add WWE cards for everyone (they can't change the originals) and manage the cricketers. |
+| `ADMIN_USERS` | Comma-separated usernames that may add WWE cards for everyone (they can't change the originals), manage the cricketers and read the reports about players. |
 | `CONTACT_EMAIL` | Shown on the privacy page, the page for deleting an account, and in the app's settings. |
 | `RECONNECT_SECONDS`, `LOBBY_AWAY_SECONDS` | How long a match waits for a player who is gone (60), and a lobby (600). |
 | `STUN_URLS` | Voice chat: comma-separated STUN servers (default: Google's public STUN). |
 | `CLOUDFLARE_TURN_KEY_ID`, `CLOUDFLARE_TURN_API_TOKEN` | Voice chat, if you want it: [Cloudflare's TURN service](https://developers.cloudflare.com/realtime/turn/) for browsers on strict networks. The app itself doesn't need it. |
 | `TURN_URL` with `TURN_SECRET`, or with `TURN_USERNAME` and `TURN_CREDENTIAL` | The same with a TURN server of your own. |
 | `VOICE_GB` | Gigabytes a month that voices may use over this server. On Render 3 unless it is set, elsewhere no limit. When they are used up, voices only go directly from phone to phone, and the games go on. |
+| `FCM_SERVICE_ACCOUNT` | Switches on notifications to phones whose app is closed: the key file of a Firebase service account, as one line. |
+| `PLAY_STORE_URL`, `APP_STORE_URL`, `APK_URL` | Where an invitation link leads somebody who doesn't have the app. |
+| `APPLE_TEAM_ID`, `ANDROID_CERTS` | Which apps may open the links by themselves: your Apple team, and further Android signing certificates such as Google Play's (the one of our own key is built in). |
 | `GOOGLE_CLIENT_ID` | Switches on *Continue with Google*: the ID of the **Web application** client. Several with commas between them. |
 | `FIREBASE_API_KEY` | Switches on the emails for a forgotten password and for confirming an address: the **Web API Key** of the Firebase project. |
 
@@ -528,6 +555,13 @@ npm run aab             # the same for Google Play → android/app/build/outputs
 
 The 14 fonts the games had of their own are gone: `mobile/src/lib/type.js` is the lettering for all of them now, and `mobile/src/lib/design.js` the spacing, sizes and corners.
 
+**Packages added for 2.4.0**, both from Expo:
+
+| Package | Why |
+|---|---|
+| `expo-notifications` | Shows "Hari wants to play" while the app is closed. Without Firebase's settings it does nothing and asks for nothing. |
+| `expo-application` | After installing from Google Play: asks once which invitation led there. |
+
 **Packages added for 2.0.0**, all from Expo:
 
 | Package | Why |
@@ -544,6 +578,7 @@ The 14 fonts the games had of their own are gone: `mobile/src/lib/type.js` is th
 - **A forgotten password.** The link in the email is made by Firebase and works once. Setting the new password signs out every other phone.
 - **Google.** The app never sees a Google password. Google's answer is checked on the server: its signature against Google's own keys, that it was made for this app, that it is fresh, that it answers a question this server asked, and that Google has verified the email. Each answer works once.
 - **Pass & Play and the computers** use the same rules on the phone, as copies of the server's files. A test fails if the two ever differ. A computer gets the view of its own seat and nothing else.
+- **Invitations.** A link holds no room code: it is sealed with the server's key (AES-GCM), can't be made up or changed, and is checked again when somebody comes in: still open, a free seat, not blocked, not removed by the host. Player numbers are made from the account's id in a way that can't be counted through.
 - **Photos** that players upload are checked for type and size, and are opened through ids that can't be guessed.
 
 ## Architecture
@@ -557,6 +592,7 @@ server/                   Node, Express, Socket.IO
   src/voice.js            introduces two phones to each other for voice
   src/voiceRelay.js       carries their voices when they can't reach each other directly
   src/ice.js              the ways two phones can find each other for voice (STUN, TURN)
+  src/social/             friends, who is online, invitations, links, notifications, blocks and reports, for every game
   src/platform/           what every game's rooms share: codes, joining, who is gone (absence.js), timers, saving, what everybody
                           has done altogether (gameStore.js); the privacy text, and the web pages (pages.js): a new password, privacy,
                           deleting an account
@@ -578,6 +614,7 @@ mobile/src/
   platform/missing/       who is gone, how long the match waits, and what the others are told
   platform/computer/      the computer players for all games: who they are, whose turn, how long they think, levels, saving
   platform/language/      LanguageManager, TranslationProvider, LanguagePreferenceService and the dictionary
+  platform/social/        friends in every game: lists, the banner, waiting rooms, pictures, links, notifications
   platform/settings/, sound/, voice/   preferences and their copy in the account; sounds and music; the voice line
   kit/                    buttons, sheets, inputs and the mic, coloured by each game's theme
   state/                  sign-in, connection, voice, messages
@@ -604,7 +641,7 @@ The full recipe, with everything a new game must keep and what it must have of i
 npm test
 ```
 
-832 tests: the rules of all five games (thousands of random matches: no card ever lost or doubled, every Bingo sheet right after every call, one penalty card for every round), real games over live connections, privacy of cards and sheets, turn order and double taps, timeouts, ties, reconnecting, restoring rooms after a restart, deleted accounts and database failures, the fixed 200 cards, the places on the table for every screen and number of players, Pass & Play with the phone's real database code, whole matches against one to nine computers on every level, Google sign-in and the links for a new password (with stand-ins for Google and Firebase), the matches of earlier versions added up exactly once, players who disappear in every possible way, the cricketers and their figures, card sets of your own, the contrast of all card colours, whole matches of all five games under the eyes of a referee, deleting an account, the voice line with its iPhone part, and the three languages. Set `TEST_DATABASE_URL` to run the multiplayer tests against an external PostgreSQL server, and `FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099` to run `server/test/sign-in.test.js` against Firebase's own test tool.
+856 tests: friends and invitations in every game, the rules of all five games (thousands of random matches: no card ever lost or doubled, every Bingo sheet right after every call, one penalty card for every round), real games over live connections, privacy of cards and sheets, turn order and double taps, timeouts, ties, reconnecting, restoring rooms after a restart, deleted accounts and database failures, the fixed 200 cards, the places on the table for every screen and number of players, Pass & Play with the phone's real database code, whole matches against one to nine computers on every level, Google sign-in and the links for a new password (with stand-ins for Google and Firebase), the matches of earlier versions added up exactly once, players who disappear in every possible way, the cricketers and their figures, card sets of your own, the contrast of all card colours, whole matches of all five games under the eyes of a referee, deleting an account, the voice line with its iPhone part, and the three languages. Set `TEST_DATABASE_URL` to run the multiplayer tests against an external PostgreSQL server, and `FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099` to run `server/test/sign-in.test.js` against Firebase's own test tool.
 
 **A referee for every game.** All five games are also played under the eyes of a referee that shares no code with the game. It knows the rules as they are written for the players, works out every move by itself and compares it with what every phone was told. The results of the last full test are in [docs/testing](docs/testing), one report for each game:
 

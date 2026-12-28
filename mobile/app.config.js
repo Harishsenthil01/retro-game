@@ -5,7 +5,13 @@
  *                            address opens the app to unencrypted connections; a version for people is https only.
  *   GOOGLE_IOS_CLIENT_ID     Google's id of the iPhone app ("iOS" client in the Google Cloud console). Without it an
  *                            iPhone doesn't show "Continue with Google". Android doesn't need it.
+ *
+ * google-services.json (from the Firebase project) in this folder: notifications reach the app while it is closed. Without
+ * it everything else works, and invitations wait until the app is opened.
  */
+const fs = require('fs');
+const path = require('path');
+
 module.exports = ({ config }) => {
   const server = process.env.EXPO_PUBLIC_SERVER_URL || config.extra?.serverUrl || '';
   const testing = !/^https:/i.test(server);
@@ -16,13 +22,16 @@ module.exports = ({ config }) => {
   // iPhones come back from Google's window through an address made of that id, written backwards.
   if (googleIos) plugins.push(['react-native-nitro-google-signin', { iosUrlScheme: `com.googleusercontent.apps.${googleIos.replace(/\.apps\.googleusercontent\.com$/, '')}` }]);
 
+  const firebase = fs.existsSync(path.join(__dirname, 'google-services.json'));
+
   return {
     ...config,
+    android: { ...config.android, ...(firebase && { googleServicesFile: './google-services.json' }) },
     ios: {
       ...config.ios,
       infoPlist: { ...config.ios.infoPlist, NSAppTransportSecurity: testing ? { NSAllowsArbitraryLoads: true, NSAllowsLocalNetworking: true } : { NSAllowsArbitraryLoads: false } },
     },
     plugins,
-    extra: { ...config.extra, googleIos },
+    extra: { ...config.extra, googleIos, firebase },
   };
 };

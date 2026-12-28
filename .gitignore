@@ -21,3 +21,4 @@ mobile/dist/
 !.claude/skills/
 !.claude/launch.json
 mobile/.claude/
+*firebase-adminsdk*.json

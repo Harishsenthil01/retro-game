@@ -165,8 +165,6 @@ export default {
   'lobby.id': ['Room ID · share it with friends', 'அறை எண் · நண்பர்களுடன் பகிருங்கள்', 'कमरे का ID · दोस्तों को भेजें'],
   'lobby.id.label': ['Room ID {code}. Tap to copy', 'அறை எண் {code}. நகலெடுக்கத் தட்டவும்', 'कमरे का ID {code}। कॉपी करने के लिए दबाएँ'],
   'lobby.copied': ['Room ID {code} copied', 'அறை எண் {code} நகலெடுக்கப்பட்டது', 'कमरे का ID {code} कॉपी हुआ'],
-  'lobby.invite': ['Join my Raja Rani game! Room ID: {code}', 'என் ராஜா ராணி ஆட்டத்தில் சேருங்கள்! அறை எண்: {code}', 'मेरे राजा रानी गेम में आएँ! कमरे का ID: {code}'],
-  'lobby.invite.web': ['Play in your browser: {link}', 'பிரவுசரில் ஆட: {link}', 'ब्राउज़र में खेलें: {link}'],
   'lobby.online': ['Online', 'இணைப்பில்', 'ऑनलाइन'],
   'lobby.empty': ['Waiting for a friend…', 'நண்பருக்காகக் காத்திருக்கிறது…', 'दोस्त का इंतज़ार…'],
   'lobby.settings': ['Game settings', 'ஆட்ட அமைப்புகள்', 'गेम की सेटिंग्स'],

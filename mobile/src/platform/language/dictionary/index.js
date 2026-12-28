@@ -17,8 +17,9 @@ import cricket from './cricket';
 import privacy from './privacy';
 import raja from './raja';
 import server from './server';
+import social from './social';
 import wwe from './wwe';
 
-const AREAS = { common, account, computer, raja, wwe, bingo, ace, cricket, server, privacy };
+const AREAS = { common, account, computer, raja, wwe, bingo, ace, cricket, social, server, privacy };
 
 export const DICTIONARY = Object.fromEntries(Object.entries(AREAS).flatMap(([area, rows]) => Object.entries(rows).map(([key, texts]) => [`${area}.${key}`, texts])));

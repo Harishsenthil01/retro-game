@@ -294,6 +294,9 @@ export async function browser(srv) {
     // Made-up microphones that beep. Voices take the wire above.
     '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--disable-features=MediaRouter,WebRtcHideLocalIpsWithMdns',
     'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+  // Never leave a browser behind, also when the run is cut off: eighteen forgotten ones once slowed this Mac down for days.
+  process.on('exit', () => proc.kill('SIGKILL'));
+  for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.once(signal, () => process.exit(1));
   const url = await new Promise((yes, no) => {
     let said = '';
     proc.stderr.on('data', (d) => { said += d; const m = said.match(/ws:\/\/\S+/); if (m) yes(m[0]); });
@@ -425,6 +428,7 @@ export async function signUp(p, username) {
   await p.tap('Create account', { text: true });
   await sleep(120);
   await p.type('e.g. ravi_27', username);
+  await p.type('name@example.com', `${username}@example.com`);
   await p.type('At least 6 characters', 'secret123');
   await p.tap('Create account');
   await p.wait(/what are we playing/);

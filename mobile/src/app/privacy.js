@@ -4,7 +4,7 @@ import { useLanguage } from '../platform/language/TranslationProvider';
 import { RetroScreen } from '../platform/Screen';
 import { Header, Page, Panel, T } from '../kit';
 
-const PARTS = ['account', 'games', 'voice', 'phone', 'problems', 'never', 'delete'];
+const PARTS = ['account', 'games', 'friends', 'voice', 'phone', 'problems', 'never', 'delete'];
 
 /** What the app keeps and what it doesn't. Also open to somebody who hasn't signed in yet. */
 export default function Privacy() {

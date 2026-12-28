@@ -6,6 +6,7 @@ import { ArrowRight, Check, Crown, Eye, EyeOff, Hourglass, Shuffle, WifiOff, X }
 import Text from '../../lib/Text';
 import RoleCard, { CardLight, RoleChip, cardSize } from '../RoleCard';
 import { Btn, TimerRing } from '../ui';
+import Face from '../../platform/social/Face';
 import { MissingPill } from '../../platform/missing/Missing';
 import { MicButton, TalkBadge } from '../Voice';
 import { Robot } from '../../platform/computer/Robot';
@@ -431,6 +432,7 @@ export default function Board({ room, onPick, aimId, serverNow, hideMine, onTogg
                   {p.computer ? <View style={{ opacity: away ? 0.55 : 1 }}><Robot hue={p.hue} size={FACE} /></View> : (
                     <LinearGradient colors={[`hsl(${hueFor(p.username)},70%,62%)`, `hsl(${(hueFor(p.username) + 40) % 360},65%,38%)`]} style={[st.face, { borderRadius: FACE, opacity: away ? 0.55 : 1 }]}>
                       <Text style={[st.initial, { fontSize: FACE * 0.5 }]}>{p.username.slice(0, 1).toUpperCase()}</Text>
+                      <Face name={p.username} size={FACE} />
                     </LinearGradient>
                   )}
                   {!p.computer && (p.missing ? <MissingPill missing={p.missing} size={FACE} /> : <View style={[st.dot, { backgroundColor: away ? '#6b6284' : C.good }]} />)}

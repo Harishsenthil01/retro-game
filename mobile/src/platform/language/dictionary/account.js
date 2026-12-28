@@ -12,7 +12,7 @@ export default {
   'username.eg': ['e.g. {name}', 'எ.கா. {name}', 'जैसे {name}'],
   'username.hint': ['3–20 letters, numbers or _.', '3–20 ஆங்கில எழுத்துகள், எண்கள் அல்லது _.', '3–20 अंग्रेज़ी अक्षर, अंक या _.'],
   email: ['Email', 'மின்னஞ்சல்', 'ईमेल'],
-  'email.optional': ['Email (optional)', 'மின்னஞ்சல் (விரும்பினால்)', 'ईमेल (वैकल्पिक)'],
+  'email.wrong': ['This doesn’t look like an email address yet.', 'இது இன்னும் முழு மின்னஞ்சல் முகவரி இல்லை.', 'यह अभी पूरा ईमेल पता नहीं लगता।'],
   'email.hint': ['To get back in if you forget your password.', 'கடவுச்சொல் மறந்தால் மீண்டும் உள்ளே வர உதவும்.', 'पासवर्ड याद न रहे तो यही काम आएगा।'],
   password: ['Password', 'கடவுச்சொல்', 'पासवर्ड'],
   'password.yours': ['Your password', 'உங்கள் கடவுச்சொல்', 'आपका पासवर्ड'],
