@@ -28,6 +28,9 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS google_sub TEXT; -- Google's own numb
 ALTER TABLE users ADD COLUMN IF NOT EXISTS last_login TIMESTAMPTZ;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS preferences JSONB NOT NULL DEFAULT '{}';
 ALTER TABLE users ADD COLUMN IF NOT EXISTS session INTEGER NOT NULL DEFAULT 0; -- goes up when everybody has to sign in again
+ALTER TABLE users ADD COLUMN IF NOT EXISTS reset_email TEXT; -- a link for a new password is on its way to this address (auth.js, renewed)
+ALTER TABLE users ADD COLUMN IF NOT EXISTS confirm_email TEXT; -- and one that proves this address
+ALTER TABLE users ADD COLUMN IF NOT EXISTS password_at TIMESTAMPTZ; -- when the password was last changed
 ALTER TABLE users ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ; -- an empty row: only there so that other people's old matches still add up
 CREATE UNIQUE INDEX IF NOT EXISTS users_email_once ON users (lower(email)) WHERE email_verified;
 CREATE UNIQUE INDEX IF NOT EXISTS users_google_once ON users (google_sub);
@@ -241,6 +244,8 @@ function createStore({ query, exec, close, kind }) {
     dropEmailClaims(email, exceptId) {
       return query('UPDATE users SET email = NULL WHERE lower(email) = lower($1) AND NOT email_verified AND id <> $2', [email, exceptId]);
     },
+    /** Nobody with this address waits for a new password any more. */
+    endReset(email) { return query('UPDATE users SET reset_email = NULL WHERE reset_email = lower($1)', [email]); },
     savePreferences(id, preferences) {
       return one('UPDATE users SET preferences = preferences || $2::jsonb WHERE id = $1 RETURNING preferences', [id, JSON.stringify(preferences)]);
     },
@@ -268,7 +273,7 @@ function createStore({ query, exec, close, kind }) {
         UPDATE game_players SET username = 'Deleted player' WHERE user_id = ${me};
         UPDATE match_players SET username = 'Deleted player' WHERE user_id = ${me};
         UPDATE users SET username = '#' || id, password_hash = NULL, saved_config = NULL, email = NULL, email_verified = false,
-          full_name = NULL, photo = NULL, google_sub = NULL, last_login = NULL, preferences = '{}', session = session + 1, deleted_at = now()
+          full_name = NULL, photo = NULL, google_sub = NULL, last_login = NULL, reset_email = NULL, confirm_email = NULL, password_at = NULL, preferences = '{}', session = session + 1, deleted_at = now()
           WHERE id = ${me};
         DELETE FROM games g WHERE EXISTS (SELECT 1 FROM game_players p WHERE p.game_id = g.id AND p.user_id = ${me})
           AND NOT EXISTS (SELECT 1 FROM game_players p JOIN users u ON u.id = p.user_id WHERE p.game_id = g.id AND u.deleted_at IS NULL);

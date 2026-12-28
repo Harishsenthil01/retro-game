@@ -384,6 +384,8 @@ Both work as soon as the server has the settings for them; the app doesn't have 
 
 ### Switch on the emails (Firebase)
 
+**Steps 1, 2 and 4 were done on 28 December 2026** in the project *Retro Game* (`retro-game-519109`), without Analytics. Step 3 was refused: Firebase doesn't let this project change its links or texts (`EMAIL_TEMPLATE_UPDATE_NOT_ALLOWED`). So the links open Firebase's own page, and the server is made for both ways. If Firebase allows it one day, do step 3: nothing else has to change.
+
 *Forgot password?* and the confirmation of an email address are sent by **Firebase Authentication**, on its free plan: [150 password emails and 1,000 confirmations a day](https://firebase.google.com/docs/auth/limits). No card is asked for.
 
 1. In the [Firebase console](https://console.firebase.google.com), signed in with the account that should own this, create a project, for example *Retro Game*. Analytics isn't needed.
@@ -399,9 +401,11 @@ Both work as soon as the server has the settings for them; the app doesn't have 
 
 Tell people to look in the spam folder the first time: the emails come from an address of Firebase's. One of your own domain can be set in the same *Templates* page.
 
-**What happens:** the player types their email, gets a link, and types the new password twice on the page behind it. Then the app opens at the sign-in with their name filled in. The link works once and only for a short time. The answer is the same whether an account exists or not. One email a minute, five in ten minutes for an address, ten for a connection.
+**What happens:** the player types their email and gets a link. On Firebase's page behind it they type the new password, and then sign in with it in the app. With that first sign-in our server takes the password over, gives the entry at Firebase one of its own again, and signs out every other phone (`renewed` in `server/src/auth.js`). With step 3 done, the page is ours: the new password is typed twice, and the app opens at the sign-in with the name filled in. The link works once and only for a short time. The answer is the same whether an account exists or not. One email a minute, five in ten minutes for an address, ten for a connection.
 
-**What Firebase gets:** the email address, when its first email is due, and nothing else. **Passwords stay on this server,** as bcrypt hashes. Firebase makes and checks the secret in the link, so none is kept here (`server/src/firebase.js`).
+**What Firebase gets:** the email address, when its first email is due, and a new password that is typed on its page, until the next sign-in. While a link is out, a password that is wrong here is also tried there. **Otherwise passwords stay on this server,** as bcrypt hashes. Firebase makes and checks the secret in the link, so none is kept here (`server/src/firebase.js`).
+
+**Its key is public,** so a stranger could make an entry for somebody's address at Firebase. That gets them nowhere: a link only goes out if the entry has the password only our server can work out, and a new password only counts while such a link is out.
 
 **To try it without a project,** Firebase's own test tool prints the links instead of sending them (it needs Java):
 
@@ -575,7 +579,7 @@ The 14 fonts the games had of their own are gone: `mobile/src/lib/type.js` is th
 - **The server decides everything.** It holds the only copy of the cards and sheets, checks every move (whose turn, which phase, a legal choice, the same move sent twice), and works out the results. Each player is sent their own view, without anybody's hidden cards or numbers.
 - **One change at a time.** Every action in a room runs through a single queue, so two taps at once, or a tap and the clock, can't race.
 - **Accounts.** Passwords are stored only as bcrypt hashes on the server, never on the phone. The sign-in token lives in the phone's secure keystore. Signing out wipes it, together with the phone's copy of that account's data.
-- **A forgotten password.** The link in the email is made by Firebase and works once. Setting the new password signs out every other phone.
+- **A forgotten password.** The link in the email is made by Firebase and works once. The new password signs out every other phone.
 - **Google.** The app never sees a Google password. Google's answer is checked on the server: its signature against Google's own keys, that it was made for this app, that it is fresh, that it answers a question this server asked, and that Google has verified the email. Each answer works once.
 - **Pass & Play and the computers** use the same rules on the phone, as copies of the server's files. A test fails if the two ever differ. A computer gets the view of its own seat and nothing else.
 - **Invitations.** A link holds no room code: it is sealed with the server's key (AES-GCM), can't be made up or changed, and is checked again when somebody comes in: still open, a free seat, not blocked, not removed by the host. Player numbers are made from the account's id in a way that can't be counted through.
@@ -641,7 +645,7 @@ The full recipe, with everything a new game must keep and what it must have of i
 npm test
 ```
 
-856 tests: friends and invitations in every game, the rules of all five games (thousands of random matches: no card ever lost or doubled, every Bingo sheet right after every call, one penalty card for every round), real games over live connections, privacy of cards and sheets, turn order and double taps, timeouts, ties, reconnecting, restoring rooms after a restart, deleted accounts and database failures, the fixed 200 cards, the places on the table for every screen and number of players, Pass & Play with the phone's real database code, whole matches against one to nine computers on every level, Google sign-in and the links for a new password (with stand-ins for Google and Firebase), the matches of earlier versions added up exactly once, players who disappear in every possible way, the cricketers and their figures, card sets of your own, the contrast of all card colours, whole matches of all five games under the eyes of a referee, deleting an account, the voice line with its iPhone part, and the three languages. Set `TEST_DATABASE_URL` to run the multiplayer tests against an external PostgreSQL server, and `FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099` to run `server/test/sign-in.test.js` against Firebase's own test tool.
+859 tests: friends and invitations in every game, the rules of all five games (thousands of random matches: no card ever lost or doubled, every Bingo sheet right after every call, one penalty card for every round), real games over live connections, privacy of cards and sheets, turn order and double taps, timeouts, ties, reconnecting, restoring rooms after a restart, deleted accounts and database failures, the fixed 200 cards, the places on the table for every screen and number of players, Pass & Play with the phone's real database code, whole matches against one to nine computers on every level, Google sign-in and the links for a new password (with stand-ins for Google and Firebase), the matches of earlier versions added up exactly once, players who disappear in every possible way, the cricketers and their figures, card sets of your own, the contrast of all card colours, whole matches of all five games under the eyes of a referee, deleting an account, the voice line with its iPhone part, and the three languages. Set `TEST_DATABASE_URL` to run the multiplayer tests against an external PostgreSQL server, and `FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099` to run `server/test/sign-in.test.js` against Firebase's own test tool.
 
 **A referee for every game.** All five games are also played under the eyes of a referee that shares no code with the game. It knows the rules as they are written for the players, works out every move by itself and compares it with what every phone was told. The results of the last full test are in [docs/testing](docs/testing), one report for each game:
 

@@ -296,6 +296,100 @@ test('a link for a new password: what else can happen to it', async () => {
   assert.equal((await post('/auth/forgot', { email: 'linked' })).body.error, 'That doesn’t look like an email address.');
 });
 
+// Firebase doesn't let every project lead its links to our page. Then they open Firebase's own, and we hear nothing of it.
+const until = async (ok, what) => { for (let i = 0; i < 100; i++) { if (await ok()) return; await new Promise((r) => setTimeout(r, 30)); } assert.fail(what); };
+
+test('a new password typed on Firebase’s own page: the next sign-in brings it, and every other phone is out', async () => {
+  const mail = 'elsewhere.page@example.com';
+  const mine = await register('pager', { email: mail });
+  const login = (password, username = 'pager') => post('/auth/login', { username, password });
+  const ask = async () => { app.auth.forgetPause(mail); await post('/auth/forgot', { email: mail }); const m = await mailTo(mail); await until(async () => (await app.store.getUser(mine.user.id)).reset_email === mail, 'the link is noted'); return m; };
+  const { code } = await ask();
+  assert.equal((await login('notmine99')).status, 401, 'a wrong password stays wrong while the link is out');
+  assert.equal((await login('secret123')).status, 200, 'and the old one works until there is a new one');
+  assert.ok(!(await firebase.ask('resetPassword', { oobCode: code, newPassword: 'fromthepage1' })).error);
+  assert.equal((await login('notmine99')).status, 401);
+  const socket = connect(base, { auth: { token: mine.token }, transports: ['websocket'], forceNew: true, reconnection: false });
+  await new Promise((r) => socket.on('connect', r));
+  const dropped = new Promise((r) => socket.on('disconnect', r));
+  const back = await login('fromthepage1');
+  assert.deepEqual([back.status, back.body.user.username, back.body.user.emailVerified, back.body.renewed], [200, 'pager', true, undefined]);
+  await dropped;
+  assert.equal((await api('/me', { token: mine.token })).status, 401, 'the old sign-in is over');
+  assert.equal((await api('/me', { token: back.body.token })).status, 200);
+  assert.equal((await login('secret123')).status, 401, 'the old password as well');
+  assert.equal((await login('fromthepage1', mail)).status, 200, 'from now on it is our own password');
+  assert.ok((await firebase.ask('signInWithPassword', { email: mail, password: 'fromthepage1' })).error, 'and Firebase doesn’t keep it');
+
+  // Again, twice without signing in between: the second link still goes out, and the last password counts.
+  await firebase.ask('resetPassword', { oobCode: (await ask()).code, newPassword: 'fromthepage2' });
+  const next = await ask();
+  assert.ok(next, 'although the entry has a password of theirs just now');
+  await new Promise((r) => setTimeout(r, 5));
+  await firebase.ask('resetPassword', { oobCode: next.code, newPassword: 'fromthepage3' });
+  assert.equal((await login('fromthepage2')).status, 401);
+
+  // Changed in the settings meanwhile: what was typed on Firebase's page before is out of date.
+  await new Promise((r) => setTimeout(r, 5));
+  const now = await login('fromthepage1');
+  assert.equal((await api('/me/password', { method: 'PUT', body: { current: 'fromthepage1', password: 'settings123' }, token: now.body.token })).status, 200);
+  assert.equal((await login('fromthepage3')).status, 401);
+  assert.equal((await login('settings123')).status, 200);
+});
+
+test('Firebase’s key is public: a stranger can’t get into an account with it', async () => {
+  // An entry of their own for somebody's address, made before we have one there.
+  const mail = 'taken.first@example.com';
+  const { user } = await register('victim');
+  await app.store.updateUser(user.id, { email: mail });
+  assert.ok(!(await firebase.ask('signUp', { email: mail, password: 'stranger1' })).error);
+  assert.equal((await post('/auth/login', { username: 'victim', password: 'stranger1' })).status, 401, 'nothing is out');
+  await post('/auth/forgot', { email: mail });
+  assert.equal(await mailTo(mail, 'resetPassword', 250), null, 'that entry isn’t ours, so nothing goes out');
+  assert.equal((await app.store.getUser(user.id)).reset_email, null);
+  assert.equal((await post('/auth/login', { username: 'victim', password: 'stranger1' })).status, 401);
+  assert.equal((await post('/auth/login', { username: mail, password: 'stranger1' })).status, 401);
+  assert.equal((await post('/auth/login', { username: 'victim', password: 'secret123' })).status, 200, 'the owner isn’t bothered');
+
+  // Two accounts with one address: the name says which one is meant.
+  const [one, two] = [await register('shares_a', { email: 'shared@example.com' }), await register('shares_b', { email: 'shared@example.com' })];
+  app.auth.forgetPause('shared@example.com');
+  await post('/auth/forgot', { email: 'shared@example.com' });
+  const { code } = await mailTo('shared@example.com');
+  await until(async () => (await app.store.getUser(two.user.id)).reset_email, 'the link is noted for both');
+  await firebase.ask('resetPassword', { oobCode: code, newPassword: 'sharednew1' });
+  assert.equal((await post('/auth/login', { username: 'shared@example.com', password: 'sharednew1' })).status, 409);
+  const b = await post('/auth/login', { username: 'shares_b', password: 'sharednew1' });
+  assert.deepEqual([b.status, b.body.user.emailVerified], [200, false], 'the address stays with both');
+  assert.equal((await post('/auth/login', { username: 'shares_a', password: 'sharednew1' })).status, 401, 'one link, one account');
+  assert.equal((await post('/auth/login', { username: 'shares_a', password: 'secret123' })).status, 200);
+  assert.ok(one);
+});
+
+test('an address that is proved on Firebase’s own page: the account knows it the next time the app looks', async () => {
+  const mail = 'looked.after@example.com';
+  const mine = await register('looked_after', { email: mail });
+  const { code } = await mailTo(mail, 'verifyEmail');
+  const verified = async (token) => (await api('/me', { token })).body.user.emailVerified;
+  assert.equal(await verified(mine.token), false);
+  assert.ok(!(await firebase.ask('update', { oobCode: code })).error);
+  await until(() => verified(mine.token), 'the address counts as proved');
+
+  // It moves on to another account. That one has to prove it again: the click from before doesn't count for it.
+  await post('/me/email', { email: 'moved.on@example.com' }, { token: mine.token });
+  app.auth.forgetPause(mail);
+  const other = await register('moved_in', { email: mail });
+  assert.equal(other.verifySent, true);
+  await new Promise((r) => setTimeout(r, 2600));
+  assert.equal(await verified(other.token), false);
+
+  // Named by two: nobody gets it by a click that could have been meant for the other.
+  const twin = await register('moved_twin', { email: mail });
+  await firebase.ask('update', { oobCode: (await mailTo(mail, 'verifyEmail')).code });
+  await new Promise((r) => setTimeout(r, 2600));
+  assert.deepEqual([await verified(other.token), await verified(twin.token)], [false, false]);
+});
+
 test('Firebase is down for a moment: the next try isn’t held up', { skip: !firebase.break }, async () => {
   const user = await register('unlucky', { email: 'broken@example.com' });
   app.auth.forgetPause('broken@example.com');
