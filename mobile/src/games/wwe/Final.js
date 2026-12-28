@@ -10,6 +10,7 @@ import { ordinal } from '../../lib/format';
 import { reducedMotion } from '../../lib/motion';
 import DashboardButton, { Dots } from '../../platform/DashboardButton';
 import { listNames } from '../../platform/language';
+import { PlayedWith } from '../../platform/social/InRoom';
 import { useToast } from '../../state/toast';
 import Belt from './Belt';
 import { MiniCard, fit } from './Card';
@@ -126,6 +127,7 @@ export default function Final({ table }) {
             </View>
           ))}
         </Panel>
+        <PlayedWith {...table} />
       </Page>
     </View>
   );

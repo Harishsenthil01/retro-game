@@ -47,3 +47,8 @@ credentials/
 
 # what Gradle builds in our own modules
 /modules/*/android/build/
+
+# the settings of your own Firebase project (README, Friends)
+google-services.json
+GoogleService-Info.plist
+*firebase-adminsdk*.json

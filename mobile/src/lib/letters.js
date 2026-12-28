@@ -21,7 +21,7 @@ import { Poppins_800ExtraBold } from '@expo-google-fonts/poppins/800ExtraBold';
 const OUTFIT = { Outfit_600SemiBold, Outfit_700Bold, Outfit_800ExtraBold, Outfit_900Black };
 /** Text fields can't be made smaller by Text.js, so the names for narrow places (type.js, `tight`) exist for them too. */
 const TIGHT = Object.fromEntries(Object.entries(OUTFIT).flatMap(([name, file]) => [[`${name}_S`, file], [`${name}_M`, file]]));
-export const LATIN = { ...OUTFIT, ...TIGHT, NunitoSans_500Medium, NunitoSans_600SemiBold, NunitoSans_700Bold, NunitoSans_800ExtraBold };
+const LATIN = { ...OUTFIT, NunitoSans_500Medium, NunitoSans_600SemiBold, NunitoSans_700Bold, NunitoSans_800ExtraBold };
 
 /** What stands in for it in Tamil and Hindi: see script.js. */
 const MORE = {
@@ -29,7 +29,12 @@ const MORE = {
   hi: { Poppins_500Medium, Poppins_600SemiBold, Poppins_700Bold, Poppins_800ExtraBold },
 };
 const loaded = {};
-const once = (key, fonts) => (loaded[key] ??= Font.loadAsync(fonts));
+/**
+ * Never the same file under two names at once: on a phone every name copies the file again (expo-asset), and if one copy
+ * empties it while Android is reading it for another name, the app closes on its first start. So the files come first, and
+ * the further names when they are there.
+ */
+const once = (key, fonts, names) => (loaded[key] ??= Font.loadAsync(fonts).then(() => names && Font.loadAsync(names)));
 
 /** Gets the letters of a language ready. They come with the app, so this takes a moment and no internet. */
-export const loadLetters = (language) => Promise.all([once('all', LATIN), MORE[language] && once(language, MORE[language])]);
+export const loadLetters = (language) => Promise.all([once('all', LATIN, TIGHT), MORE[language] && once(language, MORE[language])]);

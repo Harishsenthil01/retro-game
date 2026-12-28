@@ -76,7 +76,7 @@ async function online(g, p) {
   return p;
 }
 async function person(g) {
-  const res = await fetch(`${base}/api/auth/register`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': `10.3.${++serial % 250}.${Math.floor(Math.random() * 250)}` }, body: JSON.stringify({ username: `a${serial}_${Math.random().toString(36).slice(2, 8)}`, password: 'secret123' }) }).then((r) => r.json());
+  const res = await fetch(`${base}/api/auth/register`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': `10.3.${++serial % 250}.${Math.floor(Math.random() * 250)}` }, body: JSON.stringify({ username: `a${serial}_${Math.random().toString(36).slice(2, 8)}`, password: 'secret123', email: 'player@example.com' }) }).then((r) => r.json());
   return online(g, { id: res.user.id, name: res.user.username, token: res.token });
 }
 async function lobby(g, n) {

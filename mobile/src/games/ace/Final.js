@@ -7,6 +7,7 @@ import { Avatar, Btn, Page, Panel, Row, T } from '../../kit';
 import { MicButton, SoundButton, TalkBadge } from '../../kit/Voice';
 import { fail, win } from '../../lib/haptics';
 import { reducedMotion } from '../../lib/motion';
+import { PlayedWith } from '../../platform/social/InRoom';
 import { useToast } from '../../state/toast';
 import DashboardButton, { Dots } from '../../platform/DashboardButton';
 import { tr } from '../../platform/language';
@@ -127,6 +128,7 @@ export default function Final({ table }) {
 
         {log.length > 0 && <Panel style={{ gap: 2 }}><T v="h2">{tr('ace.final.rounds', { n: log.length })}</T><Rounds log={log} name={name} /></Panel>}
         {most > best && <T v="small" style={{ textAlign: 'center' }}>{tr('ace.final.most', { names: listNames(result.standings.filter((r) => r.penalties === most).map((r) => name(r.userId))), n: most })}</T>}
+        <PlayedWith {...table} />
       </Page>
     </View>
   );

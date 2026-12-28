@@ -120,7 +120,7 @@ async function api(url, { token, body } = {}) {
 export async function friend(username, onState) {
   if (!/\/\/(127\.0\.0\.1|localhost)[:/]/.test(`${SERVER}/`)) throw new Error('No made-up people on a real server.');
   const { io } = createRequire(path.join(ROOT, 'server/package.json'))('socket.io-client');
-  const me = { username, password: 'secret123' };
+  const me = { username, password: 'secret123', email: `${username}@example.com` };
   let r = await api('/auth/login', { body: me });
   if (!r.token) r = await api('/auth/register', { body: me });
   if (!r.token) throw new Error(r.error);

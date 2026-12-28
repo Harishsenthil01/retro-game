@@ -30,7 +30,7 @@ const until = async (fn, what = 'condition', ms = 6000) => {
   }
 };
 async function player(name) {
-  const { body } = await api('/auth/register', { method: 'POST', body: { username: name, password: 'secret123' } });
+  const { body } = await api('/auth/register', { method: 'POST', body: { username: name, password: 'secret123', email: 'player@example.com' } });
   const socket = connect(base, { auth: { token: body.token }, transports: ['websocket'], forceNew: true, reconnectionDelay: 20 });
   const p = { name, id: body.user.id, token: body.token, socket, state: null, refused: null };
   socket.on('room:state', (s) => { p.state = s; });

@@ -17,6 +17,8 @@ import { DeleteSheet, EmailSheet, PasswordSheet } from '../../platform/auth/Shee
 import { googleHere } from '../../platform/auth/GoogleAuthService';
 import { LEVELS, SPEEDS } from '../../platform/computer/AIDifficultyManager';
 import { setPref, usePrefs } from '../../platform/settings/preferences';
+import { Blocked } from '../../platform/social/People';
+import { useSocial } from '../../state/social';
 
 /** One page of settings for every game: who you are, the language, how you sign in, what you hear, and the computers. */
 export default function SettingsPage() {
@@ -62,6 +64,7 @@ function Settings() {
         <Choice label={tr('account.speed')} options={SPEEDS.map((v) => v.id)} name={(id) => tr(`account.speed.${id}`)} value={chosen.speed} onChange={(id) => setPref('speed', id)} />
       </Section>
 
+      <Friends />
       <Help />
       <Btn title={tr('account.signOut')} icon={LogOut} variant="danger" onPress={() => setLeaving(true)} />
       <SignOutSheet open={leaving} onClose={() => setLeaving(false)} />
@@ -78,6 +81,41 @@ function Section({ title, text, children }) {
       </View>
       {children}
     </Panel>
+  );
+}
+
+/** Who may ask, who may invite, and what friends see. The server keeps to it, whatever an app says. */
+function Friends() {
+  const k = useKit();
+  const { state, privacy } = useSocial();
+  if (!state) return null;
+  const now = state.me.privacy;
+  const lines = [
+    ['invites', now.invites !== 'none', (on) => privacy({ invites: on ? 'friends' : 'none' })],
+    ['online', now.online, (on) => privacy({ online: on })],
+    ['seen', now.seen, (on) => privacy({ seen: on })],
+  ];
+  return (
+    <Section title={tr('social.privacy')}>
+      <Choice label={tr('social.privacy.asks')} options={['all', 'played', 'none']} name={(id) => tr(`social.privacy.asks.${id}`)} value={now.asks} onChange={(asks) => privacy({ asks })} />
+      <View>
+        {lines.map(([what, on, change]) => (
+          <View key={what} style={[s.line, { borderTopWidth: 1, borderTopColor: k.c.line }]}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <T v="bold">{tr(`social.privacy.${what}`)}</T>
+              <T v="small">{tr(`social.privacy.${what}.text`)}</T>
+            </View>
+            <Toggle value={on} onChange={change} label={tr(`social.privacy.${what}`)} />
+          </View>
+        ))}
+      </View>
+      {state.blocked.length > 0 && (
+        <View>
+          <T v="bold">{tr('social.privacy.blocked')}</T>
+          {state.blocked.map((p, i) => <Blocked key={p.id} who={p} first={i === 0} />)}
+        </View>
+      )}
+    </Section>
   );
 }
 

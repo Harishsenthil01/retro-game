@@ -10,10 +10,14 @@ import PRIVACY from './privacy.js';
  *                        that is confirmed; and then back to the app
  *   /privacy             what the app keeps       } Google Play and the App Store ask for these two; their
  *   /delete-account      goodbye without the app  } addresses go into the store listings
+ *   /i/…                 an invitation into a room, for whoever doesn't have the app (with the app, the phone opens that)
+ *   /get/…               somebody recommends the app
+ *   /.well-known/…       tells Android and iPhones that links to this server belong to the app
  *
- * CONTACT_EMAIL is the address people can write to.
+ * CONTACT_EMAIL is the address people can write to. PLAY_STORE_URL, APP_STORE_URL and APK_URL say where the app is to be had;
+ * APPLE_TEAM_ID is needed for iPhones to open links in the app.
  */
-const UPDATED = '25 December 2026';
+const UPDATED = '28 December 2026';
 const LOGO = fileURLToPath(new URL('./wordmark.png', import.meta.url)); // a copy of mobile/assets/logo/wordmark.png
 const safe = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
@@ -148,15 +152,28 @@ const ACTION = `${SHARED}
   });
   start();`;
 
-export function pages({ contact = process.env.CONTACT_EMAIL } = {}) {
+/** Shows the buttons that are right for this phone. */
+const PHONE = `
+  const phone = /android/i.test(navigator.userAgent) ? 'android' : /iphone|ipad|ipod/i.test(navigator.userAgent) ? 'ios' : 'other';
+  for (const a of document.querySelectorAll('[data-for]')) a.hidden = a.dataset.for !== phone && !(a.dataset.for === 'other' && phone === 'ios') && !(phone === 'other' && !a.getAttribute('href').startsWith('intent:'));`;
+
+/** Signed with this key, the app is ours: the fingerprint of its certificate, which every APK shows openly. */
+const ANDROID = { package_name: 'com.rajarani.game', sha256_cert_fingerprints: (process.env.ANDROID_CERTS || '6A:50:1D:44:CC:F2:CC:FB:53:95:C1:6C:39:E4:43:E4:A4:03:B6:22:C1:DF:02:FC:47:8C:8E:CB:AF:02:03:BB').split(',') };
+const GAME = { 'raja-rani': 'Raja Rani', wwe: 'WWE Cards', bingo: 'Paper Bingo', ace: 'Ace in Cards', cricket: 'Cricket Cards' };
+
+/**
+ * lookAt (token) → what an invitation leads to (social/index.js)
+ * get      where the app is to be had: { play, apple, apk }
+ */
+export function pages({ contact = process.env.CONTACT_EMAIL, lookAt = async () => ({ state: 'bad' }), get = { play: process.env.PLAY_STORE_URL, apple: process.env.APP_STORE_URL, apk: process.env.APK_URL }, team = process.env.APPLE_TEAM_ID } = {}) {
   const write = contact ? `<p>Questions? Write to <a href="mailto:${safe(contact)}">${safe(contact)}</a>.</p>` : '';
-  const show = (title, body, { script, small, store } = {}) => (req, res) => {
+  const show = (title, body, { script, small, store, status = 200 } = {}) => (req, res) => {
     const nonce = crypto.randomBytes(16).toString('base64');
     res.set({
       'Content-Security-Policy': `default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}'; connect-src 'self'; img-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'`,
       'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': store ?? 'no-cache',
     });
-    res.type('html').send(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title} · Retro Game</title><style>${STYLE}</style></head><body><main${small ? ' class="small"' : ''}><img class="logo" src="/wordmark.png" width="195" height="36" alt="Retro Game">${small ? '' : `<h1>${title}</h1>`}${body}</main>${script ? `<script nonce="${nonce}">${script}</script>` : ''}</body></html>`);
+    res.status(status).type('html').send(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title} · Retro Game</title><style>${STYLE}</style></head><body><main${small ? ' class="small"' : ''}><img class="logo" src="/wordmark.png" width="195" height="36" alt="Retro Game">${small ? '' : `<h1>${title}</h1>`}${body}</main>${script ? `<script nonce="${nonce}">${script}</script>` : ''}</body></html>`);
   };
   const en = (key) => safe(PRIVACY[key][0]);
   const parts = Object.keys(PRIVACY).filter((k) => k.endsWith('.title')).map((k) => k.slice(0, -6));
@@ -204,6 +221,32 @@ export function pages({ contact = process.env.CONTACT_EMAIL } = {}) {
       <p>Please check your internet and try again.</p>
       <button type="button" class="go" id="again">Try again</button>
     </section></div>`, { script: ACTION, small: true, store: 'no-store' }));
+  router.get('/.well-known/assetlinks.json', (req, res) => res.json([{ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', ...ANDROID } }]));
+  router.get('/.well-known/apple-app-site-association', (req, res) => res.json({ applinks: { details: team ? [{ appIDs: [`${team}.com.rajarani.game`], components: [{ '/': '/i/*' }, { '/': '/get/*' }] }] : [] } }));
+
+  /** The way to the app. From Google Play the invitation comes along (install referrer), so it opens after installing. */
+  const ways = (path) => {
+    const play = get.play && `${get.play}${get.play.includes('?') ? '&' : '?'}referrer=${encodeURIComponent(`invite=${path}`)}`;
+    return `${play ? `<a class="go" data-for="android" href="${safe(play)}">Get it on Google Play</a>` : get.apk ? `<a class="go" data-for="android" href="${safe(get.apk)}">Download for Android</a>` : ''}${get.apple ? `<a class="go" data-for="ios" href="${safe(get.apple)}">Download on the App Store</a>` : ''}`
+      || '<p class="soft">Ask your friend to send you the app as well.</p>';
+  };
+  // An Android phone opens the app through this kind of address, also when its browser doesn't know that the link belongs to it.
+  const inApp = (path) => `<a class="go" data-for="android" href="intent://${path.slice(1)}#Intent;scheme=rajarani;package=com.rajarani.game;end">Open Retro Game</a><a class="go" data-for="other" href="rajarani://${path.slice(1)}">Open Retro Game</a>`;
+  const invited = (kind) => async (req, res) => {
+    const path = `/${kind}/${req.params.token}`;
+    const it = await lookAt(req.params.token).catch(() => ({ state: 'bad' }));
+    const who = it.who ? `<b>${safe(it.who.username)}</b>` : 'A friend';
+    const fine = it.state === 'open' && (it.kind === 'room') === (kind === 'i');
+    const why = { full: 'The room is full just now.', playing: 'They have started already. You can join when the match ends.', gone: 'That room is closed.', over: 'This invitation has run out.' }[it.state];
+    const body = kind === 'i'
+      ? `<h1>${fine || why ? `${who} wants to play ${safe(GAME[it.game] ?? 'a game')} with you` : 'This invitation doesn’t work'}</h1>
+         ${fine ? `<p class="soft">${it.room.players} of ${it.room.max} players are in the room.</p>${inApp(path)}` : `<p class="soft">${why ?? 'Ask your friend for a new one.'}</p>${why ? inApp('/hub') : ''}`}`
+      : `<h1>${fine ? `${who} plays Retro Game. Come and join in!` : 'Retro Game'}</h1><p class="soft">Raja Rani, WWE Cards, Paper Bingo, Ace in Cards and Cricket Cards: five games to play together, with voices.</p>`;
+    const have = kind === 'i' ? '<h2>You don’t have the app yet?</h2><p class="soft">Install it, then tap your friend’s link once more: it opens the room by itself.</p>' : '';
+    show(kind === 'i' ? 'Invitation' : 'Retro Game', `<div class="card" id="invite">${body}${have}${ways(path)}</div>`, { script: PHONE, small: true, store: 'no-store', status: fine || why ? 200 : 404 })(req, res);
+  };
+  router.get('/i/:token', invited('i'));
+  router.get('/get/:token', invited('get'));
   router.get('/privacy', show(en('title'), `
     <p class="soft">${en('sub')}. Last changed on ${UPDATED}.</p>
     ${parts.map((p) => `<h2>${en(`${p}.title`)}</h2><p>${en(`${p}.text`)}</p>`).join('')}

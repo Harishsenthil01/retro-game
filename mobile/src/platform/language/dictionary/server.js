@@ -22,6 +22,29 @@ export default {
   'user.nameTaken': ['That name is taken.', 'அந்தப் பெயரை வேறொருவர் வைத்திருக்கிறார்.', 'वह नाम लिया जा चुका है।'],
   'user.gone': ['This account no longer exists. Please create a new one.', 'இந்தக் கணக்கு இப்போது இல்லை. புதியதை உருவாக்குங்கள்.', 'यह खाता अब नहीं है। नया बनाएँ।'],
 
+  // Friends and invitations
+  'social.player': ['No such player.', 'அப்படி ஒரு வீரர் இல்லை.', 'ऐसा कोई खिलाड़ी नहीं है।'],
+  'social.self': ['That is you.', 'அது நீங்கள்தான்.', 'यह तो आप ही हैं।'],
+  'social.unblock': ['You have blocked this player. Unblock them first.', 'இவரை நீங்கள் தடுத்துள்ளீர்கள். முதலில் தடையை நீக்குங்கள்.', 'आपने इस खिलाड़ी को ब्लॉक किया है। पहले अनब्लॉक करें।'],
+  'social.closed': ['This player doesn’t take friend requests just now.', 'இவர் இப்போது நட்பு கோரிக்கைகளை ஏற்பதில்லை.', 'यह खिलाड़ी अभी दोस्ती के अनुरोध नहीं ले रहा है।'],
+  'social.many': ['You have many open requests already. Wait for some answers first.', 'ஏற்கனவே பல கோரிக்கைகள் காத்திருக்கின்றன. முதலில் சில பதில்களுக்குக் காத்திருங்கள்.', 'आपके कई अनुरोध पहले से बाकी हैं। पहले कुछ जवाबों का इंतज़ार करें।'],
+  'social.request.gone': ['This request is no longer there.', 'இந்தக் கோரிக்கை இப்போது இல்லை.', 'यह अनुरोध अब नहीं है।'],
+  'social.game': ['No such game.', 'அப்படி ஒரு விளையாட்டு இல்லை.', 'ऐसा कोई गेम नहीं है।'],
+  'social.who': ['Choose who you want to play with.', 'யாருடன் ஆட வேண்டும் என்று தேர்ந்தெடுங்கள்.', 'चुनें कि आप किसके साथ खेलना चाहते हैं।'],
+  'social.only': ['You can only invite your friends.', 'உங்கள் நண்பர்களை மட்டுமே அழைக்க முடியும்.', 'आप सिर्फ़ अपने दोस्तों को बुला सकते हैं।'],
+  'social.noInvites': ['{name} doesn’t take invitations just now.', '{name} இப்போது அழைப்புகளை ஏற்பதில்லை.', '{name} अभी निमंत्रण नहीं ले रहे हैं।'],
+  'social.running': ['Your match in this game is still running. Finish it first.', 'இந்த விளையாட்டில் உங்கள் ஆட்டம் இன்னும் நடக்கிறது. முதலில் அதை முடியுங்கள்.', 'इस गेम में आपका मैच अभी चल रहा है। पहले उसे पूरा करें।'],
+  'social.invite.gone': ['This invitation is no longer there.', 'இந்த அழைப்பு இப்போது இல்லை.', 'यह निमंत्रण अब नहीं है।'],
+  'social.invite.back': ['This invitation was taken back.', 'இந்த அழைப்பு திரும்பப் பெறப்பட்டது.', 'यह निमंत्रण वापस ले लिया गया।'],
+  'social.invite.over': ['This invitation has run out.', 'இந்த அழைப்பின் நேரம் முடிந்துவிட்டது.', 'इस निमंत्रण का समय ख़त्म हो गया।'],
+  'social.link.bad': ['This invitation link doesn’t work. Ask for a new one.', 'இந்த அழைப்பு இணைப்பு வேலை செய்யவில்லை. புதியதைக் கேளுங்கள்.', 'यह निमंत्रण लिंक काम नहीं करता। नया माँगें।'],
+  'social.room.closed': ['This room is closed. Start a new one together.', 'இந்த அறை மூடப்பட்டது. சேர்ந்து புதியதைத் தொடங்குங்கள்.', 'यह कमरा बंद हो गया है। साथ मिलकर नया शुरू करें।'],
+  'social.nothing': ['Nothing to change.', 'மாற்ற எதுவும் இல்லை.', 'बदलने को कुछ नहीं है।'],
+  'social.picture': ['That picture doesn’t exist.', 'அந்தப் படம் இல்லை.', 'वह तस्वीर नहीं है।'],
+  'social.notFriends': ['You are not friends.', 'நீங்கள் நண்பர்கள் அல்ல.', 'आप दोस्त नहीं हैं।'],
+  'social.reason': ['Say what is wrong.', 'என்ன தவறு என்று சொல்லுங்கள்.', 'बताएँ कि क्या गलत है।'],
+  'social.phone': ['Not a phone.', 'இது போன் அல்ல.', 'यह फ़ोन नहीं है।'],
+
   // Rooms
   'room.id': ['No room with that ID. Check the code and try again.', 'அந்த எண்ணில் அறை இல்லை. குறியீட்டைப் பார்த்து மீண்டும் முயலுங்கள்.', 'उस ID का कोई कमरा नहीं। कोड देखकर फिर कोशिश करें।'],
   'room.code': ['No room with that code. Check it and try again.', 'அந்தக் குறியீட்டில் அறை இல்லை. சரிபார்த்து மீண்டும் முயலுங்கள்.', 'उस कोड का कोई कमरा नहीं। देखकर फिर कोशिश करें।'],
@@ -124,6 +147,7 @@ export default {
   'phone.taken': ['Another player already has that name.', 'வேறொரு வீரருக்கு அந்தப் பெயர் உள்ளது.', 'दूसरे खिलाड़ी का यही नाम है।'],
 
   // Accounts
+  'user.emailNeeded': ['Please enter your email address too. Without it nobody can help you when you forget your password.', 'உங்கள் மின்னஞ்சலையும் எழுதுங்கள். அது இல்லாமல், கடவுச்சொல் மறந்தால் யாரும் உதவ முடியாது.', 'कृपया अपना ईमेल पता भी लिखें। उसके बिना, पासवर्ड भूलने पर कोई मदद नहीं कर सकता।'],
   'user.email': ['That doesn’t look like an email address.', 'இது மின்னஞ்சல் முகவரி போல இல்லை.', 'यह ईमेल पता नहीं लगता।'],
   'user.emailTaken': ['That email belongs to another account.', 'அந்த மின்னஞ்சல் வேறொரு கணக்கில் உள்ளது.', 'वह ईमेल किसी और खाते में है।'],
   'user.useGoogle': ['This account signs in with Google. Tap “Continue with Google”.', 'இந்தக் கணக்கு Google மூலம் உள்நுழையும். “Google மூலம் தொடரவும்” என்பதைத் தட்டுங்கள்.', 'यह खाता Google से खुलता है। “Google से जारी रखें” दबाएँ।'],

@@ -55,7 +55,7 @@ after(async () => { closeSockets(); await app.close(); console.error = error; })
 let serial = 0;
 async function person(room) {
   const username = `n${(++serial).toString(36)}${Math.random().toString(36).slice(2, 7)}`;
-  const { token, user } = await fetch(`${base}/api/auth/register`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': `10.5.${serial}.1` }, body: JSON.stringify({ username, password: 'secret12' }) }).then((r) => r.json());
+  const { token, user } = await fetch(`${base}/api/auth/register`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': `10.5.${serial}.1` }, body: JSON.stringify({ username, password: 'secret12', email: 'player@example.com' }) }).then((r) => r.json());
   const socket = connect(base, { auth: { token }, transports: ['websocket'], forceNew: true });
   const p = { id: user.id, username, socket, state: null };
   socket.on(`${room}:state`, (s) => { p.state = s; p.told?.(s); });

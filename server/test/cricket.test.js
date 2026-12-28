@@ -25,7 +25,7 @@ const api = async (url, { token, method = 'GET', body, raw, type } = {}) => {
 };
 let serial = 0;
 async function account(name = `c${(++serial).toString(36)}${Math.random().toString(36).slice(2, 7)}`) {
-  const { body } = await api('/auth/register', { method: 'POST', body: { username: name, password: 'secret123' } });
+  const { body } = await api('/auth/register', { method: 'POST', body: { username: name, password: 'secret123', email: 'player@example.com' } });
   return { username: name, id: body.user.id, token: body.token };
 }
 async function online() {

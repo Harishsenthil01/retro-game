@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, Share, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { Copy, Crown, Play, Settings2, Share2, UserMinus, Users } from 'lucide-react-native';
@@ -17,26 +17,30 @@ import { money } from '../../lib/format';
 import { C, F } from '../../lib/theme';
 import { fail, success } from '../../lib/haptics';
 import { MissingTag } from '../../platform/missing/Missing';
+import { Kit } from '../../kit';
+import { PALACE } from '../../games/raja-rani/theme';
+import { Expected, useStart } from '../../platform/social/InRoom';
+import { useSocial } from '../../state/social';
 import { tr } from '../../platform/language';
 
 export default function Lobby({ room }) {
   const { emit, connected } = useRoom();
-  const { meta, server } = useAuth();
+  const { meta } = useAuth();
+  const { shareRoom } = useSocial();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const isHost = room.hostId === room.me;
   const seated = room.players.filter((p) => !p.left);
   const cfg = room.config;
   const enough = seated.length >= 3;
-  const webLink = /^https?:\/\//.test(server) ? `${server}/join/${room.code}` : null;
-  const invite = [tr('raja.lobby.invite', { code: room.code }), webLink && tr('raja.lobby.invite.web', { link: webLink })].filter(Boolean).join('\n');
 
   const copy = async () => {
     await Clipboard.setStringAsync(room.code);
     success();
     toast(tr('raja.lobby.copied', { code: room.code }), 'success');
   };
-  const share = () => Share.share({ message: invite }).catch(() => {});
+  const share = () => shareRoom('raja-rani', room.code);
+  const { check, ask } = useStart('raja-rani', room.code, seated);
   const start = async () => {
     setBusy(true);
     try {
@@ -57,7 +61,7 @@ export default function Lobby({ room }) {
       footer={isHost ? (
         <>
           <T v="small" style={{ textAlign: 'center' }}>{enough ? tr('raja.lobby.enough', { players: tr('common.players', { n: seated.length }) }) : tr('raja.lobby.need', { n: 3 - seated.length })}</T>
-          <Btn title={tr('raja.lobby.start', { players: tr('common.players', { n: seated.length }) })} icon={Play} size="lg" disabled={!enough} loading={busy} onPress={start} />
+          <Btn title={tr('raja.lobby.start', { players: tr('common.players', { n: seated.length }) })} icon={Play} size="lg" disabled={!enough} loading={busy} onPress={check(start)} />
         </>
       ) : (
         <View style={s.waiting}><Text style={s.waitingText}>{tr('raja.lobby.wait', { host: room.players.find((p) => p.userId === room.hostId)?.username ?? tr('common.host.the') })}</Text></View>
@@ -109,6 +113,7 @@ export default function Lobby({ room }) {
             )}
           </View>
         ))}
+        <Kit theme={PALACE}><Expected game="raja-rani" code={room.code} players={seated} me={room.me} free={cfg.maxPlayers - seated.length} /></Kit>
         {Array.from({ length: Math.max(0, cfg.maxPlayers - seated.length) }, (_, i) => (
           <View key={i} style={s.empty}><View style={s.emptyDot} /><T v="small">{tr('raja.lobby.empty')}</T></View>
         ))}
@@ -129,6 +134,7 @@ export default function Lobby({ room }) {
         </View>
         <T v="small" style={{ marginTop: 10 }}>{[tr('common.rounds', { n: cfg.rounds }), tr('raja.lobby.rule', { rule: ruleLabel }), cfg.turnSeconds ? tr('common.turns', { n: cfg.turnSeconds }) : tr('raja.lobby.noTimer'), cfg.allowLateJoin && tr('raja.lobby.late')].filter(Boolean).join(' · ')}</T>
       </Panel>
+      <Kit theme={PALACE}>{ask}</Kit>
     </Page>
   );
 }

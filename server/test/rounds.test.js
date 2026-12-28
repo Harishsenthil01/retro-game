@@ -163,7 +163,7 @@ async function api(url, { token } = {}, body) {
 
 let serial = 0;
 async function person() {
-  const { token, user } = await api('/auth/register', {}, { username: `p${++serial}_${Math.random().toString(36).slice(2, 8)}`, password: 'secret123' });
+  const { token, user } = await api('/auth/register', {}, { username: `p${++serial}_${Math.random().toString(36).slice(2, 8)}`, password: 'secret123', email: 'player@example.com' });
   return { id: user.id, token, phones: new Set(), see: {}, act: null };
 }
 function phone(p) {

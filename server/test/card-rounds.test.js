@@ -47,7 +47,7 @@ after(async () => {
 let serial = 0;
 async function online(game) {
   const username = `r${(++serial).toString(36)}${Math.random().toString(36).slice(2, 7)}`;
-  const res = await fetch(`${base}/api/auth/register`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': `10.9.${serial}.${Math.random() * 255 | 0}` }, body: JSON.stringify({ username, password: 'secret123' }) });
+  const res = await fetch(`${base}/api/auth/register`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': `10.9.${serial}.${Math.random() * 255 | 0}` }, body: JSON.stringify({ username, password: 'secret123', email: 'player@example.com' }) });
   const { token, user } = await res.json();
   const p = { username, id: user.id };
   p.join = () => {

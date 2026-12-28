@@ -6,6 +6,9 @@ import { ArrowDown, Crown, Home, RotateCcw, Settings2, Trophy } from 'lucide-rea
 import Text from '../../lib/Text';
 import { backFrom, useRoom, whereOf } from '../../state/room';
 import { said, tr } from '../../platform/language';
+import { Kit } from '../../kit';
+import { PALACE } from '../../games/raja-rani/theme';
+import { PlayedWith } from '../../platform/social/InRoom';
 import { useToast } from '../../state/toast';
 import Fit from '../../lib/Fit';
 import { api } from '../../lib/api';
@@ -149,6 +152,7 @@ export default function Final({ room }) {
         <T v="h2">{tr('raja.byRound')}</T>
         <Scoreboard history={game.history} players={standings.map((s) => ({ userId: s.userId, username: s.username, left: s.left }))} totals={game.totals} me={room.me} totalRounds={game.roundsPlayed} />
       </View>
+      <Kit theme={PALACE}><PlayedWith players={room.players} me={room.me} solo={room.solo} /></Kit>
     </Page>
   );
 }

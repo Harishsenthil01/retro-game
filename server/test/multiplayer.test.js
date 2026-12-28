@@ -26,7 +26,7 @@ const api = async (path, { token, method = 'GET', body } = {}) => {
 };
 
 async function player(name) {
-  const { body } = await api('/auth/register', { method: 'POST', body: { username: name, password: 'secret123' } });
+  const { body } = await api('/auth/register', { method: 'POST', body: { username: name, password: 'secret123', email: 'player@example.com' } });
   const socket = connect(base, { auth: { token: body.token }, transports: ['websocket'], forceNew: true });
   const p = { name, id: body.user.id, token: body.token, socket, state: null, states: [] };
   socket.on('room:state', (s) => { p.state = s; p.states.push(s); });
@@ -46,10 +46,10 @@ const until = async (fn, ms = 5000) => {
 let players;
 
 test('register / login rules', async () => {
-  assert.equal((await api('/auth/register', { method: 'POST', body: { username: 'a', password: 'secret123' } })).status, 400);
-  assert.equal((await api('/auth/register', { method: 'POST', body: { username: 'valid_name', password: '123' } })).status, 400);
-  assert.equal((await api('/auth/register', { method: 'POST', body: { username: 'valid_name', password: 'secret123' } })).status, 201);
-  assert.equal((await api('/auth/register', { method: 'POST', body: { username: 'VALID_NAME', password: 'secret123' } })).status, 409);
+  assert.equal((await api('/auth/register', { method: 'POST', body: { username: 'a', password: 'secret123', email: 'player@example.com' } })).status, 400);
+  assert.equal((await api('/auth/register', { method: 'POST', body: { username: 'valid_name', password: '123', email: 'player@example.com' } })).status, 400);
+  assert.equal((await api('/auth/register', { method: 'POST', body: { username: 'valid_name', password: 'secret123', email: 'player@example.com' } })).status, 201);
+  assert.equal((await api('/auth/register', { method: 'POST', body: { username: 'VALID_NAME', password: 'secret123', email: 'player@example.com' } })).status, 409);
   assert.equal((await api('/auth/login', { method: 'POST', body: { username: 'valid_name', password: 'nope' } })).status, 401);
   assert.equal((await api('/auth/login', { method: 'POST', body: { username: 'Valid_Name', password: 'secret123' } })).status, 200);
   assert.equal((await api('/me')).status, 401);

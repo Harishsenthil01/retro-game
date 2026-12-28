@@ -29,6 +29,7 @@ import { tap } from '../lib/haptics';
 import { reducedMotion } from '../lib/motion';
 import { Robot, useRobot } from '../platform/computer/Robot';
 import { MissingPill } from '../platform/missing/Missing';
+import Face from '../platform/social/Face';
 import { tr } from '../platform/language';
 
 const KitCtx = createContext(null);
@@ -211,12 +212,13 @@ export function Avatar({ name = '?', size = 40, online, ring, photo, missing }) 
         colors={[`hsl(${hue}, 70%, 60%)`, `hsl(${(hue + 40) % 360}, 65%, 34%)`]}
         start={{ x: 0.2, y: 0 }}
         end={{ x: 0.8, y: 1 }}
-        style={{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center', borderWidth: ring ? Math.max(2, size * 0.055) : 0, borderColor: ring === true ? k.c.accent : ring || 'transparent' }}
+        style={{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center', borderWidth: ring ? Math.max(2, size * 0.055) : 0, borderColor: ring === true ? k.c.accent : ring || 'transparent', overflow: 'hidden' }}
       >
         <Text style={{ color: '#fff', fontFamily: k.f.display, fontSize: size * 0.48, lineHeight: size * 0.6 }}>{name.slice(0, 1).toUpperCase()}</Text>
         {!!photo && <Image source={{ uri: photo }} style={[StyleSheet.absoluteFill, { borderRadius: size / 2 }]} fadeDuration={0} accessible={false} />}
+        <Face name={name} size={size} style={ring && { left: -Math.max(2, size * 0.055), top: -Math.max(2, size * 0.055) }} />
       </LinearGradient>
-      {missing ? <MissingPill missing={missing} size={size} /> : online !== undefined && <View style={[s.dot, { width: size * 0.28, height: size * 0.28, borderRadius: size, backgroundColor: online ? k.c.good : '#7a7c88', borderColor: k.c.bg }]} />}
+      {missing ? <MissingPill missing={missing} size={size} /> : online !== undefined && <View style={[s.dot, { width: Math.min(size * 0.28, 22), height: Math.min(size * 0.28, 22), borderRadius: size, backgroundColor: online ? k.c.good : '#7a7c88', borderColor: k.c.bg }]} />}
     </View>
   );
 }

@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
-import { LogOut, Pencil, Settings } from 'lucide-react-native';
+import { Camera, ChevronRight, LogOut, Pencil, Settings, UsersRound } from 'lucide-react-native';
 import { said, tr, word } from '../../platform/language';
 import { useLanguage } from '../../platform/language/TranslationProvider';
 import Text from '../../lib/Text';
@@ -14,6 +14,8 @@ import { RetroScreen } from '../../platform/Screen';
 import RenameSheet from '../../platform/RenameSheet';
 import SignOutSheet from '../../platform/SignOutSheet';
 import { useCurtain } from '../../platform/Curtain';
+import { showNumber } from '../../platform/social/People';
+import { useSocial } from '../../state/social';
 import { openGame } from '../../platform/open';
 import { GAMES, isOn, nameOf } from '../../games/registry';
 
@@ -27,6 +29,7 @@ function Profile() {
   const k = useKit();
   const { user, meta, offline } = useAuth();
   const curtain = useCurtain();
+  const social = useSocial().state;
   const [stats, setStats] = useState(null);
   const [error, setError] = useState('');
   const [editing, setEditing] = useState(false);
@@ -41,13 +44,30 @@ function Profile() {
   return (
     <Page header={<Header title={tr('account.profile.title')} right={<IconBtn icon={Settings} label={tr('account.settings')} onPress={() => router.push('/settings')} />} />}>
       <View style={{ alignItems: 'center', gap: 8, paddingVertical: 8 }}>
-        <Avatar name={user.username} photo={user.photo} size={88} ring />
+        <Pressable onPress={() => router.push('/picture')} disabled={!social} accessibilityRole="button" accessibilityLabel={tr('social.picture.change')} hitSlop={6}>
+          <Avatar name={user.username} photo={user.photo} size={104} ring />
+          {!!social && <View style={[s.change, { backgroundColor: k.c.accent, borderColor: k.c.bg }]}><Camera size={16} color={k.c.accentInk} strokeWidth={2.4} /></View>}
+        </Pressable>
         <Pressable onPress={() => setEditing(true)} style={s.name} accessibilityRole="button" accessibilityLabel={tr('account.rename.title')} hitSlop={8}>
           <Fit style={{ fontFamily: k.f.uiX, fontSize: 25, color: k.c.text, flexShrink: 1 }} min={0.5}>{user.username}</Fit>
           <Pencil size={17} color={k.c.accent} />
         </Pressable>
         {!!user.createdAt && <T v="small">{tr('account.since', { date: shortDate(user.createdAt) })}</T>}
       </View>
+      {!!social && (
+        <Pressable onPress={() => router.push('/people')} accessibilityRole="button" style={({ pressed }) => pressed && { opacity: 0.8 }}>
+          <Panel>
+            <Row gap={12}>
+              <UsersRound size={22} color={k.c.accent} strokeWidth={2.3} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <T v="h2">{`${tr('social.title')} · ${social.friends.length}`}</T>
+                <T v="small">{tr('social.number', { n: showNumber(social.me.number) })}</T>
+              </View>
+              <ChevronRight size={20} color={k.c.muted} />
+            </Row>
+          </Panel>
+        </Pressable>
+      )}
       {!!error && !stats && <T v="muted" style={{ textAlign: 'center' }}>{error}</T>}
 
       {GAMES.filter((g) => stats?.[g.id]).map((g) => {
@@ -90,6 +110,7 @@ function Profile() {
 }
 
 const s = StyleSheet.create({
+  change: { position: 'absolute', right: -2, bottom: 2, width: 34, height: 34, borderRadius: 17, borderWidth: 3, alignItems: 'center', justifyContent: 'center' },
   name: { flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: '90%' },
   big: { flexDirection: 'row', borderRadius: 14, paddingVertical: 12 },
   stat: { flex: 1, alignItems: 'center' },

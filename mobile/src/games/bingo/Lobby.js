@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, Share, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { Check, CircleHelp, Copy, Crown, LogOut, Play, Share2, SlidersHorizontal, UserMinus, UserPlus } from 'lucide-react-native';
@@ -17,6 +17,8 @@ import { useRoomSheet } from './fillIn';
 import { ruleLabels } from './labels';
 import { useBingo } from './state';
 import { INK, NOTE, PAPER } from './theme';
+import { Expected, useStart } from '../../platform/social/InRoom';
+import { useSocial } from '../../state/social';
 import { MissingTag } from '../../platform/missing/Missing';
 import { tr } from '../../platform/language';
 
@@ -69,7 +71,9 @@ export default function Lobby({ table }) {
     saveRules(next);
     run('bingo:config', { config: next });
   };
-  const share = () => Share.share({ message: tr('common.share', { game: tr('common.game.bingo'), code }) }).catch(() => {});
+  const { shareRoom } = useSocial();
+  const share = () => shareRoom('bingo', code);
+  const { check, ask } = useStart('bingo', code, players);
 
   // The host needs the code first. Whoever has joined with it needs their sheet first.
   const invite = (
@@ -105,7 +109,7 @@ export default function Lobby({ table }) {
         <>
           <T v="small" style={{ textAlign: 'center' }}>{!self?.ready ? tr(sheet.full ? 'bingo.fill.confirm' : 'bingo.fill.first') : short > 0 ? tr('common.lobby.short', { n: short }) : !everybody ? tr('bingo.fill.some', { ready, n: players.length }) : isHost ? tr('common.lobby.allReady') : tr('common.lobby.waitHost', { host })}</T>
           {!self?.ready ? <Btn title={tr('common.ready.me')} icon={Check} size="lg" disabled={!sheet.full} loading={busy} onPress={() => run('bingo:ready', { ready: true, mode: mode.id })} style={{ marginBottom: 5 }} />
-            : isHost && <Btn title={tr('common.lobby.start')} icon={Play} size="lg" disabled={short > 0 || !everybody} loading={busy} onPress={() => run('bingo:start', { mode: mode.id })} style={{ marginBottom: 5 }} />}
+            : isHost && <Btn title={tr('common.lobby.start')} icon={Play} size="lg" disabled={short > 0 || !everybody} loading={busy} onPress={check(() => run('bingo:start', { mode: mode.id }))} style={{ marginBottom: 5 }} />}
         </>
       )}
     >
@@ -124,7 +128,7 @@ export default function Lobby({ table }) {
             <Avatar name={p.username} size={40} online={p.online} />
             <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 96, minWidth: 0 }}>
               <Fit style={{ fontFamily: f.uiBold, fontSize: 16, lineHeight: 21, color: INK }} min={0.5}>{p.username}</Fit>
-              <Row gap={7}>
+              <Row gap={7} style={{ flexWrap: 'wrap', rowGap: 1 }}>
                 <Status ready={p.ready} />
                 {p.userId === hostId && <Row gap={3}><Crown size={13} color={c.gold} strokeWidth={2.4} /><Text style={[s.tag, { color: c.gold }]}>{tr('common.host')}</Text></Row>}
                 {p.missing ? <MissingTag missing={p.missing} style={s.tag} /> : !p.online && <Text style={[s.tag, { color: c.bad }]}>{tr('common.offline.tag')}</Text>}
@@ -134,6 +138,7 @@ export default function Lobby({ table }) {
             {isHost && p.userId !== me && <IconBtn icon={UserMinus} size={36} label={tr('common.remove.name', { name: p.username })} onPress={() => setRemoving(p)} />}
           </View>
         ))}
+        <Expected game={'bingo'} code={code} players={players} me={me} free={free} />
         {free > 0 && (
           <Pressable onPress={() => { tap(); share(); }} style={({ pressed }) => [s.empty, pressed && { opacity: 0.7 }]} accessibilityRole="button" accessibilityLabel={tr('common.seats.invite', { seats: tr('common.seats', { n: free }) })}>
             <UserPlus size={17} color={c.muted} strokeWidth={2.3} />
@@ -155,6 +160,7 @@ export default function Lobby({ table }) {
 
       <HowSheet open={open === 'how'} onClose={() => setOpen(null)} />
       <LeaveSheet open={open === 'leave'} onClose={() => setOpen(null)} table={table} />
+      {ask}
       <Sheet open={!!removing} onClose={() => setRemoving(null)} title={tr('common.remove.ask', { name: removing?.username ?? '' })}>
         <T v="muted">{tr('common.remove.text')}</T>
         <Row>

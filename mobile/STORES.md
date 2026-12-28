@@ -5,9 +5,9 @@ One code base makes both apps. This page says what is ready, what only you can d
 ## Read this first: what could stop it
 
 1. **Names and pictures.** WWE and its wrestlers, "IPL", its teams and the cricketers own their names and likenesses. Both stores refuse apps that use them without permission. The photo licences only cover the photographers. Without permission, a store version should leave out WWE Cards and Cricket Cards, or use invented players. Take them out of `GAMES` in `server/src/games/index.js` and `mobile/src/games/registry.js`. Sharing the APK with friends is a different matter from selling.
-2. **Voice and names people choose** count as user content for Apple ([guideline 1.2](https://developer.apple.com/app-store/review/guidelines/)). Ready: a host can remove a player, everybody can silence the others, and *Report a player or a problem* writes to `CONTACT_EMAIL`. Not there: a filter for rude names.
+2. **Voice and names people choose** count as user content for Apple ([guideline 1.2](https://developer.apple.com/app-store/review/guidelines/)). Ready: players can be blocked and reported (name or picture, insults, cheating), a host can remove a player, everybody can silence the others, and *Report a player or a problem* writes to `CONTACT_EMAIL`. Look at the reports (`ADMIN_USERS`): Apple expects an answer within a day. Not there: a filter for rude names.
 3. **Google Play and new personal accounts:** an account made after 13 November 2023 first needs a closed test with [at least 12 testers for 14 days in a row](https://support.google.com/googleplay/android-developer/answer/14151465).
-4. **Google sign-in on iPhone.** Apple asks for a second way to sign in that keeps the email private (guideline 4.8). A username without an email may count as that. If Apple says no, build without `GOOGLE_IOS_CLIENT_ID`: then the button isn't there.
+4. **Google sign-in on iPhone.** Apple asks for a second way to sign in that keeps the email private (guideline 4.8). The app has none, because every new account needs an email. So either build without `GOOGLE_IOS_CLIENT_ID`, then the Google button isn't there on iPhones, or add *Sign in with Apple*.
 5. **The free server sleeps.** Whoever reviews the app may wait a minute for it. Use a paid plan while it is being reviewed.
 
 ## What is ready
@@ -15,12 +15,12 @@ One code base makes both apps. This page says what is ready, what only you can d
 | | Android | iPhone and iPad |
 |---|---|---|
 | App ID | `com.rajarani.game` | `com.rajarani.game` |
-| Version | 2.3.0 (10) | 2.3.0 (10) |
+| Version | 2.4.0 (11) | 2.4.0 (11) |
 | For the store | `npm run aab` makes the bundle, signed with your key | `eas.json`, profile `production` |
 | To share directly | `npm run apk` | not possible on iPhone |
 | Newest system it is made for | Android 16 (API 36), which Google Play [has asked for since 31 August 2026](https://support.google.com/googleplay/android-developer/answer/11926878) | the newest one of the build machine |
 | Microphone | asked for at the first tap on the mic, with the reason | the same; the reason is in `app.json` |
-| Other permissions | internet, network state, Wi-Fi state, vibration, audio settings, Bluetooth headsets, keeping the screen on. Camera, storage, location, contacts: none. | none |
+| Other permissions | internet, network state, Wi-Fi state, vibration, audio settings, Bluetooth headsets, keeping the screen on, and notifications once they are switched on. Camera, storage, location, contacts: none. | none |
 | Connections | `https://` only | `https://` only |
 | In the background | the mic is off, no sound is played, the match waits for the player | the same |
 | Notch and home bar | kept clear | kept clear, the Dynamic Island too |
@@ -54,9 +54,11 @@ This Mac has no Xcode, so nothing could be started on an iPhone or its simulator
    | | Collected | Why |
    |---|---|---|
    | Name, user ID | yes | the account |
-   | Email address | only if the player adds one or uses Google | signing in, a forgotten password. Google's Firebase sends the emails for us, which counts as a service provider and not as sharing |
+   | Email address | yes, for every new account | signing in, a forgotten password. Google's Firebase sends the emails for us, which counts as a service provider and not as sharing |
    | Photos | only one the player chooses for a card of their own | the game |
    | Voice | passed on while talking, never kept | voice chat |
+   | Other user content | friends, invitations, blocks and reports | playing with friends |
+   | Device or other IDs | the phone's address for notifications, only if they are allowed | notifications |
    | Game activity | yes, only added up: games, wins and each game's own numbers | the profile |
    | Crash logs | yes, not linked to the person | repairing the app |
 

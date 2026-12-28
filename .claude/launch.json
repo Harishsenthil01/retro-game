@@ -7,7 +7,10 @@
       "runtimeArgs": [
         "server/src/index.js"
       ],
-      "port": 4000
+      "port": 4000,
+      "env": {
+        "GOOGLE_CLIENT_ID": "376927969146-2guod4bh31403rq3ch6v4ukfr3f8uujp.apps.googleusercontent.com"
+      }
     },
     {
       "name": "mobile-web",
@@ -21,6 +24,23 @@
       ],
       "cwd": "mobile",
       "port": 8081,
+      "env": {
+        "EXPO_PUBLIC_SERVER_URL": "http://localhost:4000",
+        "BROWSER": "none"
+      }
+    },
+    {
+      "name": "mobile-web-8082",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "expo",
+        "start",
+        "--web",
+        "--port",
+        "8082"
+      ],
+      "cwd": "mobile",
+      "port": 8082,
       "env": {
         "EXPO_PUBLIC_SERVER_URL": "http://localhost:4000",
         "BROWSER": "none"

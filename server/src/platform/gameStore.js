@@ -49,8 +49,10 @@ export function createGameStore(sql, game) {
 
     // ---- what everybody has done
     /** A match is over. `players`: [{ userId, rank, score, stats }], where `stats` are the numbers this game adds up. */
-    add(players) {
-      return write(players.map(({ userId, rank, score, stats }) => ({ userId, played: 1, wins: rank === 1 ? 1 : 0, best: score ?? 0, stats: numbersOnly(stats) })));
+    async add(players) {
+      const done = await write(players.map(({ userId, rank, score, stats }) => ({ userId, played: 1, wins: rank === 1 ? 1 : 0, best: score ?? 0, stats: numbersOnly(stats) })));
+      sql.onMatch?.(game, players.map((p) => p.userId)); // these people have played together (social/)
+      return done;
     },
     /** { played, wins, winRate, best, stats } */
     async totals(userId) {

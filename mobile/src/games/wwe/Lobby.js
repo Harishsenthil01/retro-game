@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, Share, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { Check, CircleHelp, Copy, Crown, LogOut, Play, Share2, SlidersHorizontal, UserMinus, UserPlus } from 'lucide-react-native';
@@ -13,6 +13,8 @@ import { HowSheet, LeaveSheet } from './Sheets';
 import { ruleLabels } from './labels';
 import { useWwe } from './state';
 import { themed } from './skin';
+import { Expected, useStart } from '../../platform/social/InRoom';
+import { useSocial } from '../../state/social';
 import { MissingTag } from '../../platform/missing/Missing';
 import { said } from '../../platform/language';
 
@@ -50,7 +52,9 @@ export default function Lobby({ table }) {
     success();
     toast(tr('common.copied', { code }), 'success');
   };
-  const share = () => Share.share({ message: tr('common.share', { game: tr(`common.game.${gameId}`), code }) }).catch(() => {});
+  const { shareRoom } = useSocial();
+  const share = () => shareRoom(gameId, code);
+  const { check, ask } = useStart(gameId, code, players);
 
   return (
     <Page
@@ -58,7 +62,7 @@ export default function Lobby({ table }) {
       footer={isHost ? (
         <>
           <T v="small" style={{ textAlign: 'center' }}>{short > 0 ? tr('common.lobby.short', { n: short }) : ready === players.length ? tr('common.lobby.allReady') : tr('common.lobby.someReady', { ready, n: players.length })}</T>
-          <Btn title={tr('wwe.lobby.start')} icon={Play} size="lg" disabled={short > 0} loading={busy} onPress={() => run(`${gameId}:start`)} />
+          <Btn title={tr('wwe.lobby.start')} icon={Play} size="lg" disabled={short > 0} loading={busy} onPress={check(() => run(`${gameId}:start`))} />
         </>
       ) : (
         <>
@@ -89,7 +93,7 @@ export default function Lobby({ table }) {
               <Avatar name={p.username} size={42} online={p.online} />
               <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 100, minWidth: 0 }}>
                 <Fit style={{ fontFamily: f.uiBold, fontSize: 16, color: c.text }}>{p.username}</Fit>
-                <Row gap={7}>
+                <Row gap={7} style={{ flexWrap: 'wrap', rowGap: 1 }}>
                   {p.ready ? <Row gap={3}><Check size={13} color={c.good} strokeWidth={3.4} /><Text style={[s.tag, { color: c.good }]}>{tr('common.ready')}</Text></Row> : !p.missing && <Text style={[s.tag, { color: c.faint }]}>{tr('common.ready.not')}</Text>}
                   {p.userId === hostId && <Row gap={3}><Crown size={13} color={c.gold} /><Text style={[s.tag, { color: c.gold }]}>{tr('common.host')}</Text></Row>}
                   {p.missing ? <MissingTag missing={p.missing} style={s.tag} /> : !p.online && <Text style={[s.tag, { color: c.bad }]}>{tr('common.offline.tag')}</Text>}
@@ -99,6 +103,7 @@ export default function Lobby({ table }) {
               {isHost && p.userId !== me && <IconBtn icon={UserMinus} size={36} label={tr('common.remove.name', { name: p.username })} onPress={() => setRemoving(p)} />}
             </View>
           ))}
+          <Expected game={gameId} code={code} players={players} me={me} free={open} />
           {open > 0 && (
             <Pressable onPress={() => { tap(); share(); }} style={({ pressed }) => [s.empty, pressed && { opacity: 0.7 }]} accessibilityRole="button" accessibilityLabel={tr('common.seats.invite', { seats: tr('common.seats', { n: open }) })}>
               <UserPlus size={17} color={c.muted} strokeWidth={2.3} />
@@ -123,6 +128,7 @@ export default function Lobby({ table }) {
 
       <HowSheet open={how} onClose={() => setHow(false)} playing />
       <LeaveSheet open={leaving} onClose={() => setLeaving(false)} table={table} />
+      {ask}
       <Sheet open={!!removing} onClose={() => setRemoving(null)} title={tr('common.remove.ask', { name: removing?.username ?? '' })}>
         <T v="muted">{tr('common.remove.text')}</T>
         <Row>

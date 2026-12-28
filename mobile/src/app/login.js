@@ -20,6 +20,8 @@ import ServerSheet from '../components/ServerSheet';
 import { useArrive } from '../lib/motion';
 import { fail, success } from '../lib/haptics';
 
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/; // the server looks again (server/src/auth.js)
+
 export default function Login() {
   useLanguage();
   const { status } = useAuth();
@@ -54,6 +56,8 @@ function SignIn() {
   const [found, setFound] = useState(null); // an account that has the same email as somebody's Google account
   const [editServer, setEditServer] = useState(false);
   const creating = mode === 'register';
+  const [looked, setLooked] = useState(false); // the email was left once, so a mistake in it may be pointed out
+  const badEmail = creating && !EMAIL.test(email.trim());
   // Coming back from the page of the link in the email, where the password was changed (server/src/platform/pages.js).
   const { reset, name } = useLocalSearchParams();
   const renewed = reset === '1';
@@ -85,7 +89,7 @@ function SignIn() {
       setBusy(null);
     }
   };
-  const submit = () => run('form', () => (creating ? signUp({ username: username.trim(), password, email: email.trim() }) : signIn(username.trim(), password)));
+  const submit = () => badEmail ? setLooked(true) : run('form', () => (creating ? signUp({ username: username.trim(), password, email: email.trim() }) : signIn(username.trim(), password)));
   const google = () => (meta && !meta.signIn?.google ? setError({ google: tr('server.user.googleOff') }) : run('google', signInWithGoogle));
 
   return (
@@ -124,7 +128,7 @@ function SignIn() {
         />
         {creating && (
           <Field
-            label={tr('account.email.optional')} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false}
+            label={tr('account.email')} value={email} onChangeText={setEmail} onBlur={() => setLooked(true)} error={looked && !!email.trim() && badEmail ? tr('account.email.wrong') : undefined} keyboardType="email-address" autoCapitalize="none" autoCorrect={false}
             placeholder="name@example.com" textContentType="emailAddress" autoComplete="email" returnKeyType="next" hint={tr('account.email.hint')}
           />
         )}
@@ -135,7 +139,7 @@ function SignIn() {
           onSubmitEditing={submit} returnKeyType="go" error={error.form}
         />
         {!creating && <Link title={tr('account.forgot')} onPress={() => setForgot(true)} style={{ alignSelf: 'flex-end', marginTop: -4 }} />}
-        <Btn title={tr(creating ? 'account.create' : 'account.signIn')} size="lg" loading={busy === 'form'} disabled={!username.trim() || !password || busy === 'google'} onPress={submit} />
+        <Btn title={tr(creating ? 'account.create' : 'account.signIn')} size="lg" loading={busy === 'form'} disabled={!username.trim() || !password || badEmail || busy === 'google'} onPress={submit} />
       </Panel>
 
       {showServer && (

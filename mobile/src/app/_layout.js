@@ -10,6 +10,7 @@ import { AuthProvider } from '../state/auth';
 import { RoomProvider, useRoom } from '../state/room';
 import { VoiceProvider } from '../state/voice';
 import { ToastProvider } from '../state/toast';
+import { SocialProvider } from '../state/social';
 import { CurtainProvider } from '../platform/Curtain';
 import { Splash } from '../platform/Splash';
 import { gameAt, onOnePhone } from '../games/registry';
@@ -17,6 +18,7 @@ import { onScreen, watchCrashes } from '../lib/crashes';
 import { RETRO } from '../platform/theme';
 import { TranslationProvider } from '../platform/language/TranslationProvider';
 import Music from '../platform/sound/Music';
+import Ringing from '../platform/social/Ringing';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 watchCrashes();
@@ -42,9 +44,12 @@ export default function RootLayout() {
                 <RoomProvider>
                   <RajaRaniVoice>
                     <CurtainProvider>
-                      <SideInsets>
-                        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' }, animation: 'fade', animationDuration: 180 }} />
-                      </SideInsets>
+                      <SocialProvider>
+                        <SideInsets>
+                          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' }, animation: 'fade', animationDuration: 180 }} />
+                        </SideInsets>
+                        <Ringing />
+                      </SocialProvider>
                     </CurtainProvider>
                   </RajaRaniVoice>
                 </RoomProvider>

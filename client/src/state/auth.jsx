@@ -33,8 +33,8 @@ export function AuthProvider({ children }) {
     refresh();
   }, [refresh]);
 
-  const authenticate = useCallback(async (mode, username, password) => {
-    const res = await api(`/auth/${mode}`, { method: 'POST', body: { username, password } });
+  const authenticate = useCallback(async (mode, username, password, email) => {
+    const res = await api(`/auth/${mode}`, { method: 'POST', body: { username, password, email } });
     tokenStore.set(res.token);
     setUser(res.user);
     setStatus('in');

@@ -26,7 +26,7 @@ let serial = 0;
 /** Somebody signed in. `say(method, url, body)` answers with the status, or with what came back when all is well. */
 async function person() {
   const name = `s${(++serial).toString(36)}${Math.random().toString(36).slice(2, 7)}`;
-  const { body } = await api('/auth/register', { method: 'POST', body: { username: name, password: 'secret123' } });
+  const { body } = await api('/auth/register', { method: 'POST', body: { username: name, password: 'secret123', email: 'player@example.com' } });
   const p = { name, id: body.user.id, token: body.token };
   p.call = (method, url, data) => api(`/cricket${url}`, { token: p.token, method, body: data });
   p.say = async (method, url, data) => { const r = await p.call(method, url, data); assert.ok(r.status < 300, `${method} ${url}: ${r.status} ${r.body.error}`); return r.body; };

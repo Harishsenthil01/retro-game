@@ -9,6 +9,7 @@ import { useAuth } from './auth';
 import { useToast } from './toast';
 import { setServerTime } from '../platform/missing/clock';
 import { usePresence } from '../platform/missing/presence';
+import { noteFaces } from '../platform/social/faces';
 import { said, tr } from '../platform/language';
 
 /** What the table screens talk to: a room on the server (below), or a game against the computer (games/raja-rani/computer/Table.js). */
@@ -56,7 +57,10 @@ export function RoomProvider({ children }) {
     s.on('room:none', () => setRoom(null));
     // In every game: they stayed away too long and are out of that room.
     for (const game of ['room', 'wwe', 'bingo', 'ace', 'cricket']) s.on(`${game}:removed`, ({ playing }) => toast(tr(playing ? 'common.missing.removed' : 'common.missing.removed.lobby'), 'error'));
-    s.onAny((event, state) => { if (state?.serverNow) setServerTime(state.serverNow); });
+    s.onAny((event, state) => {
+      if (state?.serverNow) setServerTime(state.serverNow);
+      if (Array.isArray(state?.players)) noteFaces(state.players); // every game's players come with the picture they have chosen
+    });
     s.on('room:kicked', () => {
       toast(tr('common.kicked'), 'error');
       setRoom(null);

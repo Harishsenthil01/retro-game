@@ -59,12 +59,13 @@ test('only the password opens the door, and then everything about the person is 
   const { id, username, created_at, deleted_at, session, preferences, email_verified, ...rest } = left;
   assert.equal(username, `#${id}`);
   assert.ok(created_at && deleted_at && session > 0 && !email_verified);
-  assert.deepEqual(preferences, {});
+  assert.deepEqual([preferences, rest.privacy], [{}, {}]);
+  delete rest.privacy;
   assert.deepEqual(Object.values(rest).filter((v) => v !== null), [], 'nothing else is left in the row');
   assert.equal((await app.store.sql.many('SELECT 1 FROM wwe_sets WHERE owner_id = $1', [p.id])).length, 0);
   assert.equal((await app.store.sql.many('SELECT 1 FROM wwe_photos WHERE owner_id = $1', [p.id])).length, 0);
 
-  const again = await post('/auth/register', { username: p.name, password: PASSWORD });
+  const again = await post('/auth/register', { username: p.name, password: PASSWORD, email: 'player@example.com' });
   assert.equal(again.status, 201, 'the name is free for somebody else');
   assert.notEqual(again.body.user.id, p.id);
   close(p);

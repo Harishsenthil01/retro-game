@@ -7,6 +7,7 @@ export default function Auth() {
   const { authenticate } = useAuth();
   const [mode, setMode] = useState('login');
   const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [show, setShow] = useState(false);
   const [error, setError] = useState('');
@@ -17,7 +18,7 @@ export default function Auth() {
     setError('');
     setBusy(true);
     try {
-      await authenticate(mode, username.trim(), password);
+      await authenticate(mode, username.trim(), password, mode === 'register' ? email.trim() : undefined);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -49,6 +50,13 @@ export default function Auth() {
             <input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="e.g. raja_ravi" required minLength={3} maxLength={20} />
             {mode === 'register' && <small>3–20 letters, numbers or _ . Friends will see this name.</small>}
           </label>
+          {mode === 'register' && (
+            <label className="field">
+              <span>Email</span>
+              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" placeholder="name@example.com" required maxLength={200} />
+              <small>To get back in if you forget your password.</small>
+            </label>
+          )}
           <label className="field">
             <span>Password</span>
             <div className="field__affix">

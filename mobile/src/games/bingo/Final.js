@@ -8,6 +8,7 @@ import { MicButton, SoundButton, TalkBadge } from '../../kit/Voice';
 import { ordinal } from '../../lib/format';
 import { fail, win } from '../../lib/haptics';
 import { reducedMotion } from '../../lib/motion';
+import { PlayedWith } from '../../platform/social/InRoom';
 import { useToast } from '../../state/toast';
 import DashboardButton, { Dots } from '../../platform/DashboardButton';
 import { tr } from '../../platform/language';
@@ -148,6 +149,7 @@ export default function Final({ table }) {
             </View>
           ))}
         </Panel>
+        <PlayedWith {...table} />
       </Page>
     </View>
   );

@@ -19,10 +19,11 @@ import { Avatar, Page, T, useKit } from '../../kit';
 import { RetroScreen } from '../../platform/Screen';
 import { Wordmark } from '../../platform/Brand';
 import { useCurtain } from '../../platform/Curtain';
+import FriendsBar from '../../platform/social/FriendsBar';
 import { openGame } from '../../platform/open';
 import { GAMES, isOn, lineOf, nameOf, playersOf } from '../../games/registry';
 
-/** The dashboard: every game, and any room you're still in. Rooms are made and joined inside each game. The picture at the top leads to your profile, with the settings and signing out. */
+/** The dashboard: friends, every game, and any room you're still in. Rooms are made and joined inside each game. The picture at the top leads to your profile, with the settings and signing out. */
 export default function Hub() {
   useLanguage();
   return <RetroScreen><Dashboard /></RetroScreen>;
@@ -50,6 +51,7 @@ function Dashboard() {
   return (
     <Page maxWidth={920} header={<Top user={user} />} contentStyle={{ paddingTop: 4 }}>
       <ConnectionNotice />
+      {!offline && <FriendsBar />}
 
       <View style={wide && { flexDirection: 'row', flexWrap: 'wrap', gap: 16 }}>
         {GAMES.map((g, i) => (
