@@ -149,6 +149,7 @@ export default {
   // Accounts
   'user.emailNeeded': ['Please enter your email address too. Without it nobody can help you when you forget your password.', 'உங்கள் மின்னஞ்சலையும் எழுதுங்கள். அது இல்லாமல், கடவுச்சொல் மறந்தால் யாரும் உதவ முடியாது.', 'कृपया अपना ईमेल पता भी लिखें। उसके बिना, पासवर्ड भूलने पर कोई मदद नहीं कर सकता।'],
   'user.email': ['That doesn’t look like an email address.', 'இது மின்னஞ்சல் முகவரி போல இல்லை.', 'यह ईमेल पता नहीं लगता।'],
+  'user.emailMany': ['Several accounts have this email. Sign in with your username instead.', 'இந்த மின்னஞ்சலில் பல கணக்குகள் உள்ளன. உங்கள் பயனர்பெயரால் உள்நுழையுங்கள்.', 'इस ईमेल से कई खाते जुड़े हैं। अपने यूज़रनेम से साइन इन करें।'],
   'user.emailTaken': ['That email belongs to another account.', 'அந்த மின்னஞ்சல் வேறொரு கணக்கில் உள்ளது.', 'वह ईमेल किसी और खाते में है।'],
   'user.useGoogle': ['This account signs in with Google. Tap “Continue with Google”.', 'இந்தக் கணக்கு Google மூலம் உள்நுழையும். “Google மூலம் தொடரவும்” என்பதைத் தட்டுங்கள்.', 'यह खाता Google से खुलता है। “Google से जारी रखें” दबाएँ।'],
   'user.noMail': ['Email isn’t available yet. Please try again later.', 'மின்னஞ்சல் வசதி இன்னும் இல்லை. பிறகு முயலுங்கள்.', 'ईमेल की सुविधा अभी उपलब्ध नहीं है। बाद में फिर कोशिश करें।'],

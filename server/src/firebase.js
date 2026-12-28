@@ -8,10 +8,14 @@
  *
  *   Authentication → Sign-in method → Email/Password → on
  *   Authentication → Templates → pencil → customize action URL → https://<this server>/auth/action   (platform/pages.js)
+ *     Firebase refuses this to some new projects (EMAIL_TEMPLATE_UPDATE_NOT_ALLOWED), Retro Game's among them. Then the links
+ *     open Firebase's own page, and auth.js finds out there what happened: `renewed` for a new password, `confirmed` for an address.
  *   Project settings → Public-facing name → Retro Game   (the emails say it)
  *
  * Firebase only writes to people it knows. So an address gets an entry there when its first email is due, with a password
- * made from our own secret, which nobody knows or needs. What people type as their password never goes to Firebase.
+ * made from our own secret, which nobody knows or needs. That is also the proof that nobody else has a hand in the entry: the
+ * key is public, so a stranger could make one for somebody's address first. A new password is typed on Firebase's page if the
+ * links lead there; it is asked for here once, at the next sign-in, and then the entry gets our own password back.
  */
 import crypto from 'node:crypto';
 
@@ -33,22 +37,46 @@ export function createFirebase({ secret, key = process.env.FIREBASE_API_KEY || (
   const unless = (reasons, asking) => asking.catch((e) => { if (reasons.includes(e.reason)) return null; throw e; });
   const GONE = ['INVALID_OOB_CODE', 'EXPIRED_OOB_CODE', 'EMAIL_NOT_FOUND', 'USER_DISABLED'];
   const passwordFor = (email) => crypto.createHmac('sha256', secret).update(`firebase:${email}`).digest('base64url');
-  const signedIn = (email) => unless(['INVALID_LOGIN_CREDENTIALS', 'INVALID_PASSWORD', 'EMAIL_NOT_FOUND'], call('signInWithPassword', { email, password: passwordFor(email), returnSecureToken: true }));
+  const WRONG = ['INVALID_LOGIN_CREDENTIALS', 'INVALID_PASSWORD', 'EMAIL_NOT_FOUND'];
+  const NOT_OURS = 'Firebase has an entry for this address that isn’t ours';
+  const signedIn = (email) => unless(WRONG, call('signInWithPassword', { email, password: passwordFor(email), returnSecureToken: true }));
+  const about = async (idToken) => (await call('lookup', { idToken })).users?.[0] ?? {};
   /** Makes the entry of an address if it has none. */
   const entry = (email) => unless(['EMAIL_EXISTS'], call('signUp', { email, password: passwordFor(email), returnSecureToken: true }));
 
   return {
     on: !!key,
-    /** Sends the link for a new password. */
-    async reset(email, language) {
-      await entry(email);
+    /** Sends the link for a new password. `waiting`: one was sent before, so the entry may have a password typed on Firebase's page. */
+    async reset(email, language, { waiting = false } = {}) {
+      if (!(await entry(email)) && !waiting && !(await signedIn(email))) throw new Error(NOT_OURS);
       await call('sendOobCode', { requestType: 'PASSWORD_RESET', email }, language);
     },
     /** Sends the link that proves an address. */
     async confirm(email, language) {
-      const { idToken } = (await entry(email)) ?? (await signedIn(email)) ?? {};
-      if (!idToken) throw new Error('Firebase has an entry for this address that isn’t ours');
+      let ours = (await entry(email)) ?? (await signedIn(email));
+      if (ours && (await about(ours.idToken)).emailVerified) { // proved for somebody before: this one has to prove it again
+        await call('delete', { idToken: ours.idToken });
+        ours = await entry(email);
+      }
+      const { idToken } = ours ?? {};
+      if (!idToken) throw new Error(NOT_OURS);
       await call('sendOobCode', { requestType: 'VERIFY_EMAIL', idToken }, language);
+    },
+    /**
+     * Is this the password that somebody has typed on Firebase's page, behind a link from an email? Then `since` says when, and
+     * `settle()` gives the entry our own password back. null if it isn't.
+     */
+    async renewed(email, password) {
+      if (password === passwordFor(email)) return null;
+      const found = await unless(WRONG, call('signInWithPassword', { email, password, returnSecureToken: true }));
+      if (!found) return null;
+      const since = Number((await about(found.idToken)).passwordUpdatedAt) || 0;
+      return { since, settle: () => call('update', { idToken: found.idToken, password: passwordFor(email), returnSecureToken: true }) };
+    },
+    /** Has the link been opened that proves this address? */
+    async confirmed(email) {
+      const ours = await signedIn(email);
+      return !!ours && !!(await about(ours.idToken)).emailVerified;
     },
     /** What a link is for, and whose mailbox it went to: { kind: 'reset' | 'confirm', email }. null if it doesn't work any more. */
     async look(code) {

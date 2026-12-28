@@ -172,7 +172,11 @@ export async function createApp({ dataDir, databaseUrl, store: given, timing, fl
     res.status(status).json(await run(req.body ?? {}));
   }));
   signIn('register', 30, (b) => auth.register(b.username, b.password, b), 201);
-  signIn('login', 30, (b) => auth.login(b.username, b.password));
+  signIn('login', 30, async (b) => {
+    const { renewed, ...answer } = await auth.login(b.username, b.password);
+    if (renewed) onNewPassword(answer);
+    return answer;
+  });
   signIn('google/start', 60, () => auth.startGoogle());
   signIn('google', 30, (b) => auth.withGoogle(b.idToken, b));
   signIn('forgot', 10, (b) => auth.forgot(b.email, b.language));
@@ -224,7 +228,7 @@ export async function createApp({ dataDir, databaseUrl, store: given, timing, fl
   }));
 
   api.get('/me', wrap(async (req, res) => {
-    const user = await store.getUser(req.user.id);
+    const user = await auth.lookAfter(await store.getUser(req.user.id));
     if (!user) throw new HttpError(401, 'Please sign in again.');
     res.json({ user: ownUser(user), preferences: user.preferences ?? {}, savedConfig: user.saved_config ?? null, activeRoom: rooms.roomOf(user.id)?.code ?? null,
       rooms: Object.fromEntries([['raja-rani', rooms.roomOf(user.id)?.code ?? null], ...games.map((g) => [g.id, g.rooms.roomOf(user.id)?.code ?? null])]) });

@@ -88,14 +88,14 @@ export async function createAuth(store, { google: googleOptions, firebase: fireb
   const mailed = new Map(); // "reset:address" -> when the last email of that kind went there
 
   /** what: 'reset' or 'confirm'. At most one a minute; false if the last one is still on its way. */
-  async function mail(what, address, language) {
+  async function mail(what, address, language, more) {
     const key = `${what}:${address}`;
     const now = Date.now();
     if (now - (mailed.get(key) ?? 0) < MAIL_PAUSE) return false;
     mailed.set(key, now);
     if (mailed.size > 2000) for (const [k, at] of mailed) if (now - at > MAIL_PAUSE) mailed.delete(k);
     try {
-      await firebase[what](address, language);
+      await firebase[what](address, language, more);
       return true;
     } catch (e) {
       mailed.delete(key); // the next try isn't held up by one that failed
@@ -108,11 +108,34 @@ export async function createAuth(store, { google: googleOptions, firebase: fireb
     await freeEmail(email, user.id);
     await store.dropEmailClaims(email, user.id);
     try {
-      return await store.updateUser(user.id, { email, email_verified: true, ...more });
+      return await store.updateUser(user.id, { email, email_verified: true, confirm_email: null, ...more });
     } catch (e) {
       if (taken(e)) throw new HttpError(409, 'That email belongs to another account.');
       throw e;
     }
+  }
+
+  /** The link that proves an address. Which account it was for is kept, for `lookAfter`. */
+  async function askToConfirm(user, address, language) {
+    const sent = await mail('confirm', address, language);
+    if (sent) await store.updateUser(user.id, { confirm_email: address });
+    return sent;
+  }
+
+  /**
+   * If the links in the emails open Firebase's own page, nobody tells us when one has proved an address. So we ask, whenever
+   * the app asks for the account. Only if no other account names that address: whose it is couldn't be told then.
+   */
+  const asked = new Map(); // user -> when Firebase was last asked
+  async function lookAfter(user) {
+    if (!firebase.on || !user?.email || user.email_verified || user.confirm_email !== user.email || Date.now() - (asked.get(user.id) ?? 0) < 2500) return user;
+    asked.set(user.id, Date.now());
+    if (asked.size > 2000) asked.clear();
+    const look = (async () => {
+      if (!(await firebase.confirmed(user.email)) || (await store.findUsersByEmail(user.email)).some((u) => u.id !== user.id)) return user;
+      return proved(user, user.email);
+    })().catch((e) => { console.error('address not looked up:', e.message); return user; });
+    return Promise.race([look, new Promise((done) => { setTimeout(done, 2500, user).unref(); })]); // the app doesn't wait for long
   }
 
   /* ---------- username and password */
@@ -126,7 +149,7 @@ export async function createAuth(store, { google: googleOptions, firebase: fireb
     try {
       const user = await store.createUser(name, await hash(secretWord), { email: address });
       let verifySent = false;
-      if (firebase.on) verifySent = await mail('confirm', address, language).catch((e) => { console.error('confirmation email failed:', e.message); return false; });
+      if (firebase.on) verifySent = await askToConfirm(user, address, language).catch((e) => { console.error('confirmation email failed:', e.message); return false; });
       return session(user, { verifySent });
     } catch (e) {
       if (taken(e)) throw new HttpError(409, 'That username is taken.');
@@ -146,8 +169,31 @@ export async function createAuth(store, { google: googleOptions, firebase: fireb
     for (const user of users) {
       if (user.password_hash && (await matches(String(password ?? ''), user.password_hash))) return session(await store.updateUser(user.id, { last_login: new Date() }));
     }
+    const fresh = await renewed(users, String(password ?? ''));
+    if (fresh) return session(fresh, { renewed: true });
     if (users.length && users.every((u) => !u.password_hash)) throw new HttpError(401, 'This account signs in with Google. Tap “Continue with Google”.');
     throw new HttpError(401, 'Wrong username or password.');
+  }
+
+  /**
+   * A forgotten password that was set on Firebase's own page: it isn't known here yet. The first sign-in with it brings it, and
+   * it becomes the account's password. Only while a link for it is out (`reset_email`; the entry was ours when it was sent, so
+   * nobody but the owner of the mailbox can have changed it), and only if it is newer than the password we have.
+   */
+  async function renewed(users, password) {
+    if (!firebase.on || password.length < 6 || password.length > 100) return null;
+    const waiting = users.filter((u) => u.password_hash && u.email && u.reset_email === u.email.toLowerCase());
+    if (!waiting.length) return null;
+    const [user] = waiting;
+    const address = user.reset_email;
+    const found = await firebase.renewed(address, password).catch((e) => { console.error('new password not looked up:', e.message); return null; });
+    if (!found || (user.password_at && found.since <= new Date(user.password_at).getTime())) return null;
+    if (waiting.length > 1) throw new HttpError(409, 'Several accounts have this email. Sign in with your username instead.');
+    const password_hash = await hash(password);
+    const alone = (await store.findUsersByEmail(address)).every((u) => u.id === user.id);
+    await found.settle();
+    await store.endReset(address);
+    return store.updateUser(user.id, { password_hash, password_at: new Date(), session: user.session + 1, last_login: new Date(), ...(alone && { email_verified: true, confirm_email: null }) });
   }
 
   async function rename(userId, username) {
@@ -185,7 +231,12 @@ export async function createAuth(store, { google: googleOptions, firebase: fireb
     const address = goodEmail(email);
     if (limited(`mail:${address}`, 5)) throw new HttpError(429, 'Too many attempts. Try again in a few minutes.');
     withPassword(address)
-      .then(([user]) => user && mail('reset', address, user.preferences?.language ?? language))
+      .then(async (users) => {
+        if (!users.length) return;
+        const waiting = users.some((u) => u.reset_email === address);
+        if (!(await mail('reset', address, users[0].preferences?.language ?? language, { waiting }))) return;
+        for (const u of users) await store.updateUser(u.id, { reset_email: address });
+      })
       .catch((e) => console.error('password email failed:', e.message));
     return { ok: true };
   }
@@ -222,7 +273,8 @@ export async function createAuth(store, { google: googleOptions, firebase: fireb
     // Whoever reads this mailbox owns the address, unless other accounts name it as well: they keep theirs.
     // Everybody who was signed in has to sign in again.
     const alone = (await store.findUsersByEmail(email)).every((u) => u.id === user.id);
-    const result = session(await store.updateUser(user.id, { password_hash, session: user.session + 1, ...(alone && { email_verified: true }) }));
+    await store.endReset(email);
+    const result = session(await store.updateUser(user.id, { password_hash, password_at: new Date(), session: user.session + 1, ...(alone && { email_verified: true }) }));
     return { kind, username: user.username, result };
   }
 
@@ -230,7 +282,7 @@ export async function createAuth(store, { google: googleOptions, firebase: fireb
     const secretWord = goodPassword(password);
     const user = await store.getUser(userId);
     if (user.password_hash && !(await matches(String(current ?? ''), user.password_hash))) throw new HttpError(400, 'The current password is wrong.');
-    return session(await store.updateUser(userId, { password_hash: await hash(secretWord), session: user.session + 1 }));
+    return session(await store.updateUser(userId, { password_hash: await hash(secretWord), password_at: new Date(), session: user.session + 1 }));
   }
 
   /** Deleting an account for good, only for whoever knows its password (or, with Google alone, types its name). */
@@ -250,9 +302,9 @@ export async function createAuth(store, { google: googleOptions, firebase: fireb
   async function setEmail(userId, email, language) {
     const address = await freeEmail(goodEmail(email), userId);
     let user = await store.getUser(userId);
-    if (user.email !== address) user = await store.updateUser(userId, { email: address, email_verified: false });
+    if (user.email !== address) user = await store.updateUser(userId, { email: address, email_verified: false, reset_email: null, confirm_email: null });
     if (firebase.on && !user.email_verified) {
-      await mail('confirm', address, language).catch((e) => {
+      await askToConfirm(user, address, language).catch((e) => {
         console.error('confirmation email failed:', e.message);
         throw new HttpError(503, 'The email couldn’t be sent. Please try again later.');
       });
@@ -369,7 +421,7 @@ export async function createAuth(store, { google: googleOptions, firebase: fireb
   };
 
   return {
-    register, login, rename, authenticate, middleware, limited, forgot, link, useLink, changePassword, deleteAccount, setEmail, forgetEmail,
+    register, login, lookAfter, rename, authenticate, middleware, limited, forgot, link, useLink, changePassword, deleteAccount, setEmail, forgetEmail,
     withGoogle, connectGoogle, disconnectGoogle, setPreferences,
     startGoogle: () => { googleOn(); return google.start(); },
     /** Lets the next email to an address go out at once; for tests. */
