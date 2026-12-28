@@ -120,12 +120,13 @@ export async function createAuth(store, { google: googleOptions, firebase: fireb
   async function register(username, password, { email, language } = {}) {
     const name = goodName(username);
     const secretWord = goodPassword(password);
-    const address = email ? await freeEmail(goodEmail(email)) : null;
+    if (!String(email ?? '').trim()) throw new HttpError(400, 'Please enter your email address too. Without it nobody can help you when you forget your password.');
+    const address = await freeEmail(goodEmail(email));
     if (await store.findUserByName(name)) throw new HttpError(409, 'That username is taken.');
     try {
       const user = await store.createUser(name, await hash(secretWord), { email: address });
       let verifySent = false;
-      if (address && firebase.on) verifySent = await mail('confirm', address, language).catch((e) => { console.error('confirmation email failed:', e.message); return false; });
+      if (firebase.on) verifySent = await mail('confirm', address, language).catch((e) => { console.error('confirmation email failed:', e.message); return false; });
       return session(user, { verifySent });
     } catch (e) {
       if (taken(e)) throw new HttpError(409, 'That username is taken.');
@@ -392,6 +393,7 @@ export const ownUser = (u) => ({
   emailVerified: !!u.email_verified,
   fullName: u.full_name ?? null,
   photo: u.photo ?? null,
+  avatar: u.avatar ?? null, // the picture they have chosen (social/avatars.js)
   providers: [u.password_hash && 'password', u.google_sub && 'google'].filter(Boolean),
   lastLogin: u.last_login ?? null,
 });

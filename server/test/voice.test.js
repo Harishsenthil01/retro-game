@@ -30,7 +30,7 @@ test.before(async () => {
 test.after(() => { closeSockets(); return app.close(); });
 
 async function player(username) {
-  const res = await fetch(`${url}/api/auth/register`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username, password: 'secret123' }) }).then((r) => r.json());
+  const res = await fetch(`${url}/api/auth/register`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username, password: 'secret123', email: 'player@example.com' }) }).then((r) => r.json());
   const p = { id: res.user.id, token: res.token, states: [], signals: [] };
   p.connect = async () => {
     p.socket = connect(url, { auth: { token: p.token }, transports: ['websocket'], reconnection: false });

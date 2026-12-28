@@ -40,7 +40,7 @@ const api = async (url, { token, method = 'GET', body } = {}) => {
 let serial = 0;
 async function account(name) {
   const username = `${name}_${(++serial).toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-  const { body, status } = await api('/auth/register', { method: 'POST', body: { username, password: 'secret123' } });
+  const { body, status } = await api('/auth/register', { method: 'POST', body: { username, password: 'secret123', email: 'player@example.com' } });
   assert.equal(status, 201);
   return { username, id: body.user.id, token: body.token };
 }

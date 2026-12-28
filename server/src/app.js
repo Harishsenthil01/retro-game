@@ -18,11 +18,12 @@ import { createAllowance } from './platform/allowance.js';
 import { createHandover } from './platform/handover.js';
 import { addressOf, bucket, perMinute } from './platform/limits.js';
 import { sendTo } from './platform/packed.js';
+import { createSocial } from './social/index.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
 /** `google` and `firebase`: stand-ins for the services outside, for the tests. `store`: a database that is open already. `flood`: how many messages one phone may send. */
-export async function createApp({ dataDir, databaseUrl, store: given, timing, flood = { burst: 500, each: 60 }, google, firebase, clientDir = path.resolve(here, '../../client/dist') } = {}) {
+export async function createApp({ dataDir, databaseUrl, store: given, timing, flood = { burst: 500, each: 60 }, social: socialOptions, google, firebase, clientDir = path.resolve(here, '../../client/dist') } = {}) {
   const store = given ?? await openDatabase({ url: databaseUrl, dataDir });
   const auth = await createAuth(store, { google, firebase });
 
@@ -58,7 +59,12 @@ export async function createApp({ dataDir, databaseUrl, store: given, timing, fl
     cors: { origin: allowOrigin }, pingInterval: 12_000, pingTimeout: 12_000, maxHttpBufferSize: 100_000, destroyUpgrade: false,
   });
 
-  const emitToUser = sendTo(io); // packed, for apps that can unpack
+  const emit = sendTo(io); // packed, for apps that can unpack
+  let social = null; // friends, invitations, who is online (social/); made as soon as the games are there
+  const emitToUser = (userId, event, payload) => {
+    emit(userId, event, social?.withFaces(payload) ?? payload);
+    if (event.endsWith(':state') && payload?.code && payload.players) social?.heard(userId, event === 'room:state' ? 'raja-rani' : event.slice(0, -6), payload);
+  };
   const rooms = new RoomManager({ store, timing, emitToUser });
   // Close the raw connection (not a polite disconnect): the app then reconnects, is refused, and shows sign-in.
   // A short wait lets the reply that explains why reach the phone first.
@@ -122,6 +128,26 @@ export async function createApp({ dataDir, databaseUrl, store: given, timing, fl
     mates: (a, b) => tables.some((r) => r.roomOf(a)?.players.some((p) => p.userId === b && !p.left)),
   });
 
+  // Friends don't know the games, and the games don't know friends: each game only says how a room is made and joined.
+  const seat = (g) => ({
+    id: g.id, rooms: g.rooms,
+    create: async (user, config) => (await g.events(user)[`${g.id}:create`]({ config: config ?? {} })).code,
+    join: async (user, code) => (await g.events(user)[`${g.id}:join`]({ code })).code,
+  });
+  const raja = {
+    id: 'raja-rani', rooms,
+    create: async (user, config) => { voice.drop(user.id); const code = await rooms.createRoom(user, config ?? undefined); voice.drop(user.id); return code; },
+    join: async (user, code) => { voice.drop(user.id); const joined = await rooms.join(user, code); voice.drop(user.id); return joined; },
+  };
+  social = await createSocial({ sql: store.sql, io, emit, seal: auth.seal, tables: [raja, ...games.map(seat)], ...socialOptions });
+  store.sql.onMatch = social.played;
+  /** What somebody has done in every game, for their profile. */
+  const summaries = async (userId) => {
+    const all = { 'raja-rani': await rajaRaniSummary(rooms.totals, userId) };
+    for (const g of games) all[g.id] = await g.summary(userId);
+    return all;
+  };
+
   // ---------- REST API
   const api = express.Router();
   const wrap = (fn) => (req, res) =>
@@ -178,6 +204,9 @@ export async function createApp({ dataDir, databaseUrl, store: given, timing, fl
 
   api.use(auth.middleware);
   for (const g of games) routerFor(g, g.routes);
+  const friends = express.Router();
+  social.routes(friends, wrap, { summary: summaries });
+  api.use('/social', friends);
 
   // How this player's voice finds its way, with a password of their own for the servers that need one.
   api.get('/voice/ways', wrap(async (req, res) => res.json({ iceServers: await ice.servers(req.user.id) })));
@@ -191,9 +220,7 @@ export async function createApp({ dataDir, databaseUrl, store: given, timing, fl
   }));
   // Results in every game, for the Retro Game profile.
   api.get('/stats', wrap(async (req, res) => {
-    const stats = { 'raja-rani': await rajaRaniSummary(rooms.totals, req.user.id) };
-    for (const g of games) stats[g.id] = await g.summary(req.user.id);
-    res.json({ games: stats });
+    res.json({ games: await summaries(req.user.id) });
   }));
 
   api.get('/me', wrap(async (req, res) => {
@@ -226,6 +253,7 @@ export async function createApp({ dataDir, databaseUrl, store: given, timing, fl
     for (const line of [voice, ...games.map((g) => g.voice)]) line.drop(id);
     for (const r of [rooms, ...games.map((g) => g.rooms)]) await r.leave(user);
     for (const g of games) await g.forget?.(id);
+    await social.forget(id);
     await store.closeUser(id);
     auth.forgetEmail(user.email).catch((e) => console.error('Firebase still has a deleted address:', e.message));
     onAccountGone(id);
@@ -282,7 +310,7 @@ export async function createApp({ dataDir, databaseUrl, store: given, timing, fl
   });
 
   // The pages the app stores ask for: what is kept, and how to delete an account without the app.
-  app.use(pages());
+  app.use(pages({ lookAt: social.lookAt }));
 
   // ---------- static client (production build)
   if (fs.existsSync(path.join(clientDir, 'index.html'))) {
@@ -312,6 +340,7 @@ export async function createApp({ dataDir, databaseUrl, store: given, timing, fl
     socket.join(`user:${user.id}`);
     rooms.connect(user.id);
     for (const g of games) g.rooms.connect(user.id);
+    social.arrived(user.id);
 
     const oneMore = bucket(flood);
     const handle = (event, fn) =>
@@ -338,9 +367,11 @@ export async function createApp({ dataDir, databaseUrl, store: given, timing, fl
     handle('game:end', () => rooms.endGame(user));
     handle('game:again', () => rooms.playAgain(user));
 
-    handle('presence', ({ at = null }) => {
+    handle('presence', ({ at = null, active }) => {
       socket.data.at = typeof at === 'string' ? at : null;
+      if (typeof active === 'boolean') socket.data.active = active; // is the app in front? Apps before 2.4.0 don't say
       whereIs(user.id);
+      social.moved(user.id);
     });
 
     handle('voice:signal', (payload) => voice.signal(user.id, payload));
@@ -360,6 +391,7 @@ export async function createApp({ dataDir, databaseUrl, store: given, timing, fl
       rooms.disconnect(user.id);
       for (const g of games) g.rooms.disconnect(user.id);
       whereIs(user.id);
+      social.moved(user.id);
       if (rooms.isOnline(user.id)) return;
       for (const line of [voice, ...games.map((g) => g.voice)]) line.away(user.id);
     });
@@ -367,6 +399,7 @@ export async function createApp({ dataDir, databaseUrl, store: given, timing, fl
 
   const sweeper = setInterval(() => {
     allowance.save().catch((e) => console.error('voice allowance not saved:', e.message));
+    social.sweep().catch((e) => console.error('old invitations not cleared:', e.message));
     rooms.sweep().catch(console.error);
     for (const g of games) g.sweep().catch(console.error);
   }, 10 * 60_000);
@@ -383,6 +416,7 @@ export async function createApp({ dataDir, databaseUrl, store: given, timing, fl
     restored,
     voice,
     relay,
+    social,
     allowance,
     handover,
     /** The proper end: everybody's matches are saved, and the next server finds them. */
@@ -393,6 +427,7 @@ export async function createApp({ dataDir, databaseUrl, store: given, timing, fl
     },
     async close() {
       clearInterval(sweeper);
+      social.close();
       relay.close();
       io.close();
       await new Promise((r) => server.close(() => r()));

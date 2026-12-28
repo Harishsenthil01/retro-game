@@ -99,7 +99,11 @@ test('no text is asked for while a file is loaded, when the language isn\'t know
 /** The texts in every `new GameError(…)`, `new PlayError(…)` and so on, with 7 for whatever is filled in. */
 function messages(code) {
   const found = [];
-  for (const m of code.matchAll(/new (?:Game|Http|Play|Db)Error\(/g)) {
+  for (const m of code.matchAll(/(?:new (?:Game|Http|Play|Db)Error|\bthrow no|const SHUT = |return no)\(?/g)) {
+    if (m[0].startsWith('const')) { // the sentences for a room nobody can come into (server/src/social/index.js)
+      for (const [, text] of code.slice(m.index, code.indexOf('};', m.index)).matchAll(/'((?:[^'\\]|\\.)*)'/g)) found.push([text, text]);
+      continue;
+    }
     let depth = 1;
     let i = m.index + m[0].length;
     const start = i;

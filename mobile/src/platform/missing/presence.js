@@ -13,14 +13,14 @@ const PLACES = [
 ];
 export const placeOf = (path) => PLACES.find(([, where]) => where.test(path ?? ''))?.[0] ?? null;
 
-/** Tells the server at every change, and again after every new connection. Returns `here()`: "I am still there". */
+/** Tells the server which table somebody is at, and whether the app is in front at all (friends see them online then): at every change, and again after every new connection. Returns `here()`: "I am still there". */
 export function usePresence(socket) {
   const place = placeOf(usePathname());
   const latest = useRef(place);
   latest.current = place;
   const say = useCallback((state = AppState.currentState) => {
     // "inactive" is an iPhone showing its control centre or a call coming in: the game is still in front.
-    if (socket?.connected) socket.emit('presence', { at: state === 'background' ? null : latest.current });
+    if (socket?.connected) socket.emit('presence', { at: state === 'background' ? null : latest.current, active: state !== 'background' });
   }, [socket]);
   useEffect(() => { say(); }, [say, place]);
   useEffect(() => {

@@ -7,7 +7,7 @@ export function bucket({ burst, each, now = Date.now }) {
   let at = now();
   return () => {
     const t = now();
-    left = Math.min(burst, left + ((t - at) / 1000) * each);
+    left = Math.min(burst, left + (Math.max(0, t - at) / 1000) * each); // a clock can also be set back
     at = t;
     if (left < 1) return false;
     left -= 1;

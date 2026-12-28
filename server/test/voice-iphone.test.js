@@ -39,7 +39,7 @@ after(async () => {
 });
 
 async function account(username) {
-  const { token, user } = await fetch(`${url}/api/auth/register`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username, password: 'secret123' }) }).then((r) => r.json());
+  const { token, user } = await fetch(`${url}/api/auth/register`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username, password: 'secret123', email: 'player@example.com' }) }).then((r) => r.json());
   return { user: { id: user.id, username }, token, got: [] };
 }
 /** An iPhone: the relay in Swift, and a socket that stands for its WebRTC. */

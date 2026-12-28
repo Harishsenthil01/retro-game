@@ -29,7 +29,7 @@ after(() => { console.error = error; });
 let serial = 0;
 async function player(url) {
   const username = `s${(++serial).toString(36)}${Math.random().toString(36).slice(2, 7)}`;
-  const { token, user } = await fetch(`${url}/api/auth/register`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username, password: 'secret12' }) }).then((r) => r.json());
+  const { token, user } = await fetch(`${url}/api/auth/register`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username, password: 'secret12', email: 'player@example.com' }) }).then((r) => r.json());
   const p = { id: user.id, username, token, refused: [] };
   p.connect = async (to = url, auth = {}) => {
     p.socket?.close();
@@ -305,7 +305,7 @@ describe('what belongs to everybody', { concurrency: 1 }, () => {
   test('without signing in only a handful of addresses answer', async () => {
     const open = new Set();
     for (const [method, path] of paths()) {
-      for (const prefix of ['/api', '/api/wwe', '/api/bingo', '/api/ace', '/api/cricket']) {
+      for (const prefix of ['/api', '/api/wwe', '/api/bingo', '/api/ace', '/api/cricket', '/api/social']) {
         const res = await fetch(url + prefix + path.replace(/:\w+/g, '1'), { method, headers: { 'x-forwarded-for': '10.4.4.4' } });
         const text = await res.text();
         // A photo that isn't there says 404 as well, but not in the words of "there is no such address" or "sign in".
@@ -322,7 +322,7 @@ describe('what belongs to everybody', { concurrency: 1 }, () => {
     const p = await player(url);
     const list = paths();
     assert.ok(list.length > 50, `${list.length} addresses`);
-    const prefixes = ['/api', '/api/wwe', '/api/bingo', '/api/ace', '/api/cricket', ''];
+    const prefixes = ['/api', '/api/wwe', '/api/bingo', '/api/ace', '/api/cricket', '/api/social', ''];
     const bodies = [undefined, '', '{', 'null', '[]', '{}', '"x"', '{"config":null}', '{"config":[1]}', '{"username":{"a":1},"password":[],"code":{},"email":{},"idToken":5}', `{"__proto__":{"x":1},"stats":{"rank":"NaN"},"name":"${'x'.repeat(5000)}","values":{"1":null}}`];
     const ids = ['1', '0', '-1', 'x', '99999999999999999999', '%00', '%F0%9F%92%A5', "1'--"];
     let asked = 0;

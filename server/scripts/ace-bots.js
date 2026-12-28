@@ -12,7 +12,7 @@ if (!code) {
 const FAST = Number(process.env.BOT_DELAY_MS) || 1600;
 
 async function signIn(name) {
-  const opts = { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: name, password: 'botpass123' }) };
+  const opts = { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: name, password: 'botpass123', email: `${name}@example.com` }) };
   let res = await fetch(`${url}/api/auth/login`, opts);
   if (res.status === 401) res = await fetch(`${url}/api/auth/register`, opts);
   const data = await res.json();

@@ -9,7 +9,7 @@ if (!code) {
 }
 
 async function token(name) {
-  const body = JSON.stringify({ username: name, password: 'botpass123' });
+  const body = JSON.stringify({ username: name, password: 'botpass123', email: `${name}@example.com` });
   const opts = { method: 'POST', headers: { 'content-type': 'application/json' }, body };
   let res = await fetch(`${url}/api/auth/login`, opts);
   if (res.status === 401) res = await fetch(`${url}/api/auth/register`, opts);

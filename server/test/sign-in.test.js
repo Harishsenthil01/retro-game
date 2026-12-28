@@ -47,7 +47,15 @@ const api = async (path, { token, method = 'GET', body, from = `10.1.${Math.floo
   return { status: res.status, body: await res.json() };
 };
 const post = (path, body, more) => api(path, { method: 'POST', body, ...more });
-const register = async (username, more = {}) => (await post('/auth/register', { username, password: 'secret123', ...more })).body;
+/** Without an email it is an account from before 28 December 2026, when it became a must. */
+const register = async (username, more = {}) => {
+  const { body } = await post('/auth/register', { username, password: 'secret123', email: `${username}@example.com`, ...more });
+  if (!more.email) {
+    await app.store.updateUser(body.user.id, { email: null });
+    body.user.email = null;
+  }
+  return body;
+};
 
 /** What Google would send for somebody who has picked their account. */
 async function googleToken(person, { key = privateKey, kid = 'k1', nonce, ...claims } = {}) {
@@ -185,6 +193,11 @@ test('signing in with a name still works as before, and an email does as well', 
   assert.equal((await post('/auth/login', { username: 'MAILER@example.com', password: 'secret123' })).body.user.id, mine.user.id);
   assert.equal((await post('/auth/login', { username: 'mailer@example.com', password: 'wrong' })).status, 401);
   assert.equal((await post('/auth/login', { username: 'Asha_Kumar', password: 'secret123' })).body.error, 'This account signs in with Google. Tap “Continue with Google”.');
+  for (const email of [undefined, '', '   ', null]) {
+    const { status, body } = await post('/auth/register', { username: 'no_mail', password: 'secret123', email });
+    assert.equal(status, 400);
+    assert.match(body.error, /enter your email/);
+  }
   assert.equal((await post('/auth/register', { username: 'bad_mail', password: 'secret123', email: 'nonsense' })).status, 400);
   assert.equal((await post('/auth/register', { username: 'mailer3', password: 'secret123', email: 'proved@example.com' })).status, 409);
 });
@@ -380,7 +393,7 @@ test('a server where neither Google nor Firebase is set up says so, and signing 
   assert.equal((await api('/meta', { at })).body.signIn.google, false);
   assert.equal((await post('/auth/google/start', {}, { at })).body.error, 'Google sign-in isn’t switched on yet.');
   assert.equal((await post('/auth/google', { idToken: 'x' }, { at })).status, 503);
-  assert.equal((await post('/auth/register', { username: 'plain_one', password: 'secret123' }, { at })).status, 201);
+  assert.equal((await post('/auth/register', { username: 'plain_one', password: 'secret123', email: 'plain@example.com' }, { at })).status, 201);
   assert.deepEqual([(await api('/meta', { at })).body.signIn, (await api('/meta')).body.signIn], [{ google: false, email: false }, { google: true, email: true }]);
   assert.equal((await post('/auth/forgot', { email: 'plain@example.com' }, { at })).body.error, 'Email isn’t available yet. Please try again later.');
   // An email can be added all the same: it is there when Firebase comes.
