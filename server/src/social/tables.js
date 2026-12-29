@@ -92,7 +92,7 @@ export function createSocialStore({ query, exec, one, many }) {
     ready: () => exec(TABLES),
 
     // ---------- people
-    person: (id) => one('SELECT id, username, avatar, last_seen, privacy, preferences, created_at FROM users WHERE id = $1 AND deleted_at IS NULL', [id]),
+    person: (id) => one('SELECT id, username, display_name, avatar, last_seen, privacy, preferences, created_at, suspended_at FROM users WHERE id = $1 AND deleted_at IS NULL', [id]),
     setAvatar: (id, avatar) => query('UPDATE users SET avatar = $2 WHERE id = $1', [id, avatar]),
     setPrivacy: (id, privacy) => query('UPDATE users SET privacy = privacy || $2::jsonb WHERE id = $1', [id, JSON.stringify(privacy)]),
     seen: (id) => query('UPDATE users SET last_seen = now() WHERE id = $1', [id]),
@@ -138,13 +138,15 @@ export function createSocialStore({ query, exec, one, many }) {
     block: (me, who) => query('INSERT INTO blocks (user_id, other_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [me, who]),
     unblock: (me, who) => query('DELETE FROM blocks WHERE user_id = $1 AND other_id = $2', [me, who]),
     blocked: (me) => many('SELECT u.id, u.username, u.avatar FROM blocks b JOIN users u ON u.id = b.other_id AND u.deleted_at IS NULL WHERE b.user_id = $1 ORDER BY lower(u.username)', [me]),
+    /** Who has blocked me: I don't see them anywhere. */
+    blockers: async (me) => (await many('SELECT user_id FROM blocks WHERE other_id = $1', [me])).map((r) => r.user_id),
     /** Which way a block goes between two people: 'mine', 'theirs' or null. */
     blockBetween: async (me, who) => {
       const rows = await many('SELECT user_id FROM blocks WHERE (user_id = $1 AND other_id = $2) OR (user_id = $2 AND other_id = $1)', [me, who]);
       return rows.some((r) => r.user_id === me) ? 'mine' : rows.length ? 'theirs' : null;
     },
     report: (by, about, reason, text) => query('INSERT INTO reports (by_id, about_id, reason, text) VALUES ($1, $2, $3, $4)', [by, about, reason, text]),
-    reports: () => many(`SELECT r.id, r.reason, r.text, r.at, a.username AS about, b.username AS by FROM reports r JOIN users a ON a.id = r.about_id LEFT JOIN users b ON b.id = r.by_id ORDER BY r.id DESC LIMIT 100`),
+    reports: () => many(`SELECT r.id, r.reason, r.text, r.at, a.id AS about_id, a.username AS about, a.suspended_at IS NOT NULL AS suspended, b.username AS by FROM reports r JOIN users a ON a.id = r.about_id LEFT JOIN users b ON b.id = r.by_id ORDER BY r.id DESC LIMIT 100`),
 
     // ---------- "come and play"
     invite: ({ game, code, from, to, until }) => one(

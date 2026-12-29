@@ -31,6 +31,7 @@ import { penaltyCards, penaltyFor } from './local/penalty';
 import { RESULT, WAVES, dealTimes, sweepTimes } from './motion';
 import { seatHelpers, useAce } from './state';
 import { CLUB } from './theme';
+import { TalkButton } from '../../platform/chat/TableTalk';
 import { leadOf } from './view';
 
 const { c, f } = CLUB;
@@ -82,6 +83,7 @@ export default function Match({ table }) {
           </View>
           <View style={{ flex: 1 }} pointerEvents="none" />
           <SoundButton size={36} />
+          <TalkButton game={'ace'} code={table.code} me={table.me} size={36} local={table.local} solo={table.solo} />
           <IconBtn icon={CircleHelp} size={36} label={tr('common.how')} onPress={() => setOpen('how')} />
           <IconBtn icon={Layers} size={36} label={tr('ace.board')} onPress={() => setOpen('board')} />
         </View>
@@ -103,7 +105,8 @@ function Table({ table, W, H }) {
   // Everyone sees themselves at the bottom and the others in turn order, clockwise.
   const at = seats.indexOf(me);
   const others = useMemo(() => [...seats.slice(at + 1), ...seats.slice(0, at)], [seats.join(), at]); // eslint-disable-line react-hooks/exhaustive-deps
-  const geo = useMemo(() => tableLayout(W, H, { others: others.length }), [W, H, others.length]);
+  const buttons = table.local || table.solo ? 2 : 4; // voices and table talk are only for people on their own phones
+  const geo = useMemo(() => tableLayout(W, H, { others: others.length, buttons }), [W, H, others.length, buttons]);
   const palm = useMemo(() => ({ x: geo.hand.x + geo.hand.w / 2 - 40, y: geo.hand.y + geo.hand.h / 2 - 40, w: 80, h: 80 }), [geo]);
   const seatAt = useCallback((id) => (id === me ? palm : geo.seats[others.indexOf(id)]), [geo, me, others, palm]);
 

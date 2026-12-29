@@ -6,17 +6,18 @@
 
 import { GameRooms } from '../../platform/rooms.js';
 import { PlayError } from '../../platform/errors.js';
+import { mild } from '../../platform/words.js';
 import { LIMITS, PACE, modeOf, sanitizeConfig } from './config.js';
 import { advance, begin, callNumber, createMatch, endMatch, removePlayer, stepMs, timeUp, viewMatch } from './engine.js';
 import { isSheet, makeOther } from './grid.js';
-import { tally } from './record.js';
+import { play } from './play.js';
 
 const TIMING = { ...PACE };
 const noMatch = () => ({ match: null, names: {}, clock: null, sheets: {} });
 
 export class BingoRooms extends GameRooms {
   constructor({ timing = {}, ...rest }) {
-    super({ ...rest, game: 'bingo', timing: { ...TIMING, ...timing } });
+    super({ ...rest, game: 'bingo', rules: play, timing: { ...TIMING, ...timing } });
   }
 
   // ---------- hooks
@@ -24,6 +25,7 @@ export class BingoRooms extends GameRooms {
   async settings(user, raw, room) {
     const { config, errors } = sanitizeConfig(raw);
     if (errors.length) throw new PlayError(errors[0]);
+    if (config.name) config.name = mild(config.name);
     if (!room) return { ...noMatch(), config };
     // Another size: the sheets that are filled in don't fit any more, so everybody starts again.
     return { config, ...(modeOf(config).id === modeOf(room.config).id ? {} : { sheets: {} }) };
@@ -92,13 +94,7 @@ export class BingoRooms extends GameRooms {
 
   /** The match changed: finish it if it is over, and restart the clock. */
   moved(room) {
-    const m = room.match;
-    if (m.phase === 'done' && room.status === 'playing') {
-      room.status = 'finished';
-      room.finishedAt = Date.now();
-      const players = m.log.length ? tally(m) : []; // nobody called a number: that was no match
-      if (players.length) this.background(room, 'final result', () => this.saved.add(players));
-    }
+    this.finishIfOver(room);
     this.arm(room);
   }
 

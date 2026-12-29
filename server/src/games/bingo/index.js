@@ -5,11 +5,13 @@ import { createGameStore } from '../../platform/gameStore.js';
 import { PlayError } from '../../platform/errors.js';
 import { LIMITS, MODES, RULES, defaultConfig } from './config.js';
 import { numbers } from './record.js';
+import { play } from './play.js';
 import { BingoRooms } from './rooms.js';
 
 export const bingo = {
   id: 'bingo',
   name: 'Paper Bingo',
+  play,
 
   async create({ store, emitToUser, timing, onAccountGone }) {
     const saved = createGameStore(store.sql, 'bingo');
@@ -61,7 +63,6 @@ export const bingo = {
         };
       },
 
-      sweep: () => rooms.sweep(),
     };
   },
 };

@@ -182,6 +182,12 @@ for (const n of [2, 3, 4, 5, 8]) {
 
 test('cheating: out of turn, twice, not following suit, or cards you don’t have', async () => {
   const { players, r } = await started(3);
+  // Whoever has the Ace of Spades starts. Here they do it with that card.
+  const starter = turnOf(players);
+  assert.ok(starter.state.match.hand.includes('AS'));
+  assert.equal(starter.state.match.lap, 1);
+  assert.equal((await starter.emit('ace:play', { card: 'AS', turn: starter.state.match.turn })).ok, true);
+  await until(() => players.every((x) => x.state.match.table.length === 1));
   const p = turnOf(players);
   const other = players.find((x) => x !== p);
   const { turn, hand } = p.state.match;
@@ -281,7 +287,7 @@ test('a finished match is added up for everybody, and isn’t kept', async () =>
   for (const p of players) {
     const games = (await api('/stats', { token: p.token })).body.games;
     assert.equal(games.ace.played, 1);
-    assert.equal(games.ace.wins, result.winnerIds.includes(p.id) ? 1 : 0);
+    assert.equal(games.ace.wins + games.ace.draws, result.winnerIds.includes(p.id) ? 1 : 0);
     assert.equal(games.ace.details.find((d) => d.label === 'Penalty cards').value, lost(p));
     assert.equal(games.ace.details.find((d) => d.label === 'Matches without one').value, penalties[p.id].length ? 0 : 1);
     assert.equal(games.bingo.played, 0);
@@ -315,15 +321,19 @@ test('play again: the same players, new cards, no penalty cards', async () => {
 test('out of time while connected: a card that may be played is played, and after two turns the table asks if they are there', async () => {
   const { players, r } = await started(2);
   const { rooms } = app.games.ace;
+  // Whoever starts may play anything. The second one has to follow, and that is the one who lets the time run out here.
+  await one(players);
+  await until(() => players.every((x) => x.state.match.table.length === 1));
   const p = turnOf(players);
   const other = players.find((x) => x !== p);
   const { hand } = p.state.match;
+  const may = allowed(p);
   assert.equal(p.state.match.deadline - p.state.match.opened, 20000);
   const runOut = () => { r.clock.ends = Date.now() - 1; rooms.arm(r); };
   runOut();
   await until(() => p.state.match.hand.length === hand.length - 1);
   const played = hand.find((c) => !p.state.match.hand.includes(c));
-  assert.ok(playable(hand, 'S').includes(played), 'following suit');
+  assert.ok(may.includes(played), 'following suit');
   assert.equal(other.state.players.find((x) => x.userId === p.id).missing, null, 'once can happen to anybody');
   while (turnOf(players) !== p) if (turnOf(players) === other) await one([other]); else await new Promise((res) => setTimeout(res, 3));
   runOut();

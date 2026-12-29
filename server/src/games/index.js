@@ -2,24 +2,29 @@
 // it to GAMES. Accounts, sign-in, live connections, saved rooms and totals are shared, and no
 // existing game has to change.
 //
-// A game module is { id, name, create(ctx) }, where create() returns:
+// A game module is { id, name, play, create(ctx) }. `play` is what the game can do, for the platform (platform/contract.js); a game
+// that is missing something can't be registered. create() returns:
 //   rooms                 a GameRooms (platform/rooms.js)
 //   meta                  whatever the app needs to know about the game's options
 //   publicRoutes, routes  (api, wrap) => adds web requests under /api/<id>/
 //   events                (user) => { 'id:event': (payload) => reply }
 //   summary               (userId) => { played, wins, winRate, details: [{ label, value }] }
-//   sweep                 () => regular clean-up
+//   sweep                 () => clears away what is old in the database, twice a day, if there is anything of the kind
 // Voice chat comes with the platform: app.js gives every game's rooms their own voice line.
 //
-// Raja Rani was here first: it keeps its own engine, rooms and routes exactly as they were
-// (game/, rooms.js and app.js) and only shares accounts and the profile with the others.
+// Raja Rani was here first: it keeps its own rooms and routes exactly as they were (rooms.js and app.js). It fulfils the same
+// contract (game/play.js), and shares accounts, the profile, ratings and results with the others.
 
+import { register } from '../platform/contract.js';
+import { play as rajaRani } from '../game/play.js';
 import { ace } from './ace/index.js';
 import { bingo } from './bingo/index.js';
 import { cricket } from './cricket/index.js';
 import { wwe } from './wwe/index.js';
 
 export const GAMES = [wwe, bingo, ace, cricket];
+/** What every game can do, by its id. */
+export const PLAYS = Object.fromEntries([rajaRani, ...GAMES.map((g) => g.play)].map((p) => [p.id, register(p)]));
 
 export async function createGames(ctx, list = GAMES) {
   const games = [];
@@ -35,6 +40,7 @@ export async function rajaRaniSummary(totals, userId) {
   return {
     played: s.games,
     wins: s.wins,
+    draws: s.draws,
     winRate: s.win_rate,
     details: [
       { label: 'Money earned', value: rupees(s.earned) },

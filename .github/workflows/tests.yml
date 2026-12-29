@@ -1,0 +1,57 @@
+# Runs all tests by itself whenever something is uploaded. A red cross next to a commit means: don't put this one online.
+# Free for a public repository. It needs no keys: the tests bring their own database and stand-ins for Google and Firebase.
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  server:
+    name: Rules, rooms and accounts (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24] # 22 is what runs online (Dockerfile, render.yaml), 24 is the newest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            mobile/package-lock.json
+      - run: npm ci
+      - run: npm ci --prefix mobile # the tests also run the app's own rules, its database and its texts
+      - run: npm test
+
+  app:
+    name: The app can be put together
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+        working-directory: mobile
+      - run: npm run check # names that don't exist, and hooks that aren't always called
+        working-directory: mobile
+      - run: npx expo export --platform android --output-dir /tmp/app # finds missing files, wrong imports and mistakes in the code
+        working-directory: mobile
+        env:
+          CI: 1

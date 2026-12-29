@@ -1,10 +1,18 @@
+import { log } from './platform/log.js';
 import crypto from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import { createFirebase } from './firebase.js';
+import { createApple } from './apple.js';
+import { rude } from './platform/words.js';
 import { createGoogle } from './google.js';
-import { hash, matches } from './platform/passwords.js';
+import { HttpError } from './platform/errors.js';
+import { hash, matches, old, weak } from './platform/passwords.js';
+import { ACCESS_SECONDS, createSessions } from './sessions.js';
+
+export { HttpError };
 
 const USERNAME_RE = /^[A-Za-z0-9_]{3,20}$/;
+const DISPLAY = /^[\p{L}\p{M}\p{N}\u200c\u200d .'’-]{1,24}$/u; // letters of any script with their marks; no signs that hide or turn other text
 const EMAIL_RE = /^[^\s@<>",;]{1,64}@[^\s@<>",;]+\.[^\s@<>",;]{2,}$/;
 const MAIL_PAUSE = 60_000; // between two emails of a kind to the same address
 
@@ -18,24 +26,33 @@ const PREFERENCES = {
   vibration: [true, false],
 };
 
-export async function createAuth(store, { google: googleOptions, firebase: firebaseOptions } = {}) {
+export async function createAuth(store, { google: googleOptions, apple: appleOptions, firebase: firebaseOptions } = {}) {
   // Use JWT_SECRET when given; otherwise keep a generated one in the database so
   // sessions survive restarts without any setup.
   const secret = process.env.JWT_SECRET || (await store.setMetaIfMissing('jwt_secret', crypto.randomBytes(48).toString('hex')));
   const google = createGoogle({ secret, ...googleOptions });
+  const apple = createApple({ secret, ...appleOptions });
   // Kept with the accounts, so that a new JWT_SECRET doesn't shut us out of our entries at Firebase.
   const firebase = createFirebase({ secret: await store.setMetaIfMissing('firebase_secret', crypto.randomBytes(32).toString('hex')), ...firebaseOptions });
 
-  const sign = (user) => jwt.sign({ sub: user.id, name: user.username, s: user.session ?? 0 }, secret, { expiresIn: '30d' });
+  const sessions = createSessions(store.sql);
+  /** Apps up to 2.4.0 can't renew a token, so theirs is good for 30 days. LEGACY_TOKENS=off ends that, once nobody has them any more. */
+  const legacy = process.env.LEGACY_TOKENS !== 'off';
+  const sign = (user) => (legacy ? jwt.sign({ sub: user.id, name: user.username, s: user.session ?? 0 }, secret, { expiresIn: '30d' }) : undefined);
+  const access = (user, { id, generation }) => jwt.sign({ sub: user.id, name: user.username, s: user.session ?? 0, sid: id, g: generation }, secret, { expiresIn: ACCESS_SECONDS });
   const verify = (token) => {
     try {
-      const p = jwt.verify(token, secret);
-      return { id: Number(p.sub), username: p.name, issuedAt: (p.iat ?? 0) * 1000, session: p.s ?? 0 };
+      const p = jwt.verify(token, secret, { algorithms: ['HS256'] });
+      return { id: Number(p.sub), username: p.name, issuedAt: (p.iat ?? 0) * 1000, session: p.s ?? 0, sid: p.sid ?? null, generation: p.g ?? 0, only: p.p ?? null };
     } catch {
       return null;
     }
   };
-  const session = (user, more) => ({ token: sign(user), user: ownUser(user), preferences: user.preferences ?? {}, ...more });
+  /** Whoever gets this is signed in. Every way of signing in ends here, so nobody who is suspended comes past it. */
+  const session = (user, more) => {
+    if (user.suspended_at) throw new HttpError(403, 'This account is suspended.', { why: user.suspended_why ?? null });
+    return { token: sign(user), user: ownUser(user), preferences: user.preferences ?? {}, ...more };
+  };
   const taken = (e) => e.code === '23505' || String(e.message).includes('unique');
 
   /**
@@ -43,13 +60,45 @@ export async function createAuth(store, { google: googleOptions, firebase: fireb
    * the account up too (and refuse a token older than the account: the id belongs to someone new).
    * A new password ends every session from before it.
    */
-  async function authenticate(token) {
+  async function authenticate(token, only = null) {
     const claim = token ? verify(token) : null;
-    if (!claim) return null;
-    const user = await store.getUser(claim.id);
-    if (!user || user.session !== claim.session || new Date(user.created_at).getTime() - claim.issuedAt > 5 * 60_000) return null;
-    return { id: user.id, username: user.username };
+    if (!claim || claim.only !== only || (!claim.sid && !legacy)) return null;
+    // A token of a session ends with it, at once: when somebody signs out, or another phone signs this one out.
+    const user = claim.sid ? await sessions.account(claim.id, claim.sid, only ? 0 : claim.generation) : await store.getUser(claim.id);
+    if (!user || user.suspended_at || user.session !== claim.session || new Date(user.created_at).getTime() - claim.issuedAt > 5 * 60_000) return null;
+    return { id: user.id, username: user.username, sid: claim.sid };
   }
+
+  /* ---------- a phone and its two tokens (sessions.js) */
+
+  /** Signed in with an app that can renew its token: it gets a session of its own instead of the long token. */
+  async function openSession(result, device) {
+    const s = await sessions.open(result.user.id, device);
+    return { ...result, token: access(await store.getUser(result.user.id), s), refreshToken: s.refresh, expiresIn: ACCESS_SECONDS };
+  }
+
+  async function refresh(given, device) {
+    const r = await sessions.renew(given, device);
+    if (r.busy) throw new HttpError(409, 'Please try again.', { code: 'busy' });
+    if (r.gone === 'reused') log.warn('a refresh token was used twice, so its session was ended', { user: r.userId, session: r.id });
+    const user = r.gone ? null : await store.getUser(r.userId);
+    if (!user || user.suspended_at) throw new HttpError(401, 'Please sign in again.', { code: 'session_over', why: user ? 'suspended' : r.gone });
+    return { token: access(user, r), refreshToken: r.refresh, expiresIn: ACCESS_SECONDS };
+  }
+
+  /** Signing out with the refresh token of this phone. An unknown one does nothing. */
+  async function signOut(given) {
+    const mine = await sessions.owner(given);
+    if (mine) await sessions.end(mine.id, 'signed_out');
+    return mine;
+  }
+
+  /** The same phone with a new token, after a new name or password. An older app has no session and keeps the long token it was given. */
+  const again = async (result, sid) => (sid ? { ...result, token: access(await store.getUser(result.user.id), { id: sid, generation: await sessions.generation(sid) }), expiresIn: ACCESS_SECONDS } : result);
+
+  /** For the voices only: the app's own piece for them connects again by itself, long after an access token has run out. */
+  const voiceToken = async (user) => { const u = await store.getUser(user.id); return jwt.sign({ sub: u.id, s: u.session ?? 0, sid: user.sid, p: 'voice' }, secret, { expiresIn: '12h' }); };
+  const forVoice = async (token) => (await authenticate(token, 'voice')) ?? authenticate(token);
 
   // Tiny in-memory limiter for login/register attempts.
   const attempts = new Map();
@@ -65,11 +114,13 @@ export async function createAuth(store, { google: googleOptions, firebase: fireb
   const goodName = (username, wrong = 'Username must be 3–20 letters, numbers or underscores.') => {
     const name = String(username ?? '').trim();
     if (!USERNAME_RE.test(name)) throw new HttpError(400, wrong);
+    if (rude(name)) throw new HttpError(400, 'Please choose another name. Children play here too.');
     return name;
   };
-  const goodPassword = (password) => {
+  const goodPassword = (password, username) => {
     const p = String(password ?? '');
-    if (p.length < 6 || p.length > 100) throw new HttpError(400, 'Password must be at least 6 characters.');
+    const why = weak(p, username);
+    if (why) throw new HttpError(400, why, { code: 'weak_password' });
     return p;
   };
   const goodEmail = (email) => {
@@ -134,7 +185,7 @@ export async function createAuth(store, { google: googleOptions, firebase: fireb
     const look = (async () => {
       if (!(await firebase.confirmed(user.email)) || (await store.findUsersByEmail(user.email)).some((u) => u.id !== user.id)) return user;
       return proved(user, user.email);
-    })().catch((e) => { console.error('address not looked up:', e.message); return user; });
+    })().catch((e) => { log.error('address not looked up:', e.message); return user; });
     return Promise.race([look, new Promise((done) => { setTimeout(done, 2500, user).unref(); })]); // the app doesn't wait for long
   }
 
@@ -142,14 +193,14 @@ export async function createAuth(store, { google: googleOptions, firebase: fireb
 
   async function register(username, password, { email, language } = {}) {
     const name = goodName(username);
-    const secretWord = goodPassword(password);
+    const secretWord = goodPassword(password, name);
     if (!String(email ?? '').trim()) throw new HttpError(400, 'Please enter your email address too. Without it nobody can help you when you forget your password.');
     const address = await freeEmail(goodEmail(email));
     if (await store.findUserByName(name)) throw new HttpError(409, 'That username is taken.');
     try {
       const user = await store.createUser(name, await hash(secretWord), { email: address });
       let verifySent = false;
-      if (firebase.on) verifySent = await askToConfirm(user, address, language).catch((e) => { console.error('confirmation email failed:', e.message); return false; });
+      if (firebase.on) verifySent = await askToConfirm(user, address, language).catch((e) => { log.error('confirmation email failed:', e.message); return false; });
       return session(user, { verifySent });
     } catch (e) {
       if (taken(e)) throw new HttpError(409, 'That username is taken.');
@@ -164,14 +215,18 @@ export async function createAuth(store, { google: googleOptions, firebase: fireb
     return text.includes('@') ? store.findUsersByEmail(text) : [await store.findUserByName(text)].filter(Boolean);
   };
 
+  const nobody = hash(crypto.randomUUID());
   async function login(name, password) {
     const users = await meant(name);
+    const typed = String(password ?? '').slice(0, 200);
     for (const user of users) {
-      if (user.password_hash && (await matches(String(password ?? ''), user.password_hash))) return session(await store.updateUser(user.id, { last_login: new Date() }));
+      if (!user.password_hash || !(await matches(typed, user.password_hash))) continue;
+      return session(await store.updateUser(user.id, { last_login: new Date(), ...(old(user.password_hash) && { password_hash: await hash(typed) }) }));
     }
-    const fresh = await renewed(users, String(password ?? ''));
+    if (!users.length) await matches(typed, await nobody); // as slow as with a real account: the time doesn't tell which names exist
+    const fresh = await renewed(users, typed);
     if (fresh) return session(fresh, { renewed: true });
-    if (users.length && users.every((u) => !u.password_hash)) throw new HttpError(401, 'This account signs in with Google. Tap “Continue with Google”.');
+    if (users.length && users.every((u) => !u.password_hash)) throw new HttpError(401, users.some((u) => u.google_sub) ? 'This account signs in with Google. Tap “Continue with Google”.' : 'This account signs in with Apple. Tap “Continue with Apple” on an iPhone.');
     throw new HttpError(401, 'Wrong username or password.');
   }
 
@@ -186,7 +241,7 @@ export async function createAuth(store, { google: googleOptions, firebase: fireb
     if (!waiting.length) return null;
     const [user] = waiting;
     const address = user.reset_email;
-    const found = await firebase.renewed(address, password).catch((e) => { console.error('new password not looked up:', e.message); return null; });
+    const found = await firebase.renewed(address, password).catch((e) => { log.error('new password not looked up:', e.message); return null; });
     if (!found || (user.password_at && found.since <= new Date(user.password_at).getTime())) return null;
     if (waiting.length > 1) throw new HttpError(409, 'Several accounts have this email. Sign in with your username instead.');
     const password_hash = await hash(password);
@@ -237,7 +292,7 @@ export async function createAuth(store, { google: googleOptions, firebase: fireb
         if (!(await mail('reset', address, users[0].preferences?.language ?? language, { waiting }))) return;
         for (const u of users) await store.updateUser(u.id, { reset_email: address });
       })
-      .catch((e) => console.error('password email failed:', e.message));
+      .catch((e) => log.error('password email failed:', e.message));
     return { ok: true };
   }
 
@@ -279,13 +334,13 @@ export async function createAuth(store, { google: googleOptions, firebase: fireb
   }
 
   async function changePassword(userId, current, password) {
-    const secretWord = goodPassword(password);
     const user = await store.getUser(userId);
+    const secretWord = goodPassword(password, user.username);
     if (user.password_hash && !(await matches(String(current ?? ''), user.password_hash))) throw new HttpError(400, 'The current password is wrong.');
     return session(await store.updateUser(userId, { password_hash: await hash(secretWord), password_at: new Date(), session: user.session + 1 }));
   }
 
-  /** Deleting an account for good, only for whoever knows its password (or, with Google alone, types its name). */
+  /** Deleting an account for good, only for whoever knows its password (or, with Google or Apple alone, types its name). */
   async function deleteAccount(userId, { password, username }) {
     const user = await store.getUser(userId);
     if (user.password_hash) {
@@ -305,7 +360,7 @@ export async function createAuth(store, { google: googleOptions, firebase: fireb
     if (user.email !== address) user = await store.updateUser(userId, { email: address, email_verified: false, reset_email: null, confirm_email: null });
     if (firebase.on && !user.email_verified) {
       await askToConfirm(user, address, language).catch((e) => {
-        console.error('confirmation email failed:', e.message);
+        log.error('confirmation email failed:', e.message);
         throw new HttpError(503, 'The email couldn’t be sent. Please try again later.');
       });
     }
@@ -317,22 +372,26 @@ export async function createAuth(store, { google: googleOptions, firebase: fireb
     await firebase.forget(address);
   }
 
-  /* ---------- Google */
+  /* ---------- Google and Apple. `way`: 'google' or 'apple' */
 
-  const googleOn = () => { if (!google.on) throw new HttpError(503, 'Google sign-in isn’t switched on yet.'); };
-  const whoIs = async (idToken) => {
-    googleOn();
-    const person = await google.verify(String(idToken ?? ''));
-    if (!person) throw new HttpError(401, 'Google sign-in didn’t work. Please try again.');
+  const WAYS = {
+    google: { at: google, sub: 'google_sub', off: 'Google sign-in isn’t switched on yet.', failed: 'Google sign-in didn’t work. Please try again.', other: 'That Google account is connected to another player.' },
+    apple: { at: apple, sub: 'apple_sub', off: 'Apple sign-in isn’t switched on yet.', failed: 'Apple sign-in didn’t work. Please try again.', other: 'That Apple Account is connected to another player.' },
+  };
+  const switchedOn = (way) => { if (!WAYS[way].at.on) throw new HttpError(503, WAYS[way].off); };
+  const whoIs = async (way, idToken) => {
+    switchedOn(way);
+    const person = await WAYS[way].at.verify(String(idToken ?? ''));
+    if (!person) throw new HttpError(401, WAYS[way].failed);
     return person;
   };
-  /** What Google knows and the account doesn't have yet. */
-  const facts = (person, user) => ({ google_sub: person.sub, full_name: person.name ?? user.full_name, photo: person.photo ?? user.photo, last_login: new Date() });
+  /** What Google or Apple knows and the account doesn't have yet. */
+  const facts = (way, person, user) => ({ [WAYS[way].sub]: person.sub, full_name: person.name ?? user.full_name, photo: person.photo ?? user.photo, last_login: new Date() });
 
   /** A free username made from somebody's name. */
   async function freeName(person) {
     const from = (text) => String(text ?? '').normalize('NFKD').replace(/[^A-Za-z0-9_ .-]/g, '').trim().replace(/[ .-]+/g, '_').slice(0, 15);
-    const base = [from(person.name), from(person.email.split('@')[0])].find((x) => x.replace(/_/g, '').length >= 3) ?? 'player';
+    const base = [from(person.name), !person.hidden && from(person.email.split('@')[0])].find((x) => x && x.replace(/_/g, '').length >= 3 && !rude(x)) ?? 'player';
     for (let i = 0; i < 30; i++) {
       const name = i === 0 ? base : `${base}${crypto.randomInt(i < 10 ? 100 : 100_000)}`;
       if (!(await store.findUserByName(name))) return name;
@@ -341,63 +400,67 @@ export async function createAuth(store, { google: googleOptions, firebase: fireb
   }
 
   /**
-   * Continue with Google: into the account that belongs to this person, or into a new one.
+   * Continue with Google or Apple: into the account that belongs to this person, or into a new one.
    * An account can have the same email without having proved it. Then it isn't simply handed over, because anybody
    * could have written that address there: its password is asked for once (`password`), or the person starts afresh (`fresh`).
    */
-  async function withGoogle(idToken, { password, fresh } = {}) {
-    const person = await whoIs(idToken);
-    const known = await store.findUserByGoogle(person.sub);
+  async function withPerson(way, idToken, { password, fresh, fullName } = {}) {
+    const { sub } = WAYS[way];
+    const person = await whoIs(way, idToken);
+    const known = await store.findUserBySub(way, person.sub);
     if (known) {
       person.done();
-      return session(await store.updateUser(known.id, facts(person, known)));
+      return session(await store.updateUser(known.id, facts(way, person, known)));
     }
+    // Apple tells the name only once, and only the phone. It proves nothing: a new account is called after it, that's all.
+    if (way === 'apple') person.name = String(fullName ?? '').replace(/\s+/g, ' ').trim().slice(0, 80) || null;
+    if (!person.email) throw new HttpError(400, 'Apple didn’t pass on an email address. Please create an account with your email instead.');
     const same = await store.findUsersByEmail(person.email);
     const owner = same.find((u) => u.email_verified);
     if (owner) {
       // The same person a moment ago (two taps at once) is no stranger.
-      if (owner.google_sub && owner.google_sub !== person.sub) throw new HttpError(409, 'That email belongs to another account.');
+      if (owner[sub] && owner[sub] !== person.sub) throw new HttpError(409, 'That email belongs to another account.');
       person.done();
-      return session(await store.updateUser(owner.id, facts(person, owner)));
+      return session(await store.updateUser(owner.id, facts(way, person, owner)));
     }
     if (same.length && !fresh) {
       const mine = password === undefined ? null : (await Promise.all(same.map(async (u) => (u.password_hash && (await matches(String(password), u.password_hash)) ? u : null)))).find(Boolean);
       if (password !== undefined && !mine) throw new HttpError(400, 'Wrong password.');
       if (!mine) throw new HttpError(409, 'An account with this email exists already.', { connect: { username: same[0].username, email: person.email } });
       person.done();
-      return session(await proved(mine, person.email, facts(person, mine)));
+      return session(await proved(mine, person.email, facts(way, person, mine)));
     }
     for (let i = 0; ; i++) {
       try {
-        const user = await store.createUser(await freeName(person), null, { email: person.email, emailVerified: true, fullName: person.name, photo: person.photo, googleSub: person.sub });
+        const user = await store.createUser(await freeName(person), null, { email: person.email, emailVerified: true, fullName: person.name, photo: person.photo, [`${way}Sub`]: person.sub });
         await store.dropEmailClaims(person.email, user.id);
         person.done();
         return session(user, { isNew: true });
       } catch (e) {
         if (!taken(e)) throw e;
         // Two taps at once: the other one has just made the account. Or somebody took the name.
-        const there = await store.findUserByGoogle(person.sub);
+        const there = await store.findUserBySub(way, person.sub);
         if (there) return session(there);
         if (i >= 3) throw new HttpError(409, 'That username is taken.');
       }
     }
   }
 
-  async function connectGoogle(userId, idToken) {
-    const person = await whoIs(idToken);
-    const known = await store.findUserByGoogle(person.sub);
-    if (known && known.id !== userId) throw new HttpError(409, 'That Google account is connected to another player.');
+  async function connect(way, userId, idToken) {
+    const person = await whoIs(way, idToken);
+    const known = await store.findUserBySub(way, person.sub);
+    if (known && known.id !== userId) throw new HttpError(409, WAYS[way].other);
     const user = await store.getUser(userId);
     person.done();
-    const free = !(await store.findUsersByEmail(person.email)).some((u) => u.email_verified && u.id !== userId);
-    // Google has verified the address, so an account without a proved one gets it as well.
-    if (free && !user.email_verified) return { user: ownUser(await proved(user, person.email, facts(person, user))) };
-    return { user: ownUser(await store.updateUser(userId, facts(person, user))) };
+    const free = !!person.email && !(await store.findUsersByEmail(person.email)).some((u) => u.email_verified && u.id !== userId);
+    // The address is verified, so an account without a proved one gets it as well. A hidden one from Apple only where there is none.
+    if (free && !user.email_verified && !(person.hidden && user.email)) return { user: ownUser(await proved(user, person.email, facts(way, person, user))) };
+    return { user: ownUser(await store.updateUser(userId, facts(way, person, user))) };
   }
-  async function disconnectGoogle(userId) {
+  async function disconnect(way, userId) {
     const user = await store.getUser(userId);
-    if (!user.password_hash) throw new HttpError(400, 'Set a password first, or you couldn’t sign in any more.');
-    return { user: ownUser(await store.updateUser(userId, { google_sub: null, photo: null })) };
+    if (!user.password_hash && !user[WAYS[way === 'google' ? 'apple' : 'google'].sub]) throw new HttpError(400, 'Set a password first, or you couldn’t sign in any more.');
+    return { user: ownUser(await store.updateUser(userId, { [WAYS[way].sub]: null, ...(way === 'google' && { photo: null }) })) };
   }
 
   /* ---------- settings */
@@ -407,23 +470,44 @@ export async function createAuth(store, { google: googleOptions, firebase: fireb
     return { preferences: (await store.savePreferences(userId, good))?.preferences ?? {} };
   }
 
+  /** What somebody wants to be called, in any script, or nothing. The username stays: it is the one that is unique. */
+  async function setDisplayName(userId, given) {
+    const name = String(given ?? '').normalize('NFC').replace(/\s+/g, ' ').trim();
+    if (name && !DISPLAY.test(name)) throw new HttpError(400, 'A display name has up to 24 letters, numbers and spaces.');
+    if (name && !/[\p{L}\p{N}]/u.test(name)) throw new HttpError(400, 'A display name has up to 24 letters, numbers and spaces.');
+    if (rude(name)) throw new HttpError(400, 'Please choose another name. Children play here too.');
+    return { user: ownUser(await store.updateUser(userId, { display_name: name || null })) };
+  }
+
+  /** Shuts an account out, or lets it in again. For the people in charge (social/index.js): every phone is signed out by it. */
+  async function suspend(userId, on, why = '') {
+    const user = await store.getUser(userId);
+    if (!user) throw new HttpError(404, 'No such player.');
+    await store.updateUser(userId, { suspended_at: on ? new Date() : null, suspended_why: on ? String(why).slice(0, 200) || null : null });
+    if (on) await sessions.endAll(userId, 'suspended');
+    return { id: userId, status: on ? 'suspended' : 'active' };
+  }
+
   const middleware = async (req, res, next) => {
     let user;
     try {
       user = await authenticate((req.headers.authorization ?? '').replace(/^Bearer\s+/i, ''));
     } catch (e) {
-      console.error('sign-in check failed', e);
-      return res.status(503).json({ error: 'The game server is busy. Please try again.' });
+      log.error('sign-in check failed', e);
+      return res.status(503).json({ error: 'The game server is busy. Please try again.', code: 'unavailable', requestId: req.id });
     }
-    if (!user) return res.status(401).json({ error: 'Please sign in again.' });
+    if (!user) return res.status(401).json({ error: 'Please sign in again.', code: 'unauthenticated', requestId: req.id });
     req.user = user;
     next();
   };
 
   return {
     register, login, lookAfter, rename, authenticate, middleware, limited, forgot, link, useLink, changePassword, deleteAccount, setEmail, forgetEmail,
-    withGoogle, connectGoogle, disconnectGoogle, setPreferences,
-    startGoogle: () => { googleOn(); return google.start(); },
+    sessions, openSession, signOut, refresh, again, voiceToken, forVoice,
+    withPerson, connect, disconnect, setPreferences, setDisplayName, suspend,
+    start: (way) => { switchedOn(way); return WAYS[way].at.start(); },
+    /** A deleted account also leaves Apple's list. `code`: from Apple's window, a moment ago. */
+    endApple: (code) => apple.end(code),
     /** Lets the next email to an address go out at once; for tests. */
     forgetPause: (address) => { for (const what of ['reset', 'confirm']) mailed.delete(`${what}:${address}`); attempts.delete(`mail:${address}`); },
     /** Which session a token belongs to; a new password starts the next one. */
@@ -431,7 +515,7 @@ export async function createAuth(store, { google: googleOptions, firebase: fireb
     /** A mark that only a server with the same secret can make (platform/handover.js). */
     seal: (text) => crypto.createHmac('sha256', secret).update(text).digest('hex'),
     /** What this server can do, for the sign-in page. */
-    can: { google: google.on, email: firebase.on },
+    can: { google: google.on, apple: apple.on, appleEnds: apple.canEnd, email: firebase.on },
   };
 }
 
@@ -441,20 +525,13 @@ export const publicUser = (u) => ({ id: u.id, username: u.username, createdAt: u
 /** What somebody sees of their own account. */
 export const ownUser = (u) => ({
   ...publicUser(u),
+  displayName: u.display_name ?? null,
+  status: u.suspended_at ? 'suspended' : 'active',
   email: u.email ?? null,
   emailVerified: !!u.email_verified,
   fullName: u.full_name ?? null,
   photo: u.photo ?? null,
   avatar: u.avatar ?? null, // the picture they have chosen (social/avatars.js)
-  providers: [u.password_hash && 'password', u.google_sub && 'google'].filter(Boolean),
+  providers: [u.password_hash && 'password', u.google_sub && 'google', u.apple_sub && 'apple'].filter(Boolean),
   lastLogin: u.last_login ?? null,
 });
-
-export class HttpError extends Error {
-  /** `more` goes to the phone next to the message. */
-  constructor(status, message, more = {}) {
-    super(message);
-    this.status = status;
-    this.more = more;
-  }
-}

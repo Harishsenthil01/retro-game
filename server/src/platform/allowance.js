@@ -4,6 +4,8 @@
 // others don't, and everybody can go on playing.
 //
 //   VOICE_GB   gigabytes a month for voices over the server. On Render 3 unless it is set, anywhere else no limit.
+import { log } from './log.js';
+
 const GB = 1e9;
 
 export function createAllowance({ store, gb = process.env.VOICE_GB ?? (process.env.RENDER ? '3' : ''), now = Date.now }) {
@@ -34,7 +36,7 @@ export function createAllowance({ store, gb = process.env.VOICE_GB ?? (process.e
         }
       }
       if (used >= most) {
-        if (!told) console.warn(`Voices have used their ${gb} GB for ${month}. Until next month they only go directly from phone to phone (VOICE_GB changes that).`);
+        if (!told) log.warn(`Voices have used their ${gb} GB for ${month}. Until next month they only go directly from phone to phone (VOICE_GB changes that).`);
         told = true;
         return false;
       }

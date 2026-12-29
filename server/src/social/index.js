@@ -4,7 +4,8 @@
 //
 // A phone gets the whole picture of its player as one event, `social:state`, whenever something in it has changed, and who is
 // online as small `social:presence` events in between. So a phone that was away for a while is right again with one message.
-import { HttpError } from '../auth.js';
+import { log } from '../platform/log.js';
+import { HttpError } from '../platform/errors.js';
 import { bucket } from '../platform/limits.js';
 import { AVATARS, isAvatar } from './avatars.js';
 import { Presence } from './presence.js';
@@ -17,8 +18,8 @@ const INVITE_LASTS = 2 * HOUR; // an invitation to play, unless the room is gone
 const AGAIN = 30_000; // tapping "Play now" again within this time doesn't disturb the friend a second time
 const REFUSED = 7 * DAY; // so long somebody who said no isn't asked again by the same person
 const MOST_ASKS = 60; // open requests of one player
-const PRIVACY = { asks: ['all', 'played', 'none'], invites: ['friends', 'none'], online: [true, false], seen: [true, false] };
-const USUAL = { asks: 'all', invites: 'friends', online: true, seen: true };
+const PRIVACY = { asks: ['all', 'played', 'none'], invites: ['friends', 'none'], online: [true, false], seen: [true, false], ranked: [true, false], writes: ['friends', 'none'] };
+const USUAL = { asks: 'all', invites: 'friends', online: true, seen: true, ranked: true, writes: 'friends' };
 const REASONS = ['name', 'talk', 'cheat', 'other'];
 
 const no = (message, status = 400) => new HttpError(status, message);
@@ -62,7 +63,7 @@ export async function createSocial({ sql, io, emit, seal, tables, admins = proce
     phones, playing, calmMs,
     onChange(userId, is, was) {
       if (over) return; // the server is ending
-      if (was.online && !is.online) db.seen(userId).catch((e) => console.error('last seen not saved:', e.message));
+      if (was.online && !is.online) db.seen(userId).catch((e) => log.error('last seen not saved:', e.message));
       const privacy = secret.get(userId) ?? USUAL;
       const payload = { id: userId, ...shown(userId, privacy, new Date(now()).toISOString()) };
       for (const friend of circle.get(userId) ?? []) emit(friend, 'social:presence', payload);
@@ -125,14 +126,14 @@ export async function createSocial({ sql, io, emit, seal, tables, admins = proce
           const state = await stateOf(id);
           if (state) emit(id, 'social:state', state);
         } catch (e) {
-          if (!over) console.error('friends not sent:', e.message);
+          if (!over) log.error('friends not sent:', e.message);
         }
       }, 60);
       timer.unref?.();
       waiting.set(id, timer);
     }
   }
-  const tellPhone = (userId, kind, words, to) => { push.send(userId, kind, words, to).catch((e) => console.error('notification not sent:', e.message)); };
+  const tellPhone = (userId, kind, words, to) => { push.send(userId, kind, words, to).catch((e) => log.error('notification not sent:', e.message)); };
 
   /** In every room it is shown who has been invited and hasn't come yet. */
   async function showInvited(game, code) {
@@ -229,7 +230,7 @@ export async function createSocial({ sql, io, emit, seal, tables, admins = proce
     const was = await db.friendship(user.id, id);
     const is = id === user.id ? 'me' : block === 'mine' ? 'blocked' : was?.status === 'friends' ? 'friend' : was?.status === 'asked' ? (was.asked_by === user.id ? 'asked' : 'asks') : null;
     const near = is === 'friend' || is === 'me';
-    return { id, username: them.username, avatar: them.avatar ?? null, number: numberOf(id), createdAt: them.created_at, is, ...(near ? shown(id, privacyOf(them), them.last_seen) : { online: false, playing: null, seen: null }), games: await summary(id) };
+    return { id, username: them.username, displayName: them.display_name ?? null, avatar: them.avatar ?? null, number: numberOf(id), createdAt: them.created_at, is, ...(near ? shown(id, privacyOf(them), them.last_seen) : { online: false, playing: null, seen: null }), games: await summary(id) };
   }
 
   // ---------- come and play
@@ -356,7 +357,8 @@ export async function createSocial({ sql, io, emit, seal, tables, admins = proce
 
   // ---------- for the server
   /** Under /api/social/, for people who are signed in. `summary` (userId) → their results in every game. */
-  function routes(api, wrap, { summary }) {
+  function routes(api, wrap, { summary, suspend }) {
+    const inCharge = (u) => { if (!admins.toLowerCase().split(',').map((x) => x.trim()).filter(Boolean).includes(u.username.toLowerCase())) throw no('Not found', 404); };
     const send = (fn) => wrap(async (req, res) => res.json(await fn(req.user, req.body ?? {}, req)));
     api.get('/', send((u) => stateOf(u.id)));
     api.get('/find', send(async (u, b, req) => {
@@ -386,12 +388,18 @@ export async function createSocial({ sql, io, emit, seal, tables, admins = proce
       await known(id);
       if (!REASONS.includes(b.reason)) throw no('Say what is wrong.');
       await db.report(u.id, id, b.reason, String(b.text ?? '').slice(0, 500));
-      console.warn(`somebody was reported (${b.reason}); GET /api/social/reports shows it to the people in ADMIN_USERS`);
+      log.warn(`somebody was reported (${b.reason}); GET /api/social/reports shows it to the people in ADMIN_USERS`);
       return { ok: true };
     }));
     api.get('/reports', send(async (u) => {
-      if (!admins.toLowerCase().split(',').map((x) => x.trim()).filter(Boolean).includes(u.username.toLowerCase())) throw no('Not found', 404);
+      inCharge(u);
       return { reports: await db.reports() };
+    }));
+    api.put('/suspend/:id', send(async (u, b, req) => {
+      inCharge(u);
+      const id = toId(req.params.id);
+      if (id === u.id) throw no('That is you.');
+      return suspend(id, b.on === true, b.why);
     }));
     api.put('/avatar', send(async (u, b) => {
       if (b.avatar !== null && !isAvatar(b.avatar)) throw no('That picture doesn’t exist.');
@@ -455,7 +463,7 @@ export async function createSocial({ sql, io, emit, seal, tables, admins = proce
           if (room && !t.rooms.inPlay(room)) await showInvited(t.id, room.code);
         }
       } catch (e) {
-        if (!over) console.error('friends not loaded:', e.message);
+        if (!over) log.error('friends not loaded:', e.message);
       }
     },
     /** A phone says something new about itself, has gone, or a match has begun or ended. */
@@ -463,7 +471,7 @@ export async function createSocial({ sql, io, emit, seal, tables, admins = proce
     /** A match is over: these people have played together. */
     played(game, ids) {
       const people = ids.map(Number).filter((id) => Number.isInteger(id) && id > 0);
-      return db.played(game, people).then(() => changed(...people)).catch((e) => console.error('played together not saved:', e.message));
+      return db.played(game, people).then(() => changed(...people)).catch((e) => log.error('played together not saved:', e.message));
     },
     /** A room tells a player how it stands. If somebody has come or gone, invitations into it may be done, and if a match has begun or ended, friends see that. */
     heard(userId, game, state) {
@@ -475,7 +483,18 @@ export async function createSocial({ sql, io, emit, seal, tables, admins = proce
       const first = !crowds.has(key) && n === 1;
       crowds.set(key, n);
       if (crowds.size > 3000) crowds.delete(crowds.keys().next().value);
-      if (!first) showInvited(game, state.code).catch((e) => console.error('invited not shown:', e.message));
+      if (!first) showInvited(game, state.code).catch((e) => log.error('invited not shown:', e.message));
+    },
+    friendIds: db.friendIds,
+    blockers: db.blockers,
+    /** What chat/ has to know about people. */
+    people: {
+      areFriends: async (a, b) => (await db.friendship(a, b))?.status === 'friends' && !(await db.blockBetween(a, b)),
+      takesMessages: async (id) => { const p = await db.person(id); return Boolean(p) && !p.suspended_at && privacyOf(p).writes === 'friends'; },
+      blockers: db.blockers,
+      isHere: (id) => presence.of(id).online,
+      tell: tellPhone,
+      report: db.report,
     },
     async forget(userId) {
       const friends = await db.friendIds(userId);

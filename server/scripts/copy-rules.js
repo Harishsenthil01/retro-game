@@ -22,6 +22,7 @@ export const COPIES = {
   'games/cricket/formats.js': 'games/cricket/local/formats.js',
   'games/cricket/players.js': 'games/cricket/local/players.js',
   'platform/privacy.js': 'platform/language/dictionary/privacy.js',
+  'platform/terms.js': 'platform/language/dictionary/terms.js',
 };
 const path = (p) => fileURLToPath(new URL(p, import.meta.url));
 export const source = (from) => path(`../src/${from}`);

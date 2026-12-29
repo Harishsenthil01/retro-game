@@ -18,10 +18,11 @@ export const WINS = {
 /** How many cards a match has, unless somebody chooses fewer. */
 export const FULL = { wwe: 52, ipl: 52, odi: 52 };
 
-/** A figure as it is printed ("200*", "5/32", 45.3) → numbers in which the better one is larger. Null for N/A. */
+/** A figure as it is printed ("200*", "5/32", 45.3) → numbers in which the better one is larger. Null for N/A, and for a 0: nobody wins with nothing. */
 export function strength(printed, how) {
   if (printed === null || printed === undefined) return null;
   const text = String(printed);
+  if (Number.parseFloat(text) === 0 && !text.endsWith('*')) return null;
   if (how === 'bowling') {
     const [wickets, runs] = text.split('/').map(Number);
     return [wickets, -runs]; // more wickets, then fewer runs
@@ -84,7 +85,7 @@ export class Referee {
     const how = this.wins[stat];
     assert.ok(how, `"${stat}" is not a stat that is played here`);
     const own = this.card(this.piles[this.caller][0]);
-    if (cause !== 'tie') assert.notEqual(own.figures[stat], null, `${own.name} has no ${stat}, so it can’t be called`);
+    if (cause !== 'tie') assert.notEqual(strength(own.figures[stat], this.wins[stat]), null, `${own.name} has no ${stat}, or 0, so it can’t be called`);
     if (cause === 'timeout') assert.equal(this.skipped, this.playing.length - 1, 'the clock calls a stat only when everybody was too slow');
     const inPot = this.pot.length;
     const plays = this.playing.map((id) => { const card = this.piles[id].shift(); return { id, card, figure: this.card(card).figures[stat] }; });
@@ -257,7 +258,7 @@ export class Referee {
       const cards = hidden(m) ? {} : m.phase === 'choose' ? mine : m.phase === 'reveal' ? Object.fromEntries(at.moment.shown.plays) : {};
       assert.deepEqual(m.cards, Object.fromEntries(Object.entries(cards).map(([id, card]) => [String(id), card])), `${about}: the cards it can see`);
       const own = m.phase === 'choose' && m.callerId === me && !hidden(m);
-      const has = own ? Object.keys(this.wins).filter((stat) => this.card(at.tops[me]).figures[stat] !== null) : [];
+      const has = own ? Object.keys(this.wins).filter((stat) => strength(this.card(at.tops[me]).figures[stat], this.wins[stat]) !== null) : [];
       assert.deepEqual(m.callable, has, `${about}: what can be called`);
       n++;
     }

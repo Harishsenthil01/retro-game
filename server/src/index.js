@@ -1,3 +1,4 @@
+import { log } from './platform/log.js';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createApp } from './app.js';
@@ -13,9 +14,9 @@ const app = await createApp({ dataDir });
 const { server, store, restored } = app;
 
 server.listen(port, '0.0.0.0', () => {
-  console.log(`Retro Game server on http://localhost:${port}  (db: ${store.kind}, restored rooms: ${restored}, password check: ${kind})`);
+  log.info(`Retro Game server on http://localhost:${port}  (db: ${store.kind}, restored rooms: ${restored}, password check: ${kind})`);
   if (process.env.NODE_ENV === 'production' && !process.env.JWT_SECRET) {
-    console.warn('JWT_SECRET is not set; using a secret stored in the database.');
+    log.warn('JWT_SECRET is not set; using a secret stored in the database.');
   }
   stayAwake();
   watch(app);
@@ -27,11 +28,11 @@ async function end(code) {
   if (ending) return;
   ending = true;
   setTimeout(() => process.exit(code), 20_000).unref();
-  const saved = await app.stop().catch((e) => console.error('not everything was saved:', e.message));
-  console.log(saved === null ? 'The end. A newer server has the rooms.' : `The end. Rooms saved: ${saved ?? '?'}`);
+  const saved = await app.stop().catch((e) => log.error('not everything was saved:', e.message));
+  log.info(saved === null ? 'The end. A newer server has the rooms.' : `The end. Rooms saved: ${saved ?? '?'}`);
   process.exit(code);
 }
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => end(0));
 // A mistake nobody caught. One that only concerns a single answer is written down; after any other the server starts afresh.
-process.on('unhandledRejection', (e) => console.error('nobody caught:', e));
-process.on('uncaughtException', (e) => { console.error('the server has to start again:', e); end(1); });
+process.on('unhandledRejection', (e) => log.error('nobody caught:', e));
+process.on('uncaughtException', (e) => { log.error('the server has to start again:', e); end(1); });

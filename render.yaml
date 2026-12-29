@@ -20,7 +20,21 @@ services:
       # Optional, see "Google sign-in and emails" in the README. Leave them empty to switch them on later.
       - key: GOOGLE_CLIENT_ID
         sync: false
+      # Optional, for the App Store: see mobile/STORES.md, step 4.
+      - key: APPLE_TEAM_ID
+        sync: false
+      - key: APPLE_KEY_ID
+        sync: false
+      - key: APPLE_PRIVATE_KEY
+        sync: false
       - key: FIREBASE_API_KEY
+        sync: false
+      # Optional: older apps are asked to update; 1 for MAINTENANCE closes the server for repairs. See server/src/platform/versions.js.
+      - key: APP_LEAST
+        sync: false
+      - key: APP_NEWEST
+        sync: false
+      - key: MAINTENANCE
         sync: false
       # Optional: the players who may manage the cricketers and add WWE cards for everyone, with commas between them.
       - key: ADMIN_USERS

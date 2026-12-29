@@ -118,7 +118,9 @@ test('every table size and every wrong-guess rule plays to the end, and the prof
       const prof = await api('/profile', { token: p.token });
       const { stats } = prof.body;
       assert.deepEqual([stats.games, stats.rounds, stats.earned], [1, 2, ps[0].state.game.totals[p.id]]);
-      assert.equal(stats.wins, ps[0].state.game.standings.find((s) => s.userId === p.id).rank === 1 ? 1 : 0);
+      const { standings } = ps[0].state.game;
+      const tied = standings.every((s) => s.rank === 1); // everybody has the same: nobody has won
+      assert.deepEqual([stats.wins, stats.draws], tied ? [0, 1] : [standings.find((s) => s.userId === p.id).rank === 1 ? 1 : 0, 0]);
       assert.equal(stats.roles.reduce((n, r) => n + r.times, 0), 2);
       assert.deepEqual((await api('/history', { token: p.token })).body, { games: [] }, 'games themselves aren’t kept; app 2.0.0 still asks');
       assert.equal(prof.body.user.username, p.name);

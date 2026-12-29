@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { api, getServer, getToken, loadSession, setServer } from '../lib/api';
+import { api, changeLongToken, getServer, hasSession, loadSession, setServer } from '../lib/api';
 import { findServer, hasNetwork, isLanAddress, ping, portOf } from '../lib/discover';
 import { sendCrashes } from '../lib/crashes';
 import * as repo from '../db/repo';
@@ -29,6 +29,7 @@ export function AuthProvider({ children }) {
 
   /** The account as the server knows it. */
   const loadAccount = useCallback(async () => {
+    await changeLongToken();
     const me = await api('/me');
     setUser(me.user);
     setSavedConfig(me.savedConfig);
@@ -112,7 +113,7 @@ export function AuthProvider({ children }) {
       if (found) {
         await changeServer(found);
         setReach('ok');
-        if (getToken()) await refresh();
+        if (hasSession()) await refresh();
         else setStatus((st) => (st === 'offline' || st === 'loading' ? 'out' : st));
         return found;
       }
@@ -128,21 +129,21 @@ export function AuthProvider({ children }) {
   const reconnect = useCallback(async () => {
     setReach('unknown');
     if (await checkServer()) {
-      if (getToken()) await refresh();
+      if (hasSession()) await refresh();
       else setStatus((st) => (st === 'offline' ? 'out' : st));
       return true;
     }
     if (isLanAddress(getServer())) return !!(await searchWifi());
     if (!(await wakeServer())) return false;
     loadMeta();
-    if (getToken()) await refresh();
+    if (hasSession()) await refresh();
     else setStatus((st) => (st === 'offline' ? 'out' : st));
     return true;
   }, [checkServer, refresh, searchWifi, wakeServer, loadMeta]);
 
   useEffect(() => {
     (async () => {
-      const { token, serverUrl } = await loadSession();
+      const { signedIn, serverUrl } = await loadSession();
       setServerState(serverUrl);
       const up = serverUrl ? await checkServer() : (setReach('down'), false);
       if (!up && isLanAddress(serverUrl)) {
@@ -154,14 +155,14 @@ export function AuthProvider({ children }) {
         wakeServer().then((ok) => {
           if (!ok) return;
           loadMeta();
-          if (getToken()) refresh();
+          if (hasSession()) refresh();
           else setStatus((st) => (st === 'offline' ? 'out' : st));
         });
         // Asking it for the account would only keep everybody waiting in front of an empty screen.
-        if (token && await openSaved()) return;
+        if (signedIn && await openSaved()) return;
       }
       loadMeta();
-      if (token) await refresh();
+      if (signedIn) await refresh();
       else setStatus('out');
     })();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -175,7 +176,7 @@ export function AuthProvider({ children }) {
 
   /** Somebody has signed in, whichever way they did it. */
   const enter = useCallback(async (result) => {
-    if (!result) return null; // they closed Google's window
+    if (!result) return null; // they closed Google's or Apple's window
     await openSession(result);
     speakNext.current = await settingsOnEntering(result.preferences);
     setUser(result.user);
@@ -187,7 +188,7 @@ export function AuthProvider({ children }) {
   }, [loadMeta, loadAccount]);
   const signIn = useCallback((login, password) => accounts.signIn(login, password).then(enter), [enter]);
   const signUp = useCallback((details) => accounts.signUp(details).then(enter), [enter]);
-  const signInWithGoogle = useCallback((how) => accounts.continueWithGoogle(how).then(enter), [enter]);
+  const signInWith = useCallback((way, how) => accounts.continueWith(way, how).then(enter), [enter]);
 
   /** Something about the account has changed. A result with a token replaces the old one: it carries the name, and a new password ends the others. */
   const change = useCallback(async (result) => {
@@ -196,11 +197,13 @@ export function AuthProvider({ children }) {
     setUser(result.user);
     return result.user;
   }, []);
+  const setDisplayName = useCallback((name) => accounts.setDisplayName(name).then(change), [change]);
   const rename = useCallback((username) => accounts.changeName(username).then(change), [change]);
   const changePassword = useCallback((current, password) => accounts.changePassword(current, password).then(change), [change]);
   const setEmail = useCallback((email) => accounts.setEmail(email).then(async (result) => { await change(result); return result; }), [change]);
-  const connectGoogle = useCallback(() => accounts.connectGoogle().then(change), [change]);
-  const disconnectGoogle = useCallback(() => accounts.disconnectGoogle().then(change), [change]);
+  /** Google or Apple: 'google', 'apple'. */
+  const connect = useCallback((way) => accounts.connect(way).then(change), [change]);
+  const disconnect = useCallback((way) => accounts.disconnect(way).then(change), [change]);
 
   const logout = useCallback(async () => {
     await closeSession();
@@ -210,14 +213,15 @@ export function AuthProvider({ children }) {
     setStatus('out');
   }, []);
   /** The account goes for good, and with it what this phone kept for it: its matches against the computer. */
-  const deleteAccount = useCallback(async (proof) => {
-    await accounts.deleteAccount(proof);
+  const deleteAccount = useCallback(async (proof, how) => {
+    if (!(await accounts.deleteAccount(proof, how))) return false;
     await repo.forgetOwner(String(user.id)).catch(() => {});
     await logout();
+    return true;
   }, [user, logout]);
 
   return (
-    <AuthCtx.Provider value={{ status, offline, user, meta, savedConfig, setSavedConfig, server, changeServer, signIn, signUp, signInWithGoogle, rename, changePassword, setEmail, connectGoogle, disconnectGoogle, deleteAccount, logout, refresh, loadMeta, reach, checkServer, searchWifi, reconnect, searchProgress, searchResult }}>
+    <AuthCtx.Provider value={{ status, offline, user, meta, savedConfig, setSavedConfig, server, changeServer, signIn, signUp, signInWith, rename, setDisplayName, changePassword, setEmail, connect, disconnect, deleteAccount, logout, refresh, loadMeta, reach, checkServer, searchWifi, reconnect, searchProgress, searchResult }}>
       {children}
     </AuthCtx.Provider>
   );

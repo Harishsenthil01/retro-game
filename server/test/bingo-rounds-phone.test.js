@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { app, missing, openSqlite, phoneCode } from './phone.js';
+import { app, goesOn, missing, openSqlite, phoneCode } from './phone.js';
 import { BingoReferee, told } from './referee-bingo.js';
 
 const opts = { skip: missing };
@@ -89,8 +89,9 @@ async function pass(n, size, { misses = 0, breaks = 0, each = false, ...change }
   let missed = null;
   let pauses = 0;
   let refused = 0;
+  const moving = goesOn();
   for (let i = 0; table.status !== 'finished'; i++) {
-    assert.ok(i < 400_000, 'the match goes on');
+    moving(table);
     if (table.match.phase === 'choose' && breaks && Math.random() < breaks) {
       // The app is closed in the middle of the match and opened again.
       pauses++;
@@ -173,8 +174,9 @@ async function against(count, level, size, { breaks = 0, own = false, ...change 
   try {
     await solo.start({ owner, count, level, rules, sheet });
     await solo.open({ owner: owner.id });
+    const moving = goesOn();
     for (let i = 0, turn = 0; solo.currentTable().status !== 'finished'; i++) {
-      assert.ok(i < 400_000, 'the match goes on');
+      moving(solo.currentTable());
       const { match } = solo.currentTable();
       if (breaks && match.phase === 'choose' && Math.random() < breaks) {
         pauses++;

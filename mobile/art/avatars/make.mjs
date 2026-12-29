@@ -1,8 +1,9 @@
 /**
- * The 40 pictures a player can choose, in 3D: every character is modelled here out of soft shapes and rendered on the Mac's
- * graphics chip (studio.metal, render.swift). Own work, so nothing has to be licensed or credited.
+ * The 40 pictures a player can choose, the faces of the computers, and the two groups on the first page of every game, in 3D:
+ * every character is modelled here out of soft shapes and rendered on the Mac's graphics chip (studio.metal, render.swift). Own
+ * work, so nothing has to be licensed or credited.
  *
- *   node art/avatars/make.mjs <folder of sharp> [--only id,id] [--quick] [--sheet file.jpg]
+ *   node art/avatars/make.mjs <folder of sharp> [--set people|robots|groups] [--only id,id] [--quick] [--sheet file.jpg]
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -16,7 +17,7 @@ const args = process.argv.slice(2);
 const sharp = createRequire(import.meta.url)(path.resolve(args[0]));
 const flag = (n) => (args.includes(n) ? args[args.indexOf(n) + 1] : undefined);
 const quick = args.includes('--quick');
-const OUT = path.join(HERE, '../../assets/avatars');
+const OUT = path.join(HERE, '../../assets/avatars'), PLAY = path.join(HERE, '../../assets/play'); // the robots and the groups
 const SIZE = 320;
 
 // ---- colours
@@ -78,8 +79,9 @@ class Figure {
     set(M.skin, skin, 0.52); set(M.hair, hair, 0.34); set(M.brow, p.brow ? rgb(HAIR[p.brow]) : mix(hair, [0.05, 0.02, 0.02], ['white', 'grey'].includes(p.hair) ? 0.12 : 0.25), 0.6);
     set(M.cloth, p.colour, 0.75); set(M.cloth2, p.second ?? '#ffffff', 0.75); set(M.line, mix(skin, [0.08, 0.005, 0.01], 0.82), 0.6); set(M.eye, '#17131a', 0.12); set(M.white, '#fbf8f4', 0.28);
     set(M.frame, p.frame ?? '#2a2230', 0.22); set(M.tongue, '#e8536a', 0.4); set(M.lip, mix(skin, rgb('#c22b48'), 0.62), 0.32); set(M.gold, '#f0b03a', 0.18); set(M.tie, p.tie ?? '#ff4f7b', 0.55); set(M.scarf, p.tie ?? '#3aa79a', 0.72); set(M.extra, p.extra ?? '#ffffff', 0.6); set(M.lens, '#1b1722', 0.08);
+    for (const [m, [c, rough]] of Object.entries(this.paint ?? {})) set(m, c, rough);
     const bg = rgb(p.bg);
-    const v4 = [[...this.A], [...this.B], s.hair, s.hair2, s.beard, [...this.body, s.kind], s.pattern, [...unfilm(mix(bg, [1, 1, 1], 0.14)), 0], [...unfilm(mix(bg, [0, 0, 0], 0.22)), 0], [-0.20, 9, (p.age === 'child' ? 1.74 : 1.80) + (TALL[p.style] ?? 0), -0.24 + (TALL[p.style] ?? 0) * 0.75], [this.my, s.open, s.mw, s.mh], [0, s.scarf, this.neck, i + 1]];
+    const v4 = [[...this.A], [...this.B], s.hair, s.hair2, s.beard, [...this.body, s.kind], s.pattern, [...unfilm(mix(bg, [1, 1, 1], 0.14)), 0], [...unfilm(mix(bg, [0, 0, 0], 0.22)), 0], [-0.20, 9, this.camera?.[0] ?? (p.age === 'child' ? 1.74 : 1.80) + (TALL[p.style] ?? 0), this.camera?.[1] ?? -0.24 + (TALL[p.style] ?? 0) * 0.75], [this.my, s.open, s.mw, s.mh], [0, s.scarf, this.neck, i + 1]];
     const all = [...this.shapes, ...this.holes];
     const balls = all.map((x) => {
       if (x.a[3] === 1) { const pts = [x.a, x.b, x.c].map((v) => v.slice(0, 3)); const c = [0, 1, 2].map((k) => (Math.min(...pts.map((v) => v[k])) + Math.max(...pts.map((v) => v[k]))) / 2); return [...c, Math.max(...pts.map((v) => len(sub(v, c)))) + Math.max(x.d[0], x.d[1])]; }
@@ -311,22 +313,108 @@ export const PEOPLE = {
   'elder-m5': P('elder', 'b', 'white', 'cap', 'stripes', '#2f6fb3', '#e2607a', { tie: '#4b5a6d', beard: 'long' }),
 };
 
+// ---- the computers
+/**
+ * hue: the colour the app knows it by (AIPlayerFactory.js). back: how light the background is. head: half width, height, depth and how round. eyes, mouth, top, ears: see robot().
+ * shell, trim, body: its colours. glow: what its eyes shine in.
+ */
+export const ROBOTS = {
+  'robot-165': { hue: 165, back: 0.40, shell: '#f6f8fc', trim: '#0f8f78', body: '#ffb52b', glow: [0.10, 1.35, 1.15], eyes: 'round', mouth: 'smile', top: 'antenna', ears: 'disc' },
+  'robot-265': { hue: 265, back: 0.80, shell: '#7c52ea', trim: '#46259e', body: '#f1edff', glow: [0.30, 1.15, 1.5], eyes: 'happy', mouth: 'open', top: 'two', ears: 'disc' },
+  'robot-35': { hue: 35, back: 0.84, shell: '#ff9f1c', trim: '#c9520a', body: '#3d4a68', glow: [1.45, 1.15, 0.25], eyes: 'square', mouth: 'grid', top: 'bulb', ears: 'bolt', head: [0.98, 0.72, 0.68, 0.26] },
+  'robot-205': { hue: 205, back: 0.44, shell: '#f3f7fd', trim: '#1668c4', body: '#dbe9fb', glow: [0.12, 0.85, 1.6], eyes: 'bar', mouth: 'line', top: 'fin', ears: 'disc', head: [0.92, 0.80, 0.74, 0.62] },
+  'robot-330': { hue: 330, back: 0.84, shell: '#ff4f97', trim: '#a8175b', body: '#ffe3ef', glow: [1.45, 0.75, 1.15], eyes: 'wink', mouth: 'smile', top: 'bow', ears: 'disc', head: [0.94, 0.76, 0.72, 0.58] },
+  'robot-95': { hue: 95, back: 0.82, shell: '#6fbf2f', trim: '#33761a', body: '#f3f7e8', glow: [0.95, 1.5, 0.18], eyes: 'tall', mouth: 'open', top: 'spring', ears: 'horn' },
+  'robot-12': { hue: 12, back: 0.85, shell: '#e8432a', trim: '#861a13', body: '#f6e9dc', glow: [1.5, 1.05, 0.18], eyes: 'half', mouth: 'grid', top: 'fin', ears: 'bolt', head: [0.98, 0.74, 0.70, 0.36] },
+  'robot-295': { hue: 295, back: 0.42, shell: '#f8f3fb', trim: '#8f2fae', body: '#e7c9f2', glow: [1.15, 0.45, 1.6], eyes: 'ring', mouth: 'smile', top: 'dish', ears: 'disc', head: [0.90, 0.80, 0.74, 0.60] },
+  'robot-185': { hue: 185, back: 0.82, shell: '#13a3bd', trim: '#085466', body: '#eaf8fb', glow: [0.35, 1.45, 1.25], eyes: 'round', mouth: 'open', top: 'crown', ears: 'horn' },
+};
+function robot(F, r) {
+  const [w, h, dp, round] = r.head ?? [0.95, 0.74, 0.70, 0.44], y = 0.10, s = F.scene, SHELL = M.white, TRIM = M.tie, METAL = M.frame, GLOW = M.eye, GLASS = M.lens;
+  F.A = [0.4, 0.4, 0.4, 0.1]; F.B = [0.3, 0.3, 0.3, 0]; s.hair2[3] = 0; // the head of a person, hidden inside
+  F.neck = 0.26; F.body = [1.06, 0.72, -1.80]; F.camera = [1.50, 0.05]; const top = F.body[2] + F.body[1] * 0.62 + 0.36;
+  F.paint = { [SHELL]: [r.shell, 0.20], [TRIM]: [r.trim, 0.24], [M.cloth]: [r.body, 0.24], [GLOW]: [r.glow, 0.5], [GLASS]: ['#0b1226', 0.05], [METAL]: ['#8d97ab', 0.22], [M.gold]: ['#ffc02e', 0.16], [M.skin]: ['#8d97ab', 0.3], [M.extra]: [[1.6, 1.6, 1.6], 0.2] };
+  // head, the frame of the screen, the screen
+  F.add(3, [0, y, 0], { r: [w, h, dp], r0: round, m: SHELL });
+  const front = dp + 0.075, sw = w * 0.79, sh = h * 0.66, sy = y - 0.01;
+  F.add(3, [0, sy, front - 0.385], { r: [sw + 0.075, sh + 0.075, 0.33], r0: 0.33, m: TRIM });
+  F.add(3, [0, sy, front - 0.32], { r: [sw, sh, 0.32], r0: 0.30, m: GLASS });
+  const at = (x, v, l = 0) => [x, sy + v, front + l - 0.35 * Math.max(0, Math.abs(x) - sw + 0.34) ** 2 * 2];
+  const arc = (x, v, k, t, drop) => F.strand(at(x - k, v, 0.004), at(x, v + drop, 0.01), at(x + k, v, 0.004), t, t, GLOW, 0);
+  const ex = sw * 0.44, ey = 0.10;
+  F.mirror((q) => {
+    const c = at(q * ex, ey);
+    if (r.eyes === 'round') { F.ball(c, [0.125, 0.155, 0.045], GLOW); F.ball(at(q * ex - 0.035, ey + 0.055, 0.045), [0.030, 0.035, 0.012], M.extra); }
+    if (r.eyes === 'tall') { F.ball(c, [0.095, 0.185, 0.045], GLOW); F.ball(at(q * ex - 0.025, ey + 0.08, 0.045), [0.026, 0.036, 0.012], M.extra); }
+    if (r.eyes === 'happy' || (r.eyes === 'wink' && q > 0)) arc(q * ex, ey - 0.045, 0.145, 0.044, 0.24);
+    if (r.eyes === 'wink' && q < 0) { F.ball(c, [0.125, 0.155, 0.045], GLOW); F.ball(at(q * ex - 0.035, ey + 0.055, 0.045), [0.030, 0.035, 0.012], M.extra); }
+    if (r.eyes === 'square') F.add(3, c, { r: [0.135, 0.135, 0.04], r0: 0.038, m: GLOW });
+    if (r.eyes === 'half') { F.add(4, add(c, [0, 0.03, 0]), { r: [0.150, 0.165, 0.045], c: [0, 0.015, 0], m: GLOW }); F.add(3, at(q * ex, ey + 0.075), { r: [0.175, 0.022, 0.03], r0: 0.02, m: GLOW }); }
+    if (r.eyes === 'ring') { F.add(2, c, { r: [0.125, 0.125, 1], r0: 0.040, m: GLOW, q: spin([1, 0, 0], 90) }); }
+  });
+  if (r.eyes === 'bar') { F.add(3, at(0, ey), { r: [sw * 0.72, 0.088, 0.04], r0: 0.038, m: GLOW }); F.mirror((q) => F.ball(at(q * ex * 0.9, ey, 0.035), [0.055, 0.07, 0.018], GLASS)); }
+  const my = -0.235;
+  if (r.mouth === 'smile') arc(0, my + 0.055, 0.17, 0.030, -0.15);
+  if (r.mouth === 'line') F.add(3, at(0, my), { r: [0.15, 0.030, 0.03], r0: 0.028, m: GLOW });
+  if (r.mouth === 'open') F.add(4, at(0, my + 0.065, -0.005), { r: [0.165, 0.155, 0.045], c: [0, 0.0, 0], m: GLOW });
+  if (r.mouth === 'grid') for (const x of [-0.15, -0.05, 0.05, 0.15]) F.add(3, at(x, my), { r: [0.036, 0.062, 0.03], r0: 0.024, m: GLOW });
+  // ears
+  F.mirror((q) => {
+    F.ball([q * (w + 0.015), y, -0.02], [0.13, 0.31, 0.31], TRIM);
+    if (r.ears === 'disc') F.ball([q * (w + 0.11), y, -0.02], [0.075, 0.185, 0.185], METAL);
+    if (r.ears === 'bolt') { F.add(3, [q * (w + 0.15), y, -0.02], { r: [0.13, 0.115, 0.115], r0: 0.04, m: METAL }); F.ball([q * (w + 0.27), y, -0.02], [0.07, 0.17, 0.17], M.gold); }
+    if (r.ears === 'horn') { F.strand([q * (w + 0.08), y + 0.02, -0.02], [q * (w + 0.26), y + 0.10, -0.02], [q * (w + 0.27), y + 0.44, -0.04], 0.075, 0.045, METAL, 0); F.ball([q * (w + 0.27), y + 0.50, -0.04], 0.105, M.gold); }
+  });
+  // on top
+  const t = y + h;
+  const base = (x = 0, k = 1) => F.ball([x, t - 0.01, -0.04], [0.21 * k, 0.09 * k, 0.21 * k], TRIM);
+  if (r.top === 'antenna') { base(); F.strand([0, t, -0.04], [0.02, t + 0.2, -0.04], [0, t + 0.36, -0.04], 0.045, 0.036, METAL, 0); F.ball([0, t + 0.46, -0.04], 0.145, M.gold); }
+  if (r.top === 'two') F.mirror((q) => { base(q * 0.40, 0.8); F.strand([q * 0.40, t, -0.04], [q * 0.42, t + 0.2, -0.04], [q * 0.56, t + 0.36, -0.04], 0.040, 0.034, METAL, 0); F.ball([q * 0.59, t + 0.43, -0.04], 0.120, M.gold); });
+  if (r.top === 'fin') { F.add(3, [0, t - 0.02, -0.10], { r: [0.095, 0.27, 0.52], r0: 0.09, m: TRIM }); F.mirror((q) => F.add(3, [q * 0.30, t - 0.05, -0.12], { r: [0.065, 0.17, 0.40], r0: 0.06, m: METAL })); }
+  if (r.top === 'bulb') { F.ball([0, t, -0.04], [0.30, 0.12, 0.30], METAL); F.ball([0, t + 0.20, -0.04], [0.235, 0.27, 0.235], M.tongue); F.paint[M.tongue] = [[1.9, 0.42, 0.16], 0.08]; }
+  if (r.top === 'spring') { base(0, 1.1); for (let i = 0; i < 4; i++) F.add(2, [0, t + 0.10 + i * 0.085, -0.04], { r: [0.115, 0.115, 1], r0: 0.032, m: METAL, q: spin([0, 0, 1], 9) }); F.ball([0, t + 0.52, -0.04], 0.165, M.gold); }
+  if (r.top === 'dish') { base(); F.strand([0, t, -0.04], [0, t + 0.12, -0.04], [0.03, t + 0.24, -0.02], 0.05, 0.045, METAL, 0); F.add(4, [0.05, t + 0.42, 0.02], { r: [0.36, 0.26, 0.36], c: [0, 0, 0], m: TRIM, q: spin([1, 0, 0.35], 58) }); F.ball([0.02, t + 0.46, 0.20], 0.085, M.gold); }
+  if (r.top === 'bow') { F.ball([0.36, t + 0.07, 0.10], [0.105, 0.105, 0.105], M.gold); for (const q of [-1, 1]) F.ball([0.36 + q * 0.215, t + 0.09 - q * 0.045, 0.08], [0.205, 0.165, 0.10], TRIM, 0.02, spin([0, 0, 1], -12 + q * 16)); }
+  if (r.top === 'crown') { F.add(2, [0, t + 0.03, -0.04], { r: [0.40, 0.40, 1.6], r0: 0.055, m: M.gold }); for (let i = 0; i < 7; i++) { const a = (i / 7) * 6.283 + 0.22, x = Math.sin(a) * 0.40, z = Math.cos(a) * 0.40 - 0.04; F.strand([x, t + 0.05, z], [x * 1.05, t + 0.18, z * 1.05], [x * 1.12, t + 0.29, z * 1.12], 0.085, 0.026, M.gold, 0.02); F.ball([x * 1.13, t + 0.31, z * 1.13], 0.052, TRIM); } }
+  // neck and body
+  F.strand([0, -0.55, -0.06], [0, -0.9, -0.08], [0, top, -0.08], 0.24, 0.24, METAL, 0);
+  for (const v of [-0.72, -0.84]) F.add(2, [0, v, -0.07], { r: [0.245, 0.245, 1], r0: 0.045, m: METAL });
+  F.add(2, [0, top - 0.10, -0.08], { r: [0.46, 0.44, 1.5], r0: 0.075, m: TRIM, b: 0.01 });
+  F.mirror((q) => F.ball([q * 1.02, F.body[2] + 0.34, -0.06], [0.30, 0.30, 0.30], TRIM));
+  const chest = F.chest(0, F.body[2] + 0.36, 0.0); F.ball(chest, [0.17, 0.17, 0.07], TRIM); F.ball(add(chest, [0, 0, 0.05]), [0.105, 0.105, 0.045], GLOW);
+}
+
+/** The groups for "Play with friends" and "Play with computer": who, how large, where in the picture (0 to 1), turned by how many degrees. The last one stands in front. */
+export const GROUPS = {
+  friends: [['teen-m2', 0.76, 0.215, 0.33, -6], ['teen-f1', 0.76, 0.785, 0.33, 6], ['teen-m5', 0.90, 0.50, 0.135, 0]],
+  computers: [['robot-35', 0.74, 0.205, 0.37, -7], ['robot-265', 0.74, 0.795, 0.37, 7], ['robot-165', 0.90, 0.50, 0.125, 0]],
+};
+
 const only = flag('--only')?.split(',');
-const jobs = Object.entries(PEOPLE).map(([id, p], i) => {
-  if (only && !only.includes(id)) return null;
-  const F = new Figure({ ...p, sex: id.split('-')[1][0] }, i);
-  face(F); clothes(F); hair(F); if (p.beard) beard(F);
+const set = flag('--set') ?? 'people';
+const figure = (id) => {
+  if (ROBOTS[id]) { const i = 60 + Object.keys(ROBOTS).indexOf(id), F = new Figure({ age: 'teen', sex: 'm', skin: 'a', hair: 'black', style: 'robot', colour: '#ffffff', bg: hsl(ROBOTS[id].hue, ROBOTS[id].back), more: [] }, i); robot(F, ROBOTS[id]); return F.finish(id, i); }
+  const i = Object.keys(PEOPLE).indexOf(id), F = new Figure({ ...PEOPLE[id], sex: id.split('-')[1][0] }, i);
+  face(F); clothes(F); hair(F); if (F.p.beard) beard(F);
   return F.finish(id, i);
-}).filter(Boolean);
+};
+function hsl(h, l) { const f = (n) => { const k = (n + h / 30) % 12; return Math.round(255 * (l - 0.62 * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); }; return `#${f(0)}${f(8)}${f(4)}`; }
+/** The same figure, white on black: where the picture has to be seen through. It stands on nothing, so its colours take no light from a background. */
+const MATTE = 16 * 4 + 7 * 4 + 3;
+const matte = (job) => ({ ...job, id: `${job.id}-matte`, scene: job.scene.map((v, k) => (k === MATTE ? 1 : v)) });
+const wanted = set === 'robots' ? Object.keys(ROBOTS) : set === 'groups' ? [...new Set(Object.values(GROUPS).flat().map(([id]) => id))] : Object.keys(PEOPLE);
+const jobs = wanted.filter((id) => !only || only.includes(id)).map(figure).flatMap((job) => (set === 'groups' ? [job, matte(job)] : [job]));
 const N = quick ? 200 : 512, tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'avatars-'));
 fs.writeFileSync(path.join(tmp, 'jobs.json'), JSON.stringify({ size: N, passes: quick ? 14 : 44, jobs }));
 execFileSync('swift', [path.join(HERE, 'render.swift'), path.join(tmp, 'jobs.json'), tmp], { stdio: 'inherit' });
 const made = [];
-if (!quick) fs.mkdirSync(OUT, { recursive: true });
+const TO = set === 'people' ? OUT : PLAY;
+if (!quick) fs.mkdirSync(TO, { recursive: true });
+if (set === 'groups') { await groups(); process.exit(); }
 for (const { id } of jobs) {
   const raw = sharp(fs.readFileSync(path.join(tmp, `${id}.rgb`)), { raw: { width: N, height: N, channels: 3 } });
   const pic = quick ? await raw.median(3).webp({ quality: 90 }).toBuffer() : await raw.resize(SIZE, SIZE, { kernel: 'lanczos3' }).webp({ quality: 86, effort: 6, smartSubsample: true }).toBuffer();
-  if (!quick) fs.writeFileSync(path.join(OUT, `${id}.webp`), pic);
+  if (!quick) fs.writeFileSync(path.join(TO, `${id}.webp`), pic);
   made.push(pic);
 }
 fs.rmSync(tmp, { recursive: true });
@@ -336,4 +424,34 @@ if (sheet) {
   const cols = Math.min(made.length, Number(flag('--cols') ?? 5)), w = Number(flag('--width') ?? 260), rows = Math.ceil(made.length / cols);
   await sharp({ create: { width: cols * (w + 8) + 8, height: rows * (w + 8) + 8, channels: 3, background: '#0b1f24' } })
     .composite(await Promise.all(made.map(async (m, i) => ({ input: await sharp(m).resize(w, w).toBuffer(), left: 8 + (i % cols) * (w + 8), top: 8 + Math.floor(i / cols) * (w + 8) })))).jpeg({ quality: 90 }).toFile(sheet);
+}
+
+/** Cuts the figures out and stands them next to each other, each with a soft shadow on the ones behind it. */
+async function groups() {
+  const srgb = (t) => (t <= 0.0031308 ? 12.92 * t : 1.055 * t ** (1 / 2.4) - 0.055), W = 600, H = 420;
+  const cover = Array.from({ length: 256 }, (_, v) => { let a = 0, b = 1; for (let i = 0; i < 20; i++) { const m = (a + b) / 2; if (srgb(film(m)) * 255 < v) a = m; else b = m; } return Math.round(a >= 0.999 ? 255 : a * 255); }); // undoes the film curve
+  const cut = async (id, size, deg) => {
+    const rgbs = await sharp(fs.readFileSync(path.join(tmp, `${id}.rgb`)), { raw: { width: N, height: N, channels: 3 } }).raw().toBuffer(), m = fs.readFileSync(path.join(tmp, `${id}-matte.rgb`));
+    const out = Buffer.alloc(N * N * 4); for (let i = 0; i < N * N; i++) { rgbs.copy(out, i * 4, i * 3, i * 3 + 3); out[i * 4 + 3] = cover[m[i * 3]]; }
+    return sharp(out, { raw: { width: N, height: N, channels: 4 } }).resize(size, size, { kernel: 'lanczos3' }).rotate(deg, { background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer();
+  };
+  const files = [];
+  for (const [name, all] of Object.entries(GROUPS)) {
+    const layers = [];
+    for (const [k, [id, big, x, y, deg]] of all.entries()) {
+      const size = Math.round(big * H * 1.05), pic = await cut(id, size, deg), info = await sharp(pic).metadata(), left = Math.round(x * W - info.width / 2), top = Math.round(y * H - (info.height - size) / 2);
+      const place = async (buf, dx, dy) => { const l = left + dx, t = top + dy, c = { left: Math.max(0, -l), top: Math.max(0, -t) }; const im = await sharp(buf).extract({ ...c, width: Math.min(info.width - c.left, W - Math.max(0, l)), height: Math.min(info.height - c.top, H - Math.max(0, t)) }).png().toBuffer(); return { input: im, left: Math.max(0, l), top: Math.max(0, t) }; };
+      if (k === all.length - 1) { const a = await sharp(pic).extractChannel(3).blur(16).linear(0.42).toBuffer(); const dark = await sharp({ create: { width: info.width, height: info.height, channels: 3, background: '#0a0618' } }).joinChannel(a).png().toBuffer(); layers.push({ dark: await place(dark, 0, 10) }); }
+      layers.push({ pic: await place(pic, 0, 0) });
+    }
+    // The shadow only falls on whoever stands behind, not on the page.
+    const blank = () => sharp({ create: { width: W, height: H, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } });
+    const behind = await blank().composite(layers.filter((l) => l.pic).slice(0, -1).map((l) => l.pic)).png().toBuffer();
+    const shaded = await sharp(behind).composite([{ ...layers.find((l) => l.dark).dark, blend: 'atop' }]).png().toBuffer();
+    const pic = await sharp(shaded).composite([layers.at(-1).pic]).webp({ quality: 88, alphaQuality: 92, effort: 6 }).toBuffer();
+    if (!quick) fs.writeFileSync(path.join(PLAY, `${name}.webp`), pic);
+    files.push(pic); console.log(name, Math.round(pic.length / 1024), 'KB');
+  }
+  if (flag('--sheet')) await sharp({ create: { width: W * 2 + 24, height: H + 16, channels: 3, background: '#173a36' } }).composite(await Promise.all(files.map(async (f, i) => ({ input: await sharp(f).png().toBuffer(), left: 8 + i * (W + 8), top: 8 })))).jpeg({ quality: 90 }).toFile(flag('--sheet'));
+  fs.rmSync(tmp, { recursive: true });
 }

@@ -1,0 +1,63 @@
+/** Ratings, ranking lists, results, levels and achievements: the same words in every game. */
+export default {
+  title: ['Ranking', 'தரவரிசை', 'रैंकिंग'],
+  rating: ['Rating', 'தரப்புள்ளி', 'रेटिंग'],
+  'rating.mine': ['Your rating', 'உங்கள் தரப்புள்ளி', 'आपकी रेटिंग'],
+  'rating.none': ['No rating yet', 'இன்னும் தரப்புள்ளி இல்லை', 'अभी कोई रेटिंग नहीं'],
+  'rating.none.text': ['Play a match with others in a room, and it starts at 1,200.', 'அறையில் மற்றவர்களுடன் ஒரு ஆட்டம் ஆடுங்கள், அது 1,200-இல் தொடங்கும்.', 'कमरे में दूसरों के साथ एक मैच खेलें, यह 1,200 से शुरू होगी।'],
+  peak: ['Highest {n}', 'அதிகபட்சம் {n}', 'सबसे ऊँची {n}'],
+  place: ['Place {n}', '{n}-ஆம் இடம்', 'स्थान {n}'],
+  'place.of': ['Place {n} of {of}', '{of} பேரில் {n}-ஆம் இடம்', '{of} में से स्थान {n}'],
+  hidden: ['You are not in the list for everybody. Settings can change that.', 'அனைவருக்குமான பட்டியலில் நீங்கள் இல்லை. அமைப்புகளில் மாற்றலாம்.', 'सबकी सूची में आप नहीं हैं। सेटिंग्स में बदल सकते हैं।'],
+  how: ['Only matches with others in a room count. The server works everything out. A match that the host stops changes no rating.', 'அறையில் மற்றவர்களுடன் ஆடும் ஆட்டங்கள் மட்டுமே கணக்கில் வரும். எல்லாவற்றையும் சர்வர் கணக்கிடுகிறது. ஹோஸ்ட் நிறுத்தும் ஆட்டம் தரப்புள்ளியை மாற்றாது.', 'सिर्फ़ कमरे में दूसरों के साथ खेले मैच गिने जाते हैं। सारा हिसाब सर्वर करता है। होस्ट के रोके मैच से रेटिंग नहीं बदलती।'],
+
+  // The three lists
+  'tab.friends': ['Friends', 'நண்பர்கள்', 'दोस्त'],
+  'tab.all': ['Everybody', 'அனைவரும்', 'सभी'],
+  'tab.results': ['My matches', 'என் ஆட்டங்கள்', 'मेरे मैच'],
+  'row.text': ['{n} match · {rate}% won|{n} matches · {rate}% won', '{n} ஆட்டம் · {rate}% வெற்றி|{n} ஆட்டங்கள் · {rate}% வெற்றி', '{n} मैच · {rate}% जीत|{n} मैच · {rate}% जीत'],
+  'friends.none': ['Only you so far', 'இதுவரை நீங்கள் மட்டுமே', 'अभी सिर्फ़ आप'],
+  'friends.none.text': ['Friends stand here as soon as they have played this game with others.', 'நண்பர்கள் மற்றவர்களுடன் இந்த ஆட்டத்தை ஆடியதும் இங்கே வருவார்கள்.', 'दोस्त जैसे ही दूसरों के साथ यह गेम खेलेंगे, यहाँ दिखेंगे।'],
+  'all.none': ['Nobody has a rating yet', 'இன்னும் யாருக்கும் தரப்புள்ளி இல்லை', 'अभी किसी की रेटिंग नहीं है'],
+  'all.none.text': ['Play the first match and be number one.', 'முதல் ஆட்டத்தை ஆடி முதலிடம் பிடியுங்கள்.', 'पहला मैच खेलें और पहले नंबर पर आएँ।'],
+  'results.none': ['No matches yet', 'இன்னும் ஆட்டங்கள் இல்லை', 'अभी कोई मैच नहीं'],
+  'results.none.text': ['Your last 20 matches with others stand here for 90 days.', 'மற்றவர்களுடன் ஆடிய கடைசி 20 ஆட்டங்கள் 90 நாட்கள் இங்கே இருக்கும்.', 'दूसरों के साथ आपके पिछले 20 मैच 90 दिन तक यहाँ रहते हैं।'],
+
+  // How a match ended
+  win: ['Won', 'வெற்றி', 'जीत'],
+  draw: ['Draw', 'சமன்', 'बराबर'],
+  loss: ['Lost', 'தோல்வி', 'हार'],
+  wins: ['Won', 'வெற்றி', 'जीते'],
+  draws: ['Drawn', 'சமன்', 'बराबर'],
+  losses: ['Lost', 'தோல்வி', 'हारे'],
+  with: ['with {names}', 'உடன்: {names}', 'साथ: {names}'],
+  gone: ['left early', 'பாதியில் வெளியேறினீர்கள்', 'बीच में छोड़ा'],
+  unrated: ['Rating unchanged', 'தரப்புள்ளி மாறவில்லை', 'रेटिंग नहीं बदली'],
+  up: ['up by {n}', '{n} கூடியது', '{n} बढ़ी'],
+  down: ['down by {n}', '{n} குறைந்தது', '{n} घटी'],
+
+  // Levels
+  level: ['Level {n}', 'நிலை {n}', 'लेवल {n}'],
+  'level.up': ['Level {n} reached!', 'நிலை {n} அடைந்தீர்கள்!', 'लेवल {n} मिल गया!'],
+  xp: ['{n} XP', '{n} XP', '{n} XP'],
+  'xp.more': ['{n} XP to level {level}', 'நிலை {level}-க்கு இன்னும் {n} XP', 'लेवल {level} तक {n} XP'],
+  'xp.how': ['20 for every match with others, 30 more for a win.', 'மற்றவர்களுடன் ஆடும் ஒவ்வொரு ஆட்டத்துக்கும் 20, வென்றால் மேலும் 30.', 'दूसरों के साथ हर मैच के 20, जीतने पर 30 और।'],
+
+  // Achievements
+  medals: ['Achievements', 'சாதனைகள்', 'उपलब्धियाँ'],
+  'medals.new': ['New achievement|New achievements', 'புதிய சாதனை|புதிய சாதனைகள்', 'नई उपलब्धि|नई उपलब्धियाँ'],
+  'medals.got': ['{name}, achieved', '{name}, பெற்றது', '{name}, मिल गई'],
+  'medals.not': ['{name}, {n} of {of}', '{name}, {of}-இல் {n}', '{name}, {of} में से {n}'],
+  'medal.first_match': ['First match', 'முதல் ஆட்டம்', 'पहला मैच'],
+  'medal.matches_25': ['25 matches', '25 ஆட்டங்கள்', '25 मैच'],
+  'medal.matches_100': ['100 matches', '100 ஆட்டங்கள்', '100 मैच'],
+  'medal.first_win': ['First win', 'முதல் வெற்றி', 'पहली जीत'],
+  'medal.wins_10': ['10 wins', '10 வெற்றிகள்', '10 जीत'],
+  'medal.wins_50': ['50 wins', '50 வெற்றிகள்', '50 जीत'],
+  'medal.all_games': ['Every game played', 'எல்லா ஆட்டமும்', 'हर गेम खेला'],
+  'medal.all_wins': ['A win in every game', 'எல்லாவற்றிலும் வெற்றி', 'हर गेम में जीत'],
+  'medal.streak_3': ['3 wins in a row', 'தொடர்ந்து 3 வெற்றி', 'लगातार 3 जीत'],
+  'medal.big_table': ['Won against 4 or more', '4 பேரை வென்றது', '4 या ज़्यादा को हराया'],
+  'medal.rating_1300': ['Rating 1,300', 'தரப்புள்ளி 1,300', 'रेटिंग 1,300'],
+  'medal.rating_1500': ['Rating 1,500', 'தரப்புள்ளி 1,500', 'रेटिंग 1,500'],
+};

@@ -27,7 +27,7 @@ const subscribe = (l) => {
   listeners.add(l);
   return () => listeners.delete(l);
 };
-function use(next) {
+function put(next) {
   current = next;
   listeners.forEach((l) => l());
 }
@@ -39,13 +39,13 @@ export const onPrefs = subscribe;
 
 /** At the start of the app: what this phone has kept. */
 export async function loadPrefs() {
-  use({ ...USUAL, ...clean(await getSetting(KEY).catch(() => null)) });
+  put({ ...USUAL, ...clean(await getSetting(KEY).catch(() => null)) });
 }
 
 /** A choice of the player. */
 export function setPref(key, value) {
   if (!KNOWN[key]?.ok(value) || current[key] === value) return;
-  use({ ...current, [key]: value });
+  put({ ...current, [key]: value });
   setSetting(KEY, current).catch(() => {});
   changed({ [key]: value });
 }
@@ -54,7 +54,7 @@ export function setPref(key, value) {
 export function takePrefs(kept) {
   const known = clean(kept);
   if (!Object.keys(known).length) return;
-  use({ ...current, ...known });
+  put({ ...current, ...known });
   setSetting(KEY, current).catch(() => {});
 }
 

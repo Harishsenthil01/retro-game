@@ -106,7 +106,7 @@ export function tableLayout(W, H, { names, me, mic, strip = 4.1, broad = 2.35 })
     const cell = tall / Math.max(1, side);
     const sh = Math.min(cell - 5, 128);
     columns = (right, row) => box(right ? W - seatW - 10 : 10, TITLE + cell * row + (cell - sh) / 2, seatW, sh);
-    seats = top ? { side: 'bar', ...lineup(W, { y: 4, h: topH - 3, face: Math.min(topH - 6, 44), name: names[side], size: 13, most: W - 320 }) } : null;
+    seats = top ? { side: 'bar', ...lineup(W, { y: 4, h: topH - 3, face: Math.min(topH - 6, 44), name: names[side], size: 13, most: W - 388 }) } : null;
   } else {
     const y0 = TITLE + 4;
     const seatW = clamp(W * 0.27, 90, 170);

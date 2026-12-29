@@ -8,7 +8,8 @@
     "build": "npm run build --workspace client",
     "start": "npm start --workspace server",
     "test": "npm test --workspace server",
-    "copy-rules": "node server/scripts/copy-rules.js"
+    "copy-rules": "node server/scripts/copy-rules.js",
+    "api-docs": "node server/scripts/api-docs.mjs"
   },
   "engines": { "node": ">=20" }
 }

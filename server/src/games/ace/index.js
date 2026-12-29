@@ -5,6 +5,7 @@ import { createGameStore } from '../../platform/gameStore.js';
 import { PlayError } from '../../platform/errors.js';
 import { LIMITS, defaultConfig } from './config.js';
 import { numbers } from './record.js';
+import { play } from './play.js';
 import { AceRooms } from './rooms.js';
 
 // Apps up to 2.1.1 list these on the page of a room. There is nothing to choose any more, but without a list they would stop.
@@ -13,6 +14,7 @@ const RULES = { limit: [], limitSet: [], atLimit: [] };
 export const ace = {
   id: 'ace',
   name: 'Ace in Cards',
+  play,
 
   async create({ store, emitToUser, timing, onAccountGone }) {
     const saved = createGameStore(store.sql, 'ace');
@@ -74,7 +76,6 @@ export const ace = {
         };
       },
 
-      sweep: () => rooms.sweep(),
     };
   },
 };

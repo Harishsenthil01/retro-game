@@ -13,6 +13,7 @@ Everything that was run passed, after the fixes below. 2 were **not run**: they 
 - **The host's limit is gone.** Rows 14 and the matches with a limit below describe the version tested on 25 December. The rule now is the same in every match: the loser gets the penalty card, and nobody is put out.
 - **Computers go low when a later player is sure to cut.** Tested with the case you described, on all three levels, and in thousands of rounds: on Easy a computer went on top in 26 % of such turns before, now never.
 - **The time for a turn can be off in online rooms.** Tested with three phones: nobody is hurried, and whoever closes the app is taken out when their time to come back is over.
+- **29 December: whoever has the Ace of Spades starts with any card, and the first turn can be cut.** Row 7 below describes the earlier rule. The referee was changed by hand to the new one, and all Ace tests passed again, also 200 first turns with eight players: after a cut every card is in the hand of whoever played the highest one. The computers were measured in about 180,000 rounds: Medium loses about half as many rounds as before the change, and Hard loses fewer than Medium at every size of table.
 - The Ace in Cards tests were run again after this and passed. The other games weren't tested again.
 
 ## The two faults you reported

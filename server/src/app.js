@@ -1,3 +1,5 @@
+import { log } from './platform/log.js';
+import crypto from 'node:crypto';
 import http from 'node:http';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -6,26 +8,32 @@ import express from 'express';
 import { Server } from 'socket.io';
 import { openDatabase } from './db.js';
 import { createAuth, HttpError, ownUser, publicUser } from './auth.js';
+import { answerTo } from './platform/errors.js';
 import { RoomManager } from './rooms.js';
 import { Voice } from './voice.js';
 import { createIce } from './ice.js';
 import { voiceRelay } from './voiceRelay.js';
 import { GameError } from './game/engine.js';
 import { defaultConfig, sanitizeConfig, WRONG_GUESS_RULES, ICONS, COLORS, LIMITS } from './game/config.js';
-import { createGames, rajaRaniSummary } from './games/index.js';
+import { PLAYS, createGames, rajaRaniSummary } from './games/index.js';
 import { pages } from './platform/pages.js';
 import { createAllowance } from './platform/allowance.js';
 import { createHandover } from './platform/handover.js';
 import { addressOf, bucket, perMinute } from './platform/limits.js';
+import { kind as passwords } from './platform/passwords.js';
 import { sendTo } from './platform/packed.js';
+import { createVersions } from './platform/versions.js';
 import { createSocial } from './social/index.js';
+import { createRanking } from './ranking/index.js';
+import { createChat } from './chat/index.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+const CLEAR_EVERY = 12 * 3600_000;
 
-/** `google` and `firebase`: stand-ins for the services outside, for the tests. `store`: a database that is open already. `flood`: how many messages one phone may send. */
-export async function createApp({ dataDir, databaseUrl, store: given, timing, flood = { burst: 500, each: 60 }, social: socialOptions, google, firebase, clientDir = path.resolve(here, '../../client/dist') } = {}) {
+/** `google`, `apple` and `firebase`: stand-ins for the services outside, for the tests. `store`: a database that is open already. `flood`: how many messages one phone may send. */
+export async function createApp({ dataDir, databaseUrl, store: given, timing, flood = { burst: 500, each: 60 }, social: socialOptions, google, apple, firebase, versions = createVersions(), clientDir = path.resolve(here, '../../client/dist') } = {}) {
   const store = given ?? await openDatabase({ url: databaseUrl, dataDir });
-  const auth = await createAuth(store, { google, firebase });
+  const auth = await createAuth(store, { google, apple, firebase });
 
   // Auth is a bearer token (never a cookie), so letting other origins call in is safe; the mobile app and its web preview need it.
   const allowOrigin = process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',') : '*';
@@ -34,8 +42,10 @@ export async function createApp({ dataDir, databaseUrl, store: given, timing, fl
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
+  // Every request has a number. It stands in the answer and in the log, so that a problem somebody reports can be found again.
   app.use((req, res, next) => {
-    res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'SAMEORIGIN', 'Referrer-Policy': 'same-origin' });
+    req.id = crypto.randomUUID().slice(0, 8);
+    res.set({ 'X-Request-Id': req.id, 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'SAMEORIGIN', 'Referrer-Policy': 'same-origin' });
     next();
   });
   app.use('/api', (req, res, next) => {
@@ -47,8 +57,8 @@ export async function createApp({ dataDir, databaseUrl, store: given, timing, fl
       res.set('Access-Control-Max-Age', '600');
     }
     if (req.method === 'OPTIONS') return res.sendStatus(204);
-    if (!visits(addressOf(req))) return res.status(429).json({ error: 'Too many attempts. Try again in a few minutes.' });
-    if (handover?.given && req.path !== '/health' && req.path !== '/handover') return res.status(503).json({ error: 'The game server is starting up. Please try again in a moment.' });
+    if (!visits(addressOf(req))) return res.status(429).json({ error: 'Too many attempts. Try again in a few minutes.', code: 'too_many_requests', requestId: req.id });
+    if ((handover?.given || versions.closed) && !['/health', '/handover', '/meta'].includes(req.path)) return res.status(503).json({ error: 'The game server is starting up. Please try again in a moment.', code: 'unavailable', requestId: req.id });
     next();
   });
   app.use('/api', express.json({ limit: '64kb' })); // no other page takes anything
@@ -76,6 +86,8 @@ export async function createApp({ dataDir, databaseUrl, store: given, timing, fl
   };
   const onAccountGone = (userId) => { setTimeout(() => { closeSockets(userId); relay.drop(userId); }, 300).unref(); };
   // A new password: every phone that signed in before it has to sign in again. The phone that changed it has a new token by then.
+  /** This phone's session is over: its connection ends as well. */
+  const endedElsewhere = (userId, sid) => { setTimeout(() => { closeSockets(userId, (s) => s.data.user?.sid === sid); if (![...(io.sockets.adapter.rooms.get(`user:${userId}`) ?? [])].length) relay.drop(userId); }, 200).unref(); };
   const onNewPassword = ({ user, token }) => {
     const now = auth.sessionOf(token);
     setTimeout(() => closeSockets(user.id, (socket) => auth.sessionOf(socket.handshake.auth?.token) < now), 3000).unref();
@@ -96,7 +108,9 @@ export async function createApp({ dataDir, databaseUrl, store: given, timing, fl
   await handover.take();
   const allowance = createAllowance({ store });
   await allowance.load();
-  let restored = await rooms.restore();
+  // Closed for repairs: the rooms stay in the database as they are, and nobody's time runs out meanwhile.
+  const bringBack = (r) => (versions.closed ? 0 : r.restore());
+  let restored = await bringBack(rooms);
   // The other games on Retro Game, each in its own folder (see games/index.js).
   const games = await createGames({ store, emitToUser, timing, onAccountGone });
   /** Apps from before 2.3.0 don't say which they are. Their voices may not get through on mobile data. */
@@ -104,12 +118,17 @@ export async function createApp({ dataDir, databaseUrl, store: given, timing, fl
     const all = [...(io.sockets.adapter.rooms.get(`user:${userId}`) ?? [])].map((id) => io.sockets.sockets.get(id));
     return all.length > 0 && all.every((s) => !s?.handshake.auth?.app);
   };
+  /** With an app that is too old one can finish a match, but not come into a room any more. Every app shows this sentence. */
+  const newEnough = (userId) => {
+    const all = [...(io.sockets.adapter.rooms.get(`user:${userId}`) ?? [])].map((id) => io.sockets.sockets.get(id)).filter(Boolean);
+    if (all.length && all.every((s) => versions.tooOld(s.handshake.auth?.app))) throw new GameError('This version of the app is too old to play online. Please update Retro Game.');
+  };
   const voice = new Voice({ rooms, emitToUser, isOld });
   // Every game gets the same voice chat, kept to its own room.
   for (const g of games) {
     g.voice = new Voice({ rooms: g.rooms, emitToUser, isOld, channel: `${g.id}:` });
     g.rooms.onSeat = (userId) => g.voice.drop(userId);
-    restored += await g.rooms.restore();
+    restored += await bringBack(g.rooms);
   }
   // Voices go straight from phone to phone where they can. Where they can't, the app sends them over this server
   // (voiceRelay.js), or over a TURN server if there is one (ice.js).
@@ -124,27 +143,35 @@ export async function createApp({ dataDir, databaseUrl, store: given, timing, fl
   const relay = voiceRelay({
     server,
     allowance,
-    authenticate: auth.authenticate,
+    authenticate: auth.forVoice,
     mates: (a, b) => tables.some((r) => r.roomOf(a)?.players.some((p) => p.userId === b && !p.left)),
   });
 
   // Friends don't know the games, and the games don't know friends: each game only says how a room is made and joined.
   const seat = (g) => ({
     id: g.id, rooms: g.rooms,
-    create: async (user, config) => (await g.events(user)[`${g.id}:create`]({ config: config ?? {} })).code,
-    join: async (user, code) => (await g.events(user)[`${g.id}:join`]({ code })).code,
+    create: async (user, config) => { newEnough(user.id); return (await g.events(user)[`${g.id}:create`]({ config: config ?? {} })).code; },
+    join: async (user, code) => { newEnough(user.id); return (await g.events(user)[`${g.id}:join`]({ code })).code; },
   });
   const raja = {
     id: 'raja-rani', rooms,
-    create: async (user, config) => { voice.drop(user.id); const code = await rooms.createRoom(user, config ?? undefined); voice.drop(user.id); return code; },
-    join: async (user, code) => { voice.drop(user.id); const joined = await rooms.join(user, code); voice.drop(user.id); return joined; },
+    create: async (user, config) => { newEnough(user.id); voice.drop(user.id); const code = await rooms.createRoom(user, config ?? undefined); voice.drop(user.id); return code; },
+    join: async (user, code) => { newEnough(user.id); voice.drop(user.id); const joined = await rooms.join(user, code); voice.drop(user.id); return joined; },
   };
   social = await createSocial({ sql: store.sql, io, emit, seal: auth.seal, tables: [raja, ...games.map(seat)], ...socialOptions });
-  store.sql.onMatch = social.played;
-  /** What somebody has done in every game, for their profile. */
+  const chat = await createChat({ sql: store.sql, emit, tables: [raja, ...games.map((g) => ({ id: g.id, rooms: g.rooms }))], people: social.people });
+  const ranking = createRanking({ sql: store.sql, emit, games: Object.keys(PLAYS), friends: social.friendIds, shy: social.blockers });
+  // Whichever game it was: a match has been counted (platform/gameStore.js).
+  store.sql.onMatch = (match) => {
+    social.played(match.game, match.players.map((p) => p.userId));
+    ranking.played(match).catch((e) => log.error('awards not given:', e.message));
+  };
+  /** What somebody has done in every game, for their profile: what each game says itself, and its rating and numbers. */
   const summaries = async (userId) => {
     const all = { 'raja-rani': await rajaRaniSummary(rooms.totals, userId) };
     for (const g of games) all[g.id] = await g.summary(userId);
+    const { games: numbers } = await ranking.about(userId);
+    for (const id of Object.keys(all)) all[id] = { ...numbers[id], ...all[id] };
     return all;
   };
 
@@ -152,13 +179,22 @@ export async function createApp({ dataDir, databaseUrl, store: given, timing, fl
   const api = express.Router();
   const wrap = (fn) => (req, res) =>
     Promise.resolve(fn(req, res)).catch((e) => {
-      if (e instanceof HttpError) return res.status(e.status).json({ ...e.more, error: e.message });
-      if (e instanceof GameError) return res.status(400).json({ error: e.message });
-      if (e.expose) return res.status(e.status ?? 400).json({ error: e.message });
-      console.error(e);
-      res.status(500).json({ error: 'Something went wrong. Please try again.' });
+      const { status, ...answer } = answerTo(e);
+      if (status >= 500 && !e.expose) log.error('request failed', e, { requestId: req.id, method: req.method, path: req.baseUrl + (req.route?.path ?? '') });
+      res.status(status).json({ ...answer, requestId: req.id });
     });
 
+  // Also asks the database. For looking whether everything is well after an update, not for the host's constant checks: every question
+  // wakes the database (see the sweeper below).
+  let looked = { at: 0 };
+  api.get('/health/ready', wrap(async (req, res) => {
+    if (Date.now() - looked.at > 10_000) {
+      const began = Date.now();
+      looked = { at: began, ok: await store.sql.one('SELECT 1 AS x').then(() => true, () => false) };
+      looked.ms = Date.now() - began;
+    }
+    res.status(looked.ok ? 200 : 503).json({ ok: looked.ok, database: { ok: looked.ok, ms: looked.ms }, passwords, build: (process.env.RENDER_GIT_COMMIT ?? '').slice(0, 7) || null, upSeconds: Math.round(process.uptime()) });
+  }));
   api.get('/health', (req, res) => res.json({ ok: true, app: 'raja-rani', db: store.kind, rooms: tables.reduce((n, r) => n + r.rooms.size, 0) }));
   // A newer server is about to take this one's place (platform/handover.js).
   api.post('/handover', wrap(async (req, res) => {
@@ -169,7 +205,9 @@ export async function createApp({ dataDir, databaseUrl, store: given, timing, fl
   /** Signing in: `most` tries in ten minutes from one address. */
   const signIn = (path, most, run, status = 200) => api.post(`/auth/${path}`, wrap(async (req, res) => {
     if (auth.limited(`${path}:${addressOf(req)}`, most)) throw new HttpError(429, 'Too many attempts. Try again in a few minutes.');
-    res.status(status).json(await run(req.body ?? {}));
+    const result = await run(req.body ?? {});
+    // An app that can renew its token says so, and gets a session of its own (sessions.js).
+    res.status(status).json(result.token && result.user && req.body?.session === 1 ? await auth.openSession(result, req.body) : result);
   }));
   signIn('register', 30, (b) => auth.register(b.username, b.password, b), 201);
   signIn('login', 30, async (b) => {
@@ -177,8 +215,18 @@ export async function createApp({ dataDir, databaseUrl, store: given, timing, fl
     if (renewed) onNewPassword(answer);
     return answer;
   });
-  signIn('google/start', 60, () => auth.startGoogle());
-  signIn('google', 30, (b) => auth.withGoogle(b.idToken, b));
+  // The next short token for the next refresh token. Many phones can share an address, and each comes every quarter of an hour.
+  signIn('refresh', 600, (b) => auth.refresh(b.refreshToken, b));
+  // Signing out ends the session at the server too, also when the access token has already run out.
+  signIn('logout', 60, async (b) => {
+    const done = await auth.signOut(b.refreshToken);
+    if (done) endedElsewhere(done.userId, done.id);
+    return { ok: true };
+  });
+  for (const way of ['google', 'apple']) {
+    signIn(`${way}/start`, 60, () => auth.start(way));
+    signIn(way, 30, (b) => auth.withPerson(way, b.idToken, b));
+  }
   signIn('forgot', 10, (b) => auth.forgot(b.email, b.language));
   // The page behind a link from an email (platform/pages.js) asks what the link is for, and then uses it.
   signIn('link', 60, (b) => auth.link(b.code));
@@ -189,7 +237,7 @@ export async function createApp({ dataDir, databaseUrl, store: given, timing, fl
   });
 
   api.get('/meta', (req, res) => res.json({
-    contact: process.env.CONTACT_EMAIL || null, defaultConfig: defaultConfig(), rules: WRONG_GUESS_RULES, icons: ICONS, colors: COLORS, limits: LIMITS, iceServers: ice.open, signIn: auth.can,
+    contact: process.env.CONTACT_EMAIL || null, app: versions.meta, defaultConfig: defaultConfig(), rules: WRONG_GUESS_RULES, icons: ICONS, colors: COLORS, limits: LIMITS, iceServers: ice.open, signIn: auth.can,
     games: Object.fromEntries(games.map((g) => [g.id, { name: g.name, ...g.meta }])),
   }));
   // What went wrong on a phone (mobile/src/lib/crashes.js). It says nothing about who was holding it.
@@ -199,7 +247,7 @@ export async function createApp({ dataDir, databaseUrl, store: given, timing, fl
     const report = { app: text('app', 20), system: text('system', 40), screen: text('screen', 60), message: text('message', 300), stack: text('stack', 3000) };
     if (report.message) {
       await store.saveCrash(report);
-      console.error(`crash on a phone: ${report.message.replace(/\s+/g, ' ')} (${report.app}, ${report.system}, ${report.screen})`);
+      log.error(`crash on a phone: ${report.message.replace(/\s+/g, ' ')} (${report.app}, ${report.system}, ${report.screen})`);
     }
     res.json({ ok: true });
   }));
@@ -209,11 +257,20 @@ export async function createApp({ dataDir, databaseUrl, store: given, timing, fl
   api.use(auth.middleware);
   for (const g of games) routerFor(g, g.routes);
   const friends = express.Router();
-  social.routes(friends, wrap, { summary: summaries });
+  social.routes(friends, wrap, {
+    summary: summaries,
+    suspend: async (id, on, why) => { const done = await auth.suspend(id, on, why); if (on) onAccountGone(id); return done; },
+  });
   api.use('/social', friends);
+  const ranks = express.Router();
+  ranking.routes(ranks, wrap);
+  api.use('/rank', ranks);
+  const writing = express.Router();
+  chat.routes(writing, wrap);
+  api.use('/chat', writing);
 
   // How this player's voice finds its way, with a password of their own for the servers that need one.
-  api.get('/voice/ways', wrap(async (req, res) => res.json({ iceServers: await ice.servers(req.user.id) })));
+  api.get('/voice/ways', wrap(async (req, res) => res.json({ iceServers: await ice.servers(req.user.id), relayToken: await auth.voiceToken(req.user) })));
 
   // One code box for every game: say which game a room code belongs to.
   api.get('/lobby/:code', wrap(async (req, res) => {
@@ -234,7 +291,7 @@ export async function createApp({ dataDir, databaseUrl, store: given, timing, fl
       rooms: Object.fromEntries([['raja-rani', rooms.roomOf(user.id)?.code ?? null], ...games.map((g) => [g.id, g.rooms.roomOf(user.id)?.code ?? null])]) });
   }));
   api.put('/me', wrap(async (req, res) => {
-    const result = await auth.rename(req.user.id, req.body?.username);
+    const result = await auth.again(await auth.rename(req.user.id, req.body?.username), req.user.sid);
     await rooms.renameUser(req.user.id, result.user.username);
     for (const g of games) await g.rooms.renameUser(req.user.id, result.user.username);
     // Reconnecting sockets pick up the new name from the fresh token.
@@ -243,13 +300,29 @@ export async function createApp({ dataDir, databaseUrl, store: given, timing, fl
   // The rest of an account: every phone that is signed in may change it, some of it only with the password or a code.
   const mine = (method, path, run) => api[method](`/me/${path}`, wrap(async (req, res) => {
     if (path !== 'preferences' && auth.limited(`me:${req.user.id}`, 40)) throw new HttpError(429, 'Too many attempts. Try again in a few minutes.');
-    res.json(await run(req.user.id, req.body ?? {}));
+    res.json(await run(req.user.id, req.body ?? {}, req.user));
   }));
   mine('put', 'preferences', (id, b) => auth.setPreferences(id, b));
-  mine('put', 'password', async (id, b) => {
-    const result = await auth.changePassword(id, b.current, b.password);
+  mine('put', 'display-name', (id, b) => auth.setDisplayName(id, b.displayName));
+  mine('put', 'password', async (id, b, me) => {
+    const result = await auth.again(await auth.changePassword(id, b.current, b.password), me.sid);
+    await auth.sessions.endAll(id, 'password', me.sid);
     onNewPassword(result);
     return result;
+  });
+  // The phones that are signed in, and signing them out from here.
+  // A phone that got the new app changes its long token for a session of its own, so nobody has to sign in again.
+  api.post('/auth/session', wrap(async (req, res) => {
+    if (req.user.sid) throw new HttpError(400, 'Please sign in again.');
+    res.json(await auth.openSession({ user: ownUser(await store.getUser(req.user.id)) }, req.body));
+  }));
+  mine('get', 'sessions', async (id, b, me) => ({ sessions: (await auth.sessions.list(id)).map((s) => ({ id: s.id, device: s.device, app: s.app, since: s.created_at, usedAt: s.used_at, here: s.id === me.sid })) }));
+  mine('post', 'sessions/end', async (id, b, me) => {
+    const ids = b.others === true ? (await auth.sessions.list(id)).map((s) => s.id).filter((x) => x !== me.sid) : [String(b.id ?? '')];
+    let n = 0;
+    for (const sid of ids) if (await auth.sessions.endMine(id, sid)) { n++; endedElsewhere(id, sid); }
+    if (!n && b.others !== true) throw new HttpError(404, 'That phone isn’t signed in any more.');
+    return { ended: n };
   });
   // For good. First out of every room, so that no table waits for them.
   mine('post', 'delete', async (id, b) => {
@@ -258,14 +331,18 @@ export async function createApp({ dataDir, databaseUrl, store: given, timing, fl
     for (const r of [rooms, ...games.map((g) => g.rooms)]) await r.leave(user);
     for (const g of games) await g.forget?.(id);
     await social.forget(id);
+    await chat.forget(id);
     await store.closeUser(id);
-    auth.forgetEmail(user.email).catch((e) => console.error('Firebase still has a deleted address:', e.message));
+    if (user.apple_sub) await auth.endApple(b.appleCode);
+    auth.forgetEmail(user.email).catch((e) => log.error('Firebase still has a deleted address:', e.message));
     onAccountGone(id);
     return { ok: true };
   });
   mine('post', 'email', (id, b) => auth.setEmail(id, b.email, b.language));
-  mine('post', 'google', (id, b) => auth.connectGoogle(id, b.idToken));
-  mine('delete', 'google', (id) => auth.disconnectGoogle(id));
+  for (const way of ['google', 'apple']) {
+    mine('post', way, (id, b) => auth.connect(way, id, b.idToken));
+    mine('delete', way, (id) => auth.disconnect(way, id));
+  }
 
   api.put('/me/config', wrap(async (req, res) => {
     const { config, errors } = sanitizeConfig(req.body?.config);
@@ -304,13 +381,13 @@ export async function createApp({ dataDir, databaseUrl, store: given, timing, fl
   }));
 
   app.use('/api', api);
-  app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
+  app.use('/api', (req, res) => res.status(404).json({ error: 'Not found', code: 'not_found', requestId: req.id }));
   // A body that is too big or isn't valid never reaches a route: answer in the same shape.
   app.use('/api', (err, req, res, next) => {
     if (res.headersSent) return next(err);
     const status = err.status >= 400 && err.status < 500 ? err.status : 500;
-    if (status === 500) console.error(err);
-    res.status(status).json({ error: status === 413 ? 'That is too large to send.' : status === 500 ? 'Something went wrong. Please try again.' : 'That request could not be read.' });
+    if (status === 500) log.error('request failed', err, { requestId: req.id });
+    res.status(status).json({ requestId: req.id, code: status === 413 ? 'too_large' : status === 500 ? 'server_error' : 'invalid', error: status === 413 ? 'That is too large to send.' : status === 500 ? 'Something went wrong. Please try again.' : 'That request could not be read.' });
   });
 
   // The pages the app stores ask for: what is kept, and how to delete an account without the app.
@@ -325,12 +402,12 @@ export async function createApp({ dataDir, databaseUrl, store: given, timing, fl
 
   // ---------- realtime
   io.use(async (socket, next) => {
-    if (handover.given) return next(new Error('busy')); // the next server is about to answer
+    if (handover.given || versions.closed) return next(new Error('busy')); // the next server is about to answer, or this one is being repaired
     let user;
     try {
       user = await auth.authenticate(socket.handshake.auth?.token);
     } catch (e) {
-      console.error('sign-in check failed', e);
+      log.error('sign-in check failed', e);
       return next(new Error('busy')); // the app keeps its sign-in and tries again
     }
     if (!user) return next(new Error('unauthorized'));
@@ -350,13 +427,14 @@ export async function createApp({ dataDir, databaseUrl, store: given, timing, fl
     const handle = (event, fn) =>
       socket.on(event, async (payload, ack) => {
         const reply = typeof ack === 'function' ? ack : () => {};
-        if (!oneMore()) return reply({ ok: false, error: 'Too many attempts. Try again in a few minutes.' });
+        if (!oneMore()) return reply({ ok: false, error: 'Too many attempts. Try again in a few minutes.', code: 'too_many_requests' });
         try {
+          if (/:(create|join)$/.test(event)) newEnough(user.id);
           reply({ ok: true, ...((await fn(payload ?? {})) ?? {}) });
         } catch (e) {
-          const known = e instanceof GameError || e.expose;
-          if (!known) console.error(`${event} failed`, e);
-          reply({ ok: false, error: known ? e.message : 'Something went wrong. Please try again.' });
+          const { status, ...answer } = answerTo(e);
+          if (status >= 500 && !e.expose) log.error(`${event} failed`, e, { user: user.id });
+          reply({ ...answer, ok: false });
         }
       });
 
@@ -378,6 +456,7 @@ export async function createApp({ dataDir, databaseUrl, store: given, timing, fl
       social.moved(user.id);
     });
 
+    for (const [event, fn] of Object.entries(chat.events(user))) handle(event, fn);
     handle('voice:signal', (payload) => voice.signal(user.id, payload));
     handle('voice:status', (payload) => voice.status(user.id, payload));
     voice.back(user.id);
@@ -401,12 +480,19 @@ export async function createApp({ dataDir, databaseUrl, store: given, timing, fl
     });
   });
 
-  const sweeper = setInterval(() => {
-    allowance.save().catch((e) => console.error('voice allowance not saved:', e.message));
-    social.sweep().catch((e) => console.error('old invitations not cleared:', e.message));
-    rooms.sweep().catch(console.error);
-    for (const g of games) g.sweep().catch(console.error);
-  }, 10 * 60_000);
+  // Rooms are closed as soon as they are old. What is old in the database is only looked for twice a day, because every
+  // question wakes it for five minutes: on Neon's free plan an empty server used up most of the month's hours that way.
+  let cleared = Date.now();
+  const sweep = (now = Date.now()) => {
+    const failed = (what) => (e) => log.error(`${what}:`, e.message);
+    const all = [allowance.save().catch(failed('voice allowance not saved')), chat.sweep(), ...tables.map((r) => r.sweep().catch(failed('old rooms not closed')))];
+    if (now - cleared >= CLEAR_EVERY) {
+      cleared = now;
+      all.push(social.sweep().catch(failed('old invitations not cleared')), ranking.sweep().catch(failed('old results not cleared')), auth.sessions.sweep().catch(failed('old sessions not cleared')), ...games.map((g) => g.sweep?.().catch(failed('old photos not cleared'))));
+    }
+    return Promise.all(all);
+  };
+  const sweeper = setInterval(sweep, 10 * 60_000);
   sweeper.unref();
 
   return {
@@ -421,8 +507,11 @@ export async function createApp({ dataDir, databaseUrl, store: given, timing, fl
     voice,
     relay,
     social,
+    ranking,
+    chat,
     allowance,
     handover,
+    sweep,
     /** The proper end: everybody's matches are saved, and the next server finds them. */
     async stop() {
       const ours = await handover.end();

@@ -11,8 +11,10 @@ import { RoomProvider, useRoom } from '../state/room';
 import { VoiceProvider } from '../state/voice';
 import { ToastProvider } from '../state/toast';
 import { SocialProvider } from '../state/social';
+import { ChatProvider } from '../state/chat';
 import { CurtainProvider } from '../platform/Curtain';
 import { Splash } from '../platform/Splash';
+import { VersionGate } from '../platform/NewVersion';
 import { gameAt, onOnePhone } from '../games/registry';
 import { onScreen, watchCrashes } from '../lib/crashes';
 import { RETRO } from '../platform/theme';
@@ -45,10 +47,13 @@ export default function RootLayout() {
                   <RajaRaniVoice>
                     <CurtainProvider>
                       <SocialProvider>
+                       <ChatProvider>
                         <SideInsets>
                           <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' }, animation: 'fade', animationDuration: 180 }} />
                         </SideInsets>
                         <Ringing />
+                        <VersionGate />
+                       </ChatProvider>
                       </SocialProvider>
                     </CurtainProvider>
                   </RajaRaniVoice>

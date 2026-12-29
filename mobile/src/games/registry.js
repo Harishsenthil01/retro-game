@@ -14,6 +14,9 @@
  * offline  where the game is played on one phone, without internet, if it can be
  * computer where it is played against the computer
  * edges    true if its background runs under the notch and it keeps its own screens clear of it
+ *
+ * A version can be built without some of them: EXPO_PUBLIC_LEAVE_OUT=wwe,cricket. Then they aren't in this list, and
+ * metro.config.js keeps their screens, names and pictures out of the app altogether.
  */
 import AcePoster from './ace/Poster';
 import { CLUB } from './ace/theme';
@@ -26,6 +29,8 @@ import RajaRaniPoster from './raja-rani/Poster';
 import WwePoster from './wwe/Poster';
 import { ARENA } from './wwe/theme';
 import { tr } from '../platform/language';
+
+const LEFT_OUT = (process.env.EXPO_PUBLIC_LEAVE_OUT ?? '').split(',').map((x) => x.trim());
 
 export const GAMES = [
   {
@@ -102,13 +107,14 @@ export const GAMES = [
     curtain: '#101038',
     accent: '#4fbcff',
   },
-];
+].filter((g) => !LEFT_OUT.includes(g.id));
 
 /** What players read about a game, in the language of the app. */
-export const nameOf = (game) => tr(`common.game.${game.id}`, undefined, game.name);
+export const nameOf = (game) => (game ? tr(`common.game.${game.id}`, undefined, game.name) : tr('common.game.other'));
 export const lineOf = (game) => tr(`account.line.${game.id}`, undefined, '');
 export const playersOf = ({ players: [min, max] }) => tr('account.players', { min, max });
 
+/** Null for a game that this version of the app doesn't have; a friend with another one can still play it. */
 export const gameById = (id) => GAMES.find((g) => g.id === id) ?? null;
 export const gameAt = (path) => GAMES.find((g) => g.paths.some((p) => path === p || path.startsWith(`${p}/`))) ?? null;
 /** Whether a screen belongs to a game's Pass & Play, or to a match against the computer. Nobody is on the voice line there. */

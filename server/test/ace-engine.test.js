@@ -17,6 +17,7 @@ function seeded(seed) {
     return x % n;
   };
 }
+const pickOf = (list, rng) => list[rng(list.length)];
 const ids = (n) => Array.from({ length: n }, (_, i) => i + 1);
 const config = (extra) => ({ ...defaultConfig(), ...extra });
 const play = (m, userId, card) => playCard(m, { userId, card, turn: m.turn });
@@ -98,33 +99,63 @@ test('which cards may be played, and which one is the highest', () => {
 
 // ---------- a turn round the table
 
-test('the Ace of Spades goes first by itself, and the next player follows', () => {
+test('whoever has the Ace of Spades starts, with any card they like', () => {
   for (let seed = 1; seed < 30; seed++) {
     const m = createMatch({ playerIds: ids(4), config: config(), rng: seeded(seed) });
     assert.equal(m.phase, 'deal');
     const owner = m.seats.find((id) => m.hands[id].includes('AS'));
     begin(m);
-    assert.deepEqual(m.table, [{ userId: owner, card: 'AS' }]);
+    assert.deepEqual([m.phase, m.turnId, m.leaderId, m.table.length, m.lap], ['play', owner, owner, 0, 1], 'nothing is played for them');
+    whole(m);
+    const other = m.seats.find((id) => id !== owner);
+    assert.throws(() => play(m, other, m.hands[other][0]), /not your turn/);
+    const card = m.hands[owner].find((x) => suitOf(x) !== 'S') ?? m.hands[owner].at(-1);
+    play(m, owner, card);
+    assert.deepEqual(m.table, [{ userId: owner, card }]);
     assert.equal(m.turnId, m.seats[(m.seats.indexOf(owner) + 1) % 4]);
-    assert.equal(m.phase, 'play');
     whole(m);
   }
 });
 
-test('the first turn of a round can’t be cut: the cards go out and the Ace of Spades leads again', () => {
-  const m = createMatch({ playerIds: ids(3), config: config(), rng: seeded(2) });
-  m.hands = { 1: ['AS', '4H'], 2: ['KH', '5D'], 3: ['3S', '9C'] };
-  begin(m);
-  assert.deepEqual(m.table, [{ userId: 1, card: 'AS' }]);
+test('the first turn of a round is like every other: it can be cut, and only then does somebody take the cards', () => {
+  const start = (hands) => {
+    const m = createMatch({ playerIds: ids(3), config: config(), rng: seeded(2) });
+    m.hands = hands;
+    begin(m);
+    return m;
+  };
+  const m = start({ 1: ['AS', '4H'], 2: ['KH', '5D'], 3: ['3S', '9C'] });
+  play(m, 1, 'AS');
   play(m, 2, 'KH'); // no spade
-  assert.equal(m.phase, 'play', 'it goes on after a card of another suit');
-  assert.equal(m.turnId, 3);
-  play(m, 3, '3S');
-  assert.equal(m.last.kind, 'first');
+  assert.deepEqual(m.last, { kind: 'cut', cutId: 2, highId: 1, cards: 2 }, 'nobody plays after a cut');
   next(m);
-  assert.equal(m.turnId, 1);
-  assert.deepEqual(m.waste, ['AS', 'KH', '3S']);
-  assert.equal(m.tally[2].cuts, 0);
+  assert.deepEqual([m.hands[1], m.waste, m.turnId, m.tally[2].cuts], [['AS', 'KH', '4H'], [], 1, 1], 'nothing goes out of the round');
+  const all = start({ 1: ['AS', '4H'], 2: ['KH', '5D'], 3: ['3H', '9C'] });
+  play(all, 1, '4H');
+  play(all, 2, 'KH');
+  play(all, 3, '3H');
+  assert.equal(all.last.kind, 'out');
+  next(all);
+  assert.deepEqual([all.waste, all.turnId], [['4H', 'KH', '3H'], 2], 'everybody followed: out of the round, and the highest card leads');
+});
+
+test('eight players with few cards: a first turn never disappears because somebody lacks the suit', () => {
+  let cuts = 0;
+  for (let seed = 1; seed <= 200; seed++) {
+    const rng = seeded(seed);
+    const m = createMatch({ playerIds: ids(8), config: config(), rng });
+    begin(m);
+    while (m.phase === 'play') play(m, m.turnId, pickOf(playable(m.hands[m.turnId], m.table.length ? suitOf(m.table[0].card) : null), rng));
+    const { kind, highId } = m.last;
+    const before = m.hands[highId].length;
+    const cards = m.table.length;
+    next(m);
+    if (kind === 'cut') cuts++;
+    assert.equal(m.waste.length, kind === 'cut' ? 0 : 8);
+    assert.equal(m.hands[highId].length, before + (kind === 'cut' ? cards : 0));
+    whole(m);
+  }
+  assert.ok(cuts > 60 && cuts < 200, `${cuts} of 200 first turns were cut`);
 });
 
 test('everyone follows suit: the cards go out of the round and the highest card leads next', () => {
@@ -492,8 +523,9 @@ test('the leader leaves before leading, and the owner of the Ace of Spades leave
   const owner = d.seats.find((id) => d.hands[id].includes('AS'));
   removePlayer(d, owner);
   begin(d);
-  assert.equal(suitOf(d.table[0].card), 'S');
-  assert.notEqual(d.table[0].userId, owner);
+  const spades = d.seats.flatMap((id) => d.hands[id].filter((c) => suitOf(c) === 'S').map((card) => ({ userId: id, card })));
+  assert.equal(d.turnId, highest(spades).userId, 'then the highest spade that is left decides');
+  assert.notEqual(d.turnId, owner);
   whole(d);
 });
 

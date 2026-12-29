@@ -4,7 +4,9 @@
 // The players of the game (players.js) are put in when the server starts. What an admin has changed stays as it is,
 // also when players.js brings newer figures later. Rooms and totals are in platform/gameStore.js.
 
+import { log } from '../../platform/log.js';
 import crypto from 'node:crypto';
+import { mild } from '../../platform/words.js';
 import { PlayError } from '../../platform/errors.js';
 import { photoType } from '../wwe/cards.js';
 import { COUNTRIES, FORMATS, ROLES, TEAMS, formatOf, readStat } from './formats.js';
@@ -47,7 +49,7 @@ CREATE TABLE IF NOT EXISTS cricket_records (
 );
 `;
 
-const text = (v, max) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+const text = (v, max) => mild(String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max)); // others in the room read it too
 
 /** One format's figures as somebody has typed them: { team, years, cups, stats: { runs: '9336', top: '113*', … }, enabled }. */
 export function cleanRecord({ key, attributes }, raw) {
@@ -97,7 +99,7 @@ export async function createPlayerStore(store, { admins = [] } = {}) {
     const names = new Set(there.map((r) => r.name));
     const missing = ORIGINALS.filter((p) => !numbers.has(p.no) && !names.has(p.name.toLowerCase()));
     const room = Math.max(0, PLAYER_LIMITS.players - there.length);
-    if (missing.length > room) console.warn(`Cricket Cards: no room for ${missing.length - room} new players, the most is ${PLAYER_LIMITS.players}.`);
+    if (missing.length > room) log.warn(`Cricket Cards: no room for ${missing.length - room} new players, the most is ${PLAYER_LIMITS.players}.`);
     const basics = JSON.stringify(ORIGINALS.map(({ no, name, country, role, photo }) => ({ no, name, country, role, photo })));
     const figures = JSON.stringify(ORIGINALS.flatMap((p) => FORMATS.filter((f) => p[f.key]).map((f) => ({ no: p.no, format: f.key, ...p[f.key] }))));
     await query(

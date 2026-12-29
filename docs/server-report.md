@@ -52,7 +52,7 @@ No leak. 12 people came, opened rooms, talked and left, 240 times: 27.2 MB of li
 | Raja Rani, one game of 5 rounds | 1.3 MB | 0.3 MB |
 | Paper Bingo, one match | 365 KB | 136 KB |
 | Ace in Cards, one round | 756 KB | 287 KB |
-| A running match is written to the database | 5 times a second at most | every 5 seconds, and always at the end |
+| A running match is written to the database | 5 times a second at most | every 5 seconds, and always at the end. *Since 29 December after every move, for the same amount of data (`launch-plan.md`, section 2)* |
 | One voice over the server to two listeners | 30 KB/s, 142 packets/s | 16 KB/s, 58 packets/s |
 
 Live messages are packed now. A voice sends 25 packets a second instead of 50, nearly nothing while nobody speaks, and no reports about every packet.

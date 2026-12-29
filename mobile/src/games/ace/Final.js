@@ -8,6 +8,7 @@ import { MicButton, SoundButton, TalkBadge } from '../../kit/Voice';
 import { fail, win } from '../../lib/haptics';
 import { reducedMotion } from '../../lib/motion';
 import { PlayedWith } from '../../platform/social/InRoom';
+import { RankResult } from '../../platform/ranking/RankResult';
 import { useToast } from '../../state/toast';
 import DashboardButton, { Dots } from '../../platform/DashboardButton';
 import { tr } from '../../platform/language';
@@ -19,6 +20,7 @@ import { fitTitle } from './fit';
 import { ended, listNames } from './labels';
 import { penaltyCards } from './local/penalty';
 import { seatHelpers, useAce } from './state';
+import { TalkButton } from '../../platform/chat/TableTalk';
 import { BRIGHT, CLUB } from './theme';
 
 const { c, f } = CLUB;
@@ -88,7 +90,7 @@ export default function Final({ table }) {
         )}
       >
         <Row style={{ justifyContent: 'space-between', marginBottom: -6 }}>
-          {here ? <DashboardButton /> : <MicButton room={table} />}
+          {here ? <DashboardButton /> : <Row gap={9}><MicButton room={table} /><TalkButton game={'ace'} code={table.code} me={me} /></Row>}
           <SoundButton size={42} />
         </Row>
 
@@ -106,6 +108,7 @@ export default function Final({ table }) {
           <T v="muted" style={{ textAlign: 'center' }}>{why}</T>
         </View>
 
+        <RankResult game="ace" code={table.code} startedAt={match.startedAt} solo={solo} local={local} />
         <Panel style={{ paddingVertical: 9, gap: 0 }}>
           <Inlay />
           {result.standings.map((r, i) => {

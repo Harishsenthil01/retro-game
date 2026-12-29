@@ -94,12 +94,15 @@ describe('one server after the other', { concurrency: 1 }, () => {
     // Everybody plays on at the new one.
     for (const p of people) assert.ok(await p.connect(there));
     await playOne(people);
-    const turn = two.games.ace.rooms.rooms.get(code).match.turn;
-    assert.ok(turn > was.turn);
+    // One card more was played. If it ended the turn round the table, the number of the turn only goes up afterwards.
+    const cards = (m) => 52 - Object.values(m.hands).flat().length;
+    const after = structuredClone(two.games.ace.rooms.rooms.get(code).match);
+    assert.ok(after.turn > was.turn || cards(after) !== cards(was) || after.phase !== was.phase, 'they play on');
     await one.stop(); // the host ends the old one a minute later: it must not write its old picture over the new one
     await two.games.ace.rooms.halt();
     const saved = (await two.games.ace.rooms.saved.loadRooms()).find((r) => r.code === code);
-    assert.equal(saved.match.turn, turn);
+    assert.ok(saved.match.turn >= after.turn);
+    assert.ok(saved.match.turn > after.turn || JSON.stringify(saved.match.hands) === JSON.stringify(after.hands), 'the newer picture is the one that is kept');
     await one.close();
     await two.close();
     await close();
@@ -277,10 +280,15 @@ describe('what belongs to everybody', { concurrency: 1 }, () => {
   });
 
   test('passwords: both ways of checking them agree', async () => {
-    assert.ok(await js.compare('secret12', await passwords.hash('secret12')));
+    const made = await passwords.hash('secret12');
+    assert.ok(made.startsWith('$argon2id$v=19$m=19456,t=2,p=1$'));
+    assert.ok(await passwords.matches('secret12', made));
+    assert.equal(await passwords.matches('secret13', made), false);
+    assert.equal(passwords.old(made), false);
+    assert.equal(passwords.old(await js.hash('secret12', 10)), true, 'one from before is made anew at the next sign-in');
     assert.ok(await passwords.matches('secret12', await js.hash('secret12', 10)));
     assert.equal(await passwords.matches('secret13', await js.hash('secret12', 10)), false);
-    assert.equal(passwords.kind, 'native', 'the quick one is installed');
+    assert.equal(passwords.kind, 'argon2id');
   });
 
   test('the line for the log says how the server is doing and names nobody', () => {
@@ -309,11 +317,11 @@ describe('what belongs to everybody', { concurrency: 1 }, () => {
         const res = await fetch(url + prefix + path.replace(/:\w+/g, '1'), { method, headers: { 'x-forwarded-for': '10.4.4.4' } });
         const text = await res.text();
         // A photo that isn't there says 404 as well, but not in the words of "there is no such address" or "sign in".
-        if (res.status !== 401 && text !== '{"error":"Not found"}') open.add(`${method} ${prefix}${path}`);
+        if (res.status !== 401 && !/"error":"Not found"/.test(text)) open.add(`${method} ${prefix}${path}`);
       }
     }
-    const signIn = ['register', 'login', 'google/start', 'google', 'forgot', 'link', 'link/use'].map((x) => `POST /api/auth/${x}`);
-    const allowed = ['GET /api/health', 'GET /api/meta', 'POST /api/handover', 'POST /api/crash', 'GET /api/wwe/photos/:id', 'GET /api/cricket/photos/:id', ...signIn];
+    const signIn = ['register', 'login', 'google/start', 'google', 'apple/start', 'apple', 'forgot', 'link', 'link/use', 'refresh', 'logout'].map((x) => `POST /api/auth/${x}`);
+    const allowed = ['GET /api/health', 'GET /api/health/ready', 'GET /api/meta', 'POST /api/handover', 'POST /api/crash', 'GET /api/wwe/photos/:id', 'GET /api/cricket/photos/:id', ...signIn];
     assert.deepEqual([...open].filter((x) => !allowed.includes(x)), []);
     assert.ok(open.has('GET /api/meta') && open.size >= 8, [...open].join());
   });

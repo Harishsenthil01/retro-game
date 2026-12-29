@@ -8,6 +8,7 @@
 //            TURN_URL + TURN_USERNAME + TURN_CREDENTIAL            any other
 //
 // Passwords for TURN are made for one player and a day, and only given to people who are signed in.
+import { log } from './platform/log.js';
 import crypto from 'node:crypto';
 
 const DAY = 86_400;
@@ -49,7 +50,7 @@ export function createIce(env = process.env, { fetch: ask = fetch, now = Date.no
       } else if (own) all.push({ urls: own, username: env.TURN_USERNAME, credential: env.TURN_CREDENTIAL });
       if (env.CLOUDFLARE_TURN_KEY_ID && env.CLOUDFLARE_TURN_API_TOKEN) {
         // Without it voices still have their other ways, so nobody waits for it or hears of it.
-        try { all.push(...await cloudflare()); } catch (e) { console.error('No TURN servers from Cloudflare:', e.message); }
+        try { all.push(...await cloudflare()); } catch (e) { log.error('No TURN servers from Cloudflare:', e.message); }
       }
       return all;
     },

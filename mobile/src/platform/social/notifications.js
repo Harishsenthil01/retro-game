@@ -17,7 +17,7 @@ if (Platform.OS === 'ios' || (Platform.OS === 'android' && Constants.expoConfig?
   } catch { N = null; }
 }
 
-const LINKS = /^\/(invite\/\d+|people(\?tab=\w+)?)$/; // where a notification may lead
+const LINKS = /^\/(invite\/\d+|chat\/\d+|people(\?tab=\w+)?)$/; // where a notification may lead
 const open = (response) => {
   const link = response?.notification?.request?.content?.data?.link;
   if (typeof link === 'string' && LINKS.test(link)) router.push(link);

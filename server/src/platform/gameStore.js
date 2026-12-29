@@ -1,5 +1,8 @@
-// What is saved for the games on Retro Game: the rooms that are open, and what every player has done, added up. A match
-// is not kept once it is over. Every game shares these tables and is told apart by its id, so a new game needs no new ones.
+// What is saved for the games on Retro Game: the rooms that are open, how matches ended, and what every player has done and how
+// good they are (rating.js). Every game shares these tables and is told apart by its id, so a new game needs no new ones, and
+// gets its own numbers, rating, places and results without doing anything for it. The course of a match isn't kept.
+import { randomUUID } from 'node:crypto';
+import { AGAIN, START, outcome, rate } from './rating.js';
 
 /** How two numbers of the same name go together: under `max:…` the higher one stays, under `min:…` the lower one, all others are added. */
 const TOGETHER = `(SELECT coalesce(jsonb_object_agg(k, CASE left(k, 4) WHEN 'max:' THEN greatest(a, b) WHEN 'min:' THEN least(a, b) ELSE coalesce(a, 0) + coalesce(b, 0) END), '{}'::jsonb)
@@ -48,16 +51,49 @@ export function createGameStore(sql, game) {
     },
 
     // ---- what everybody has done
-    /** A match is over. `players`: [{ userId, rank, score, stats }], where `stats` are the numbers this game adds up. */
-    async add(players) {
-      const done = await write(players.map(({ userId, rank, score, stats }) => ({ userId, played: 1, wins: rank === 1 ? 1 : 0, best: score ?? 0, stats: numbersOnly(stats) })));
-      sql.onMatch?.(game, players.map((p) => p.userId)); // these people have played together (social/)
-      return done;
+    /**
+     * A match is over, and everything that follows from it is written at once, or nothing. `players`: the results of the game
+     * (platform/contract.js). `match`: { id, code, startedAt, endedAt, early }. However often this is called for a match, it
+     * counts once. Gives back what it did to everybody: [{ userId, place, of, outcome, rated, before, after }], or [] the second time.
+     */
+    async add(players, { id = randomUUID(), code = null, startedAt = null, endedAt = Date.now(), early = false } = {}) {
+      const ids = players.map((p) => p.userId);
+      const was = new Map((await many('SELECT user_id, rating, rated FROM player_totals WHERE game = $1 AND user_id = ANY($2::int[])', [game, ids])).map((r) => [r.user_id, r]));
+      const met = new Map(early ? [] : (await many(
+        `SELECT a.user_id AS low, b.user_id AS high, count(*)::int AS n FROM match_results a JOIN match_results b ON b.match_id = a.match_id AND b.user_id > a.user_id
+          WHERE a.game = $1 AND a.rated AND b.rated AND a.user_id = ANY($2::int[]) AND b.user_id = ANY($2::int[]) AND a.ended_at > now() - interval '24 hours' GROUP BY 1, 2`, [game, ids],
+      )).map((r) => [`${r.low}:${r.high}`, r.n]));
+      const counts = (a, b) => (met.get(`${Math.min(a, b)}:${Math.max(a, b)}`) ?? 0) < AGAIN;
+      const ranks = players.map((p) => p.rank);
+      const next = early || ranks.some((r) => !r) ? new Map() : rate(players.map((p) => ({ userId: p.userId, rank: p.rank, rating: was.get(p.userId)?.rating, rated: was.get(p.userId)?.rated ?? 0 })), counts);
+      const rows = players.map(({ userId, rank, score, stats, gone }) => ({
+        userId, place: rank ?? null, outcome: outcome(rank, ranks), score: Math.round(score ?? 0), gone: !!gone, stats: numbersOnly(stats),
+        rated: next.has(userId), before: was.get(userId)?.rating ?? START, after: next.get(userId) ?? was.get(userId)?.rating ?? START,
+      }));
+      const done = await many(
+        `WITH x AS (SELECT u.id AS user_id, j.* FROM jsonb_to_recordset($2::jsonb) AS j("userId" int, place int, outcome text, score int, gone boolean, stats jsonb, rated boolean, before int, after int)
+                      JOIN users u ON u.id = j."userId" AND u.deleted_at IS NULL),
+              fresh AS (INSERT INTO match_results (match_id, user_id, game, started_at, ended_at, place, players, outcome, score, gone, rated, before, after)
+                        SELECT $3, user_id, $1, $4::timestamptz, $5::timestamptz, place, $6::int, outcome, score, gone, rated, before, after FROM x ON CONFLICT DO NOTHING RETURNING user_id),
+              sums AS (INSERT INTO player_totals AS t (user_id, game, played, wins, draws, best, stats, rating, rated, peak, streak, best_streak)
+                       SELECT x.user_id, $1, 1, (outcome = 'win')::int, (outcome = 'draw')::int, score, stats, CASE WHEN rated THEN after END, rated::int, CASE WHEN rated THEN after END, (outcome = 'win')::int, (outcome = 'win')::int
+                         FROM x JOIN fresh ON fresh.user_id = x.user_id
+                       ON CONFLICT (user_id, game) DO UPDATE SET played = t.played + 1, wins = t.wins + excluded.wins, draws = t.draws + excluded.draws, best = greatest(t.best, excluded.best), stats = ${TOGETHER},
+                         rating = coalesce(excluded.rating, t.rating), rated = t.rated + excluded.rated, peak = greatest(t.peak, excluded.peak),
+                         streak = CASE WHEN excluded.wins = 1 THEN t.streak + 1 WHEN excluded.draws = 1 THEN t.streak ELSE 0 END,
+                         best_streak = greatest(t.best_streak, CASE WHEN excluded.wins = 1 THEN t.streak + 1 ELSE 0 END) RETURNING 1)
+         SELECT user_id FROM fresh`,
+        [game, JSON.stringify(rows), id, startedAt && new Date(startedAt).toISOString(), new Date(endedAt).toISOString(), players.length],
+      );
+      const counted = new Set(done.map((r) => r.user_id));
+      const result = rows.filter((r) => counted.has(r.userId)).map(({ userId, place, outcome: how, rated, before, after, gone }) => ({ userId, place, of: players.length, outcome: how, gone, rated, before, after }));
+      if (result.length) sql.onMatch?.({ game, id, code, early, players: result }); // friends (social/) and awards (ranking/) want to know
+      return result;
     },
-    /** { played, wins, winRate, best, stats } */
+    /** { played, wins, draws, winRate, best, stats } */
     async totals(userId) {
-      const { played = 0, wins = 0, best = 0, stats = {} } = (await one('SELECT played, wins, best, stats FROM player_totals WHERE user_id = $1 AND game = $2', [userId, game])) ?? {};
-      return { played, wins, best, winRate: played ? Math.round((wins / played) * 100) : 0, stats };
+      const { played = 0, wins = 0, draws = 0, best = 0, stats = {} } = (await one('SELECT played, wins, draws, best, stats FROM player_totals WHERE user_id = $1 AND game = $2', [userId, game])) ?? {};
+      return { played, wins, draws, best, winRate: played ? Math.round((wins / played) * 100) : 0, stats };
     },
     /**
      * Until 25 December 2026 every match was kept. The first time the server starts after that, they are added up as well,

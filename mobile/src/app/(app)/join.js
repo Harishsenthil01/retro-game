@@ -31,6 +31,7 @@ function Join() {
   const header = <Header title={tr('social.title')} />;
   if (error) return <Page header={header}><Panel><Empty title={error} /><Btn title={tr('common.again')} onPress={see} /></Panel></Page>;
   if (!it) return <Page header={header}><Spinner label={tr('social.link.looking')} /></Page>;
+  if (it.game && !game) return <Page header={header}><Panel><Empty icon={DoorOpen} title={tr('common.game.missing')} /><Btn title={tr('social.link.home')} variant="second" onPress={() => router.dismissTo('/hub')} /></Panel></Page>;
   if (it.state === 'open' || it.state === 'in') {
     return (
       <Page header={header}>

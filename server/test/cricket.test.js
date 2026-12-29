@@ -6,7 +6,7 @@ import { closeSockets, connect } from './sockets.js';
 import { createApp } from '../src/app.js';
 import { FORMATS, TEAMS, played, readStat, writeStat } from '../src/games/cricket/formats.js';
 import { ORIGINALS, cardOf, deckOf } from '../src/games/cricket/players.js';
-import { begin, callStat, createMatch, marksOf, viewMatch } from '../src/games/wwe/engine.js';
+import { begin, callStat, callable, createMatch, marksOf, viewMatch } from '../src/games/wwe/engine.js';
 import { LIMITS, defaultConfig } from '../src/games/wwe/config.js';
 
 delete process.env.DATABASE_URL;
@@ -103,6 +103,37 @@ test('the figures are the ones printed on real cards', () => {
   assert.equal(sachin.strike, 'N/A', 'nobody has it for a career that began in 1989, so nothing is made up');
   assert.deepEqual([kohli.fours, kohli.awards, sachin.fives, sachin.perWicket], ['844', '22', '2', '52.29']);
   assert.deepEqual(['Sunil Narine', 'Ravichandran Ashwin', 'Mohammed Shami'].map((n) => written(n, ODI).economy), ['4.12', '4.93', '5.58'], 'each of these was wrong once');
+});
+
+test('a 0 can’t be called and never wins, also where the lowest figure is the best', () => {
+  const card = (id, stats) => ({ id, no: id, name: `P${id}`, stats: { ...Object.fromEntries(IPL.attributes.map((a) => [a.key, null])), ...stats } });
+  const cards = [card(1, { matches: 20, runs: 300, hundreds: 0, wickets: 0, economy: 0 }), card(2, { matches: 10, runs: 200, hundreds: 0, wickets: 0, economy: 9 }), card(3, { matches: 5, runs: 100, hundreds: 0, wickets: 2, economy: 11 }), card(4, { matches: 6, runs: 50, hundreds: 0, wickets: 0, economy: 8 })];
+  const start = () => {
+    const m = createMatch({ playerIds: [1, 2], cards, attributes: IPL.attributes, config: { ...defaultConfig(), cardLimit: 4 }, limits: LIMITS, rng: () => 0 });
+    Object.assign(m, { decks: { 1: [1, 3], 2: [2, 4] }, phase: 'deal', pot: [] });
+    begin(m);
+    Object.assign(m, { callerId: 1, contenders: [1, 2] });
+    return m;
+  };
+  const m = start();
+  assert.deepEqual(callable(m, 1), ['matches', 'runs'], 'no 0 among them');
+  assert.throws(() => callStat(m, { userId: 1, stat: 'hundreds', turn: m.turn }), /no value/);
+  // In a tie-break the next cards are compared by the same figure, and there a 0 can turn up.
+  const low = start();
+  low.callerId = 2;
+  callStat(low, { userId: 2, stat: 'economy', turn: low.turn });
+  assert.equal(low.showdown.winnerId, 2, 'an economy rate of 0 means that somebody has not bowled');
+  // The stars don’t praise it either.
+  assert.notEqual(marksOf(cards, IPL.attributes)[1]?.economy, 1);
+});
+
+test('figures that were wrong or old: checked on 29 December 2026', () => {
+  const at = (name, format) => { const { matches, runs, average, wickets, catches } = byName(name)[format].stats; return [matches, runs, average, wickets, catches]; };
+  assert.deepEqual(at('KL Rahul', 'odi'), [107, 3618, 50.95, 0, 92]);
+  assert.deepEqual(at('Shreyas Iyer', 'odi'), [87, 3203, 43.87, 0, 34]);
+  assert.deepEqual(at('Ishan Kishan', 'odi'), [37, 1270, 42.33, 0, 22]);
+  assert.deepEqual(at('Ravindra Jadeja', 'odi'), [215, 2936, 32.26, 236, 83]);
+  assert.deepEqual(['Virat Kohli', 'MS Dhoni', 'Ravindra Jadeja', 'Suresh Raina', 'Zaheer Khan', 'Chris Gayle'].map((n) => byName(n).ipl.stats.matches), [283, 278, 268, 205, 100, 142]);
 });
 
 test('a player with both formats has two separate cards', () => {

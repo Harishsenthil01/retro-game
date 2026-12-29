@@ -2,6 +2,8 @@
 // otherwise an embedded Postgres (PGlite) on disk, so local dev needs no setup.
 // Both speak the same SQL, so there is one set of queries.
 
+import { log } from './platform/log.js';
+import { TABLES as SESSIONS } from './sessions.js';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -25,16 +27,22 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL DEFAU
 ALTER TABLE users ADD COLUMN IF NOT EXISTS full_name TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS photo TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS google_sub TEXT; -- Google's own number for the person, which never changes
+ALTER TABLE users ADD COLUMN IF NOT EXISTS apple_sub TEXT; -- the same from Apple
 ALTER TABLE users ADD COLUMN IF NOT EXISTS last_login TIMESTAMPTZ;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS preferences JSONB NOT NULL DEFAULT '{}';
 ALTER TABLE users ADD COLUMN IF NOT EXISTS session INTEGER NOT NULL DEFAULT 0; -- goes up when everybody has to sign in again
 ALTER TABLE users ADD COLUMN IF NOT EXISTS reset_email TEXT; -- a link for a new password is on its way to this address (auth.js, renewed)
 ALTER TABLE users ADD COLUMN IF NOT EXISTS confirm_email TEXT; -- and one that proves this address
 ALTER TABLE users ADD COLUMN IF NOT EXISTS password_at TIMESTAMPTZ; -- when the password was last changed
+ALTER TABLE users ADD COLUMN IF NOT EXISTS display_name TEXT; -- what they want to be called, in any script; the username stays the one that is unique
+ALTER TABLE users ADD COLUMN IF NOT EXISTS suspended_at TIMESTAMPTZ; -- shut out by the people in charge, until they say otherwise
+ALTER TABLE users ADD COLUMN IF NOT EXISTS suspended_why TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ; -- an empty row: only there so that other people's old matches still add up
 CREATE UNIQUE INDEX IF NOT EXISTS users_email_once ON users (lower(email)) WHERE email_verified;
 CREATE UNIQUE INDEX IF NOT EXISTS users_google_once ON users (google_sub);
+CREATE UNIQUE INDEX IF NOT EXISTS users_apple_once ON users (apple_sub);
 -- What went wrong on a phone, without saying whose phone it was.
+${SESSIONS}
 CREATE TABLE IF NOT EXISTS crash_reports (
   id       SERIAL PRIMARY KEY,
   at       TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -86,7 +94,8 @@ CREATE TABLE IF NOT EXISTS round_results (
 CREATE INDEX IF NOT EXISTS round_results_user ON round_results (user_id);
 CREATE INDEX IF NOT EXISTS game_players_user ON game_players (user_id);
 
--- What every player has done in a game, added up: all that is kept of a match once it is over (platform/gameStore.js).
+-- What every player has done in a game, added up, and how good they are at it (platform/gameStore.js, rating.js). Every game has
+-- a row of its own for every player: no number of one game is ever used for another.
 -- games, game_players, round_results, matches, match_players and match_rounds hold what was played until 25 December 2026.
 -- It was added up here as well when the server first started after that. Nothing is written to them any more.
 CREATE TABLE IF NOT EXISTS player_totals (
@@ -97,6 +106,38 @@ CREATE TABLE IF NOT EXISTS player_totals (
   best    INTEGER NOT NULL DEFAULT 0,
   stats   JSONB NOT NULL DEFAULT '{}',
   PRIMARY KEY (user_id, game)
+);
+ALTER TABLE player_totals ADD COLUMN IF NOT EXISTS draws INTEGER NOT NULL DEFAULT 0; -- losses: played - wins - draws
+ALTER TABLE player_totals ADD COLUMN IF NOT EXISTS rating INTEGER; -- none until the first match that counts for it
+ALTER TABLE player_totals ADD COLUMN IF NOT EXISTS rated INTEGER NOT NULL DEFAULT 0; -- how many matches have counted for it
+ALTER TABLE player_totals ADD COLUMN IF NOT EXISTS peak INTEGER;
+ALTER TABLE player_totals ADD COLUMN IF NOT EXISTS streak INTEGER NOT NULL DEFAULT 0; -- wins in a row, up to now
+ALTER TABLE player_totals ADD COLUMN IF NOT EXISTS best_streak INTEGER NOT NULL DEFAULT 0;
+CREATE INDEX IF NOT EXISTS player_totals_rank ON player_totals (game, rating DESC) WHERE rated > 0;
+
+-- How each match ended for each player, for 90 days. The two keys together make sure that a match is counted once.
+CREATE TABLE IF NOT EXISTS match_results (
+  match_id   TEXT NOT NULL,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  game       TEXT NOT NULL,
+  started_at TIMESTAMPTZ,
+  ended_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  place      INTEGER, -- none if nobody won
+  players    INTEGER NOT NULL,
+  outcome    TEXT NOT NULL CHECK (outcome IN ('win', 'draw', 'loss')),
+  score      INTEGER NOT NULL DEFAULT 0,
+  gone       BOOLEAN NOT NULL DEFAULT false, -- they left before the end
+  rated      BOOLEAN NOT NULL DEFAULT false,
+  before     INTEGER, -- their rating before this match, and after it
+  after      INTEGER,
+  PRIMARY KEY (match_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS match_results_user ON match_results (user_id, game, ended_at DESC);
+CREATE TABLE IF NOT EXISTS achievements (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  id      TEXT NOT NULL,
+  at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, id)
 );
 
 -- Shared by every game on Retro Game except Raja Rani, which keeps its own tables above.
@@ -150,7 +191,7 @@ export async function openDatabase({ url = process.env.DATABASE_URL, dataDir } =
     const ssl = url.includes('sslmode=') ? undefined : process.env.PGSSL === 'disable' || (privateHost && process.env.PGSSL !== 'require') ? false : { rejectUnauthorized: false };
     const pool = new pg.Pool({ connectionString: url, ssl, max: Number(process.env.PG_POOL_MAX) || 10, connectionTimeoutMillis: 15_000, query_timeout: 20_000 }); // a database that doesn't answer must not hold up the tables for ever
     // Without this, a connection the database closes while idle would crash the whole server.
-    pool.on('error', (e) => console.error('idle database connection lost:', e.message));
+    pool.on('error', (e) => log.error('idle database connection lost:', e.message));
     query = async (sql, params) => {
       try {
         return await pool.query(sql, params);
@@ -214,12 +255,12 @@ function createStore({ query, exec, close, kind }) {
     },
 
     // ---- users
-    /** `more`: { email, emailVerified, fullName, photo, googleSub } */
-    createUser(username, passwordHash, { email = null, emailVerified = false, fullName = null, photo = null, googleSub = null } = {}) {
+    /** `more`: { email, emailVerified, fullName, photo, googleSub, appleSub } */
+    createUser(username, passwordHash, { email = null, emailVerified = false, fullName = null, photo = null, googleSub = null, appleSub = null } = {}) {
       return one(
-        `INSERT INTO users (username, password_hash, email, email_verified, full_name, photo, google_sub, last_login)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, now()) RETURNING *`,
-        [username, passwordHash, email, emailVerified, fullName, photo, googleSub],
+        `INSERT INTO users (username, password_hash, email, email_verified, full_name, photo, google_sub, apple_sub, last_login)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now()) RETURNING *`,
+        [username, passwordHash, email, emailVerified, fullName, photo, googleSub, appleSub],
       );
     },
     findUserByName(username) {
@@ -228,8 +269,9 @@ function createStore({ query, exec, close, kind }) {
     getUser(id) {
       return one('SELECT * FROM users WHERE id = $1 AND deleted_at IS NULL', [id]);
     },
-    findUserByGoogle(sub) {
-      return one('SELECT * FROM users WHERE google_sub = $1', [sub]);
+    /** `way`: 'google' or 'apple'. */
+    findUserBySub(way, sub) {
+      return one(`SELECT * FROM users WHERE ${way === 'apple' ? 'apple_sub' : 'google_sub'} = $1`, [sub]);
     },
     /** Everybody who has given this address, whoever has proved it first. */
     findUsersByEmail(email) {
@@ -270,10 +312,13 @@ function createStore({ query, exec, close, kind }) {
       // One string of statements is one transaction: all of it happens, or nothing.
       await exec(`
         DELETE FROM player_totals WHERE user_id = ${me};
+        DELETE FROM match_results WHERE user_id = ${me};
+        DELETE FROM sessions WHERE user_id = ${me};
+        DELETE FROM achievements WHERE user_id = ${me};
         UPDATE game_players SET username = 'Deleted player' WHERE user_id = ${me};
         UPDATE match_players SET username = 'Deleted player' WHERE user_id = ${me};
         UPDATE users SET username = '#' || id, password_hash = NULL, saved_config = NULL, email = NULL, email_verified = false,
-          full_name = NULL, photo = NULL, google_sub = NULL, last_login = NULL, reset_email = NULL, confirm_email = NULL, password_at = NULL, preferences = '{}', session = session + 1, deleted_at = now()
+          full_name = NULL, display_name = NULL, suspended_why = NULL, photo = NULL, google_sub = NULL, apple_sub = NULL, last_login = NULL, reset_email = NULL, confirm_email = NULL, password_at = NULL, preferences = '{}', session = session + 1, deleted_at = now()
           WHERE id = ${me};
         DELETE FROM games g WHERE EXISTS (SELECT 1 FROM game_players p WHERE p.game_id = g.id AND p.user_id = ${me})
           AND NOT EXISTS (SELECT 1 FROM game_players p JOIN users u ON u.id = p.user_id WHERE p.game_id = g.id AND u.deleted_at IS NULL);

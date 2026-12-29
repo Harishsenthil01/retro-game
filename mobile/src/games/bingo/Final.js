@@ -9,6 +9,7 @@ import { ordinal } from '../../lib/format';
 import { fail, win } from '../../lib/haptics';
 import { reducedMotion } from '../../lib/motion';
 import { PlayedWith } from '../../platform/social/InRoom';
+import { RankResult } from '../../platform/ranking/RankResult';
 import { useToast } from '../../state/toast';
 import DashboardButton, { Dots } from '../../platform/DashboardButton';
 import { tr } from '../../platform/language';
@@ -19,6 +20,7 @@ import { Star } from './Paper';
 import { crowded, fitTitle } from './fit';
 import { listNames } from './labels';
 import { seatHelpers, useBingo } from './state';
+import { TalkButton } from '../../platform/chat/TableTalk';
 import { INK, NOTE, PAPER } from './theme';
 
 const { c, f } = PAPER;
@@ -97,7 +99,7 @@ export default function Final({ table }) {
         )}
       >
         <Row style={{ justifyContent: 'space-between', marginBottom: -10 }}>
-          {here ? <DashboardButton /> : <MicButton room={table} />}
+          {here ? <DashboardButton /> : <Row gap={9}><MicButton room={table} /><TalkButton game={'bingo'} code={table.code} me={me} /></Row>}
           <SoundButton size={42} />
         </Row>
 
@@ -133,6 +135,7 @@ export default function Final({ table }) {
           ))}
         </View>
 
+        <RankResult game="bingo" code={table.code} startedAt={match.startedAt} solo={solo} local={local} />
         <Panel style={{ paddingVertical: 7, gap: 0 }}>
           {result.standings.map((r, i) => (
             <View key={r.userId} style={[s.row, i > 0 && { borderTopWidth: 1.5, borderTopColor: '#cfe0ee' }]}>

@@ -1,7 +1,6 @@
 /** The faces of the computers, and how a screen knows who is one. */
-import { createContext, useContext, useEffect, useId, useState } from 'react';
-import { Animated, Easing, View } from 'react-native';
-import Svg, { Circle, ClipPath, Defs, G, Line, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import { createContext, useContext, useEffect, useState } from 'react';
+import { Animated, Easing, Image, View } from 'react-native';
 import { hueFor } from '../../lib/format';
 import { reducedMotion } from '../../lib/motion';
 
@@ -16,51 +15,29 @@ export const useThinking = (id) => {
   return id != null && company?.thinking === id;
 };
 
+/** The nine computers in 3D, by the hue AIPlayerFactory.js gives them. Modelled and rendered by art/avatars/make.mjs --set robots. */
+const PICTURES = {
+  12: require('../../../assets/play/robot-12.webp'),
+  35: require('../../../assets/play/robot-35.webp'),
+  95: require('../../../assets/play/robot-95.webp'),
+  165: require('../../../assets/play/robot-165.webp'),
+  185: require('../../../assets/play/robot-185.webp'),
+  205: require('../../../assets/play/robot-205.webp'),
+  265: require('../../../assets/play/robot-265.webp'),
+  295: require('../../../assets/play/robot-295.webp'),
+  330: require('../../../assets/play/robot-330.webp'),
+};
+const round = (a, b) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b));
+/** A match saved by an older version may know other hues: then it is the one whose colour comes closest. */
+const pictureFor = (hue) => PICTURES[hue] ?? PICTURES[Object.keys(PICTURES).map(Number).reduce((best, h) => (round(h, hue) < round(best, hue) ? h : best))];
+
 /** The face of a computer. */
 export function Robot({ hue, size = 40, ring }) {
-  const id = useId().replace(/\W/g, ''); // in a browser every drawing on the page shares these names
-  const dark = `hsl(${hue}, 45%, 20%)`;
   return (
-    <Svg width={size} height={size} viewBox="0 0 48 48">
-      <Defs>
-        <LinearGradient id={id} x1="0.2" y1="0" x2="0.8" y2="1"><Stop offset="0" stopColor={`hsl(${hue}, 68%, 62%)`} /><Stop offset="1" stopColor={`hsl(${(hue + 40) % 360}, 58%, 36%)`} /></LinearGradient>
-        <ClipPath id={`${id}c`}><Circle cx={24} cy={24} r={24} /></ClipPath>
-      </Defs>
-      <Circle cx={24} cy={24} r={24} fill={`url(#${id})`} />
-      <G clipPath={`url(#${id}c)`}>
-        <Path d="M9 48 C9 39.5 15 36.6 24 36.6 C33 36.6 39 39.5 39 48 Z" fill="#dfe4ee" />
-        <Rect x={20.6} y={33} width={6.8} height={5.5} fill="#aab2c5" />
-        <Line x1={24} y1={7.6} x2={24} y2={13.5} stroke="#f4f6fb" strokeWidth={2} />
-        <Circle cx={24} cy={7.2} r={2.7} fill="#ffd75e" />
-        <Rect x={6.9} y={20.4} width={4.6} height={8.6} rx={2.1} fill="#c9d0de" />
-        <Rect x={36.5} y={20.4} width={4.6} height={8.6} rx={2.1} fill="#c9d0de" />
-        <Rect x={10} y={12.8} width={28} height={22.4} rx={7.4} fill="#f4f6fb" />
-        <Rect x={13.4} y={17.6} width={21.2} height={10.6} rx={5.2} fill={dark} />
-        <Circle cx={19.3} cy={22.9} r={2.55} fill="#8df5ff" />
-        <Circle cx={28.7} cy={22.9} r={2.55} fill="#8df5ff" />
-        <Rect x={19.2} y={30.4} width={9.6} height={1.9} rx={0.95} fill={dark} />
-      </G>
-      {ring && <Circle cx={24} cy={24} r={22.7} fill="none" stroke={ring} strokeWidth={2.7} />}
-    </Svg>
-  );
-}
-
-/** A person, to stand next to a robot where the two ways to play are shown. */
-export function Person({ hue = 20, size = 40, ring }) {
-  const id = useId().replace(/\W/g, '');
-  return (
-    <Svg width={size} height={size} viewBox="0 0 48 48">
-      <Defs>
-        <LinearGradient id={id} x1="0.2" y1="0" x2="0.8" y2="1"><Stop offset="0" stopColor={`hsl(${hue}, 78%, 64%)`} /><Stop offset="1" stopColor={`hsl(${(hue + 30) % 360}, 66%, 40%)`} /></LinearGradient>
-        <ClipPath id={`${id}c`}><Circle cx={24} cy={24} r={24} /></ClipPath>
-      </Defs>
-      <Circle cx={24} cy={24} r={24} fill={`url(#${id})`} />
-      <G clipPath={`url(#${id}c)`} fill="#fffaf0">
-        <Circle cx={24} cy={19} r={8.2} />
-        <Path d="M7.5 48 C7.5 36 14 31 24 31 C34 31 40.5 36 40.5 48 Z" />
-      </G>
-      {ring && <Circle cx={24} cy={24} r={22.7} fill="none" stroke={ring} strokeWidth={2.7} />}
-    </Svg>
+    <View style={{ width: size, height: size, borderRadius: size / 2, overflow: 'hidden' }}>
+      <Image source={pictureFor(hue)} style={{ width: size, height: size }} resizeMode="cover" fadeDuration={0} accessible={false} />
+      {ring && <View style={{ position: 'absolute', left: 0, top: 0, width: size, height: size, borderRadius: size / 2, borderWidth: Math.max(2, size * 0.055), borderColor: ring }} />}
+    </View>
   );
 }
 

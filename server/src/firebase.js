@@ -21,7 +21,7 @@ import crypto from 'node:crypto';
 
 const EMULATOR = process.env.FIREBASE_AUTH_EMULATOR_HOST; // Firebase's own test tool, for trying things out: firebase emulators:start --only auth
 
-export function createFirebase({ secret, key = process.env.FIREBASE_API_KEY || (EMULATOR ? 'emulator' : ''), fetch: ask = fetch } = {}) {
+export function createFirebase({ secret, key = process.env.FIREBASE_API_KEY || (EMULATOR ? 'emulator' : ''), home = process.env.RENDER_EXTERNAL_URL || process.env.PUBLIC_URL || '', fetch: ask = fetch } = {}) {
   const base = `${EMULATOR ? `http://${EMULATOR}/` : 'https://'}identitytoolkit.googleapis.com/v1/accounts`;
 
   async function call(method, body, language) {
@@ -41,6 +41,12 @@ export function createFirebase({ secret, key = process.env.FIREBASE_API_KEY || (
   const NOT_OURS = 'Firebase has an entry for this address that isn’t ours';
   const signedIn = (email) => unless(WRONG, call('signInWithPassword', { email, password: passwordFor(email), returnSecureToken: true }));
   const about = async (idToken) => (await call('lookup', { idToken })).users?.[0] ?? {};
+  /** Sends a link. On Firebase's page behind it, `after` is where "Continue" leads: to a page of ours that opens the app. */
+  const REFUSED = ['UNAUTHORIZED_DOMAIN', 'INVALID_CONTINUE_URI', 'MISSING_CONTINUE_URI']; // our address isn't among Firebase's authorized domains
+  async function send(what, after, language) {
+    const there = /^https:/.test(home) && (await unless(REFUSED, call('sendOobCode', { ...what, continueUrl: home + after }, language)));
+    if (!there) await call('sendOobCode', what, language);
+  }
   /** Makes the entry of an address if it has none. */
   const entry = (email) => unless(['EMAIL_EXISTS'], call('signUp', { email, password: passwordFor(email), returnSecureToken: true }));
 
@@ -49,7 +55,7 @@ export function createFirebase({ secret, key = process.env.FIREBASE_API_KEY || (
     /** Sends the link for a new password. `waiting`: one was sent before, so the entry may have a password typed on Firebase's page. */
     async reset(email, language, { waiting = false } = {}) {
       if (!(await entry(email)) && !waiting && !(await signedIn(email))) throw new Error(NOT_OURS);
-      await call('sendOobCode', { requestType: 'PASSWORD_RESET', email }, language);
+      await send({ requestType: 'PASSWORD_RESET', email }, '/auth/done', language);
     },
     /** Sends the link that proves an address. */
     async confirm(email, language) {
@@ -60,7 +66,7 @@ export function createFirebase({ secret, key = process.env.FIREBASE_API_KEY || (
       }
       const { idToken } = ours ?? {};
       if (!idToken) throw new Error(NOT_OURS);
-      await call('sendOobCode', { requestType: 'VERIFY_EMAIL', idToken }, language);
+      await send({ requestType: 'VERIFY_EMAIL', idToken }, '/auth/confirmed', language);
     },
     /**
      * Is this the password that somebody has typed on Firebase's page, behind a link from an email? Then `since` says when, and

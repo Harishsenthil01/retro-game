@@ -11,7 +11,7 @@ struct Scene {
   float4 beard;        // thickness, line, on, length
   float4 body;         // shoulders: half width, height, y | kind of clothes
   float4 pattern;      // kind, scale | cheeks | wrinkles
-  float4 bg0, bg1;
+  float4 bg0, bg1;     // the background, light and dark | bg0.w: only where something is, white on black, to cut the figure out
   float4 cam;          // y, distance, half height of the picture, look
   float4 mouth;        // y, open?, half width, height
   float4 more;         // second colour from here, scarf on, neck, seed
@@ -164,7 +164,9 @@ kernel void render(texture2d<float, access::read_write> out [[texture(0)]], cons
     float3 light = 0, thr = 1;
     for (int b = 0; b < 4; b++) {
       float3 p; int m = 0;
-      if (!march(o, d, 14.0, s, prims, balls, p, m, b == 0 ? 160 : 90)) {
+      bool hit = march(o, d, 14.0, s, prims, balls, p, m, b == 0 ? 160 : 90);
+      if (s.bg0.w > 0.5) { light = float3(hit ? 1 : 0); break; }
+      if (!hit) {
         if (b == 0) { float g = length(uv - float2(-0.1, 0.25)); light += mix(s.bg0.rgb, s.bg1.rgb, smoothstep(0.1, 1.45, g)); } else light += thr * dome(d, s);
         break;
       }

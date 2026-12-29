@@ -1,23 +1,24 @@
 /**
- * Somebody's session on this phone: the token (in the phone's secure keystore, see lib/storage.js), the saved copy
+ * Somebody's session on this phone: its tokens (lib/api.js; the lasting one in the phone's secure keystore), the saved copy
  * of their account that opens the app without internet, and their settings.
  */
-import { setToken } from '../../lib/api';
+import { endSession, setSession } from '../../lib/api';
 import * as repo from '../../db/repo';
 import { forgetLanguage } from '../language/LanguagePreferenceService';
 import { dropSettings } from '../settings/AccountSettings';
 import { forgetGoogle } from './GoogleAuthService';
 
-export async function openSession({ token }) {
+export async function openSession(result) {
   await repo.cacheClear().catch(() => {}); // never show one account's saved data to another
-  await setToken(token);
+  await setSession(result);
 }
 
 /** A new token for the same person, after a new name or password. */
-export const renewSession = ({ token }) => setToken(token);
+export const renewSession = (result) => setSession(result);
 
 export async function closeSession() {
-  await setToken(null); // out of the keystore
+  endSession();
+  await setSession(null); // out of the keystore
   await repo.cacheClear().catch(() => {});
   await dropSettings();
   await forgetLanguage();

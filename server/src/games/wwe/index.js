@@ -6,12 +6,14 @@ import { createGameStore } from '../../platform/gameStore.js';
 import { LIMITS, ROOM_RULES, defaultConfig } from './config.js';
 import { CARD_LIMITS, LOOKS } from './cards.js';
 import { createCardStore } from './store.js';
+import { play } from './play.js';
 import { WweRooms } from './rooms.js';
 import { numbers } from './record.js';
 import { photoRoute, tableEvents, tableRoutes, tableSummary } from './table.js';
 
 export const wwe = {
   id: 'wwe',
+  play,
   name: 'WWE Cards',
 
   async create({ store, emitToUser, timing, onAccountGone }) {
@@ -51,10 +53,7 @@ export const wwe = {
       forget: (userId) => cards.forget(userId),
       summary: (userId) => tableSummary(saved, userId),
 
-      async sweep() {
-        await rooms.sweep();
-        await cards.sweepPhotos();
-      },
+      sweep: () => cards.sweepPhotos(),
     };
   },
 };

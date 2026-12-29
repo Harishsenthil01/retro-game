@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { app, missing, openSqlite, phoneCode } from './phone.js';
+import { app, goesOn, missing, openSqlite, phoneCode } from './phone.js';
 import { AceReferee, costs, mayPlay, told } from './referee-ace.js';
 
 const opts = { skip: missing };
@@ -80,8 +80,9 @@ async function pass(n, { misses = 0, breaks = 0, ...change } = {}) {
   let clock = 0;
   let pauses = 0;
   let tries = 0;
+  const moving = goesOn();
   for (let i = 0; table.status !== 'finished'; i++) {
-    assert.ok(i < 400_000, 'the match goes on');
+    moving(table);
     const { match } = table;
     if (match.phase === 'deal' && !hands.has(match.round)) await keepHands();
     if (match.phase === 'play' && breaks && Math.random() < breaks) {
@@ -184,8 +185,9 @@ async function against(count, level, { breaks = 0, skips = false, ...change } = 
   try {
     await solo.start({ owner, count, level, rules });
     await solo.open({ owner: owner.id });
+    const moving = goesOn();
     for (let i = 0, turn = 0; solo.currentTable().status !== 'finished'; i++) {
-      assert.ok(i < 400_000, 'the match goes on');
+      moving(solo.currentTable());
       const { match } = solo.currentTable();
       if (breaks && match.phase === 'play' && Math.random() < breaks) {
         pauses++;

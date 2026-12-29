@@ -2,14 +2,14 @@
 
 One APK, shared with everyone. Each phone runs it on its own: no Mac, no development server, no shared Wi-Fi. For Google Play and for iPhones see [STORES.md](STORES.md).
 
-> **The newest APK is `retro-game-2.4.0.apk`,** in the project folder, built on 28 December 2026 from this code ([what changed](#6-what-changed)). It is signed with the same key as before and installs over 2.3.0, 2.2.0, 2.1.0 and 2.0.0. **Everybody who wants to talk needs 2.3.0 or newer, and for friends, links and pictures 2.4.0.** There is no APK of 2.1.1.
+> **The newest APK is `retro-game-2.5.0.apk`,** in the project folder, built on 29 December 2026 ([what changed](#6-what-changed)). The code has gone on since: it is 2.5.1 now, which hasn't been built yet. It is signed with the same key as before and installs over 2.3.0, 2.2.0, 2.1.0 and 2.0.0. **Everybody who wants to talk needs 2.3.0 or newer, and for friends, links and pictures 2.4.0.** There is no APK of 2.1.1.
 >
-> **The new server is online since 27 December 2026.** It works with the older APKs too. Everything that is decided on the server, such as the rules in rooms, is already new for them; the new screens come with the APK.
+> **The server online has version 2.5.1 since 29 December 2026.** It works with the older APKs too. Everything that is decided on the server, such as the rules in rooms, is already new for them; the new screens come with the APK.
 >
 > `retro-game-2.3.0.apk` is the one before it. `retro-game-2.0.0.apk` was the first with this name, with the first four games, and `raja-rani-1.2.0.apk` before that, with Raja Rani only.
 
 ```
-                 retro-game-2.4.0.apk  (same file for everyone)
+                 retro-game-2.5.0.apk  (same file for everyone)
                  /                                         \
    Phone A                                            Phone B
    Raja Rani, WWE Cards, Paper Bingo,                 Raja Rani, WWE Cards, Paper Bingo,
@@ -44,7 +44,7 @@ CI=1 npx expo prebuild --platform android --no-install
 cd android && ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
 ```
 
-The finished file is `mobile/android/app/build/outputs/apk/release/app-release.apk`. Copy it out as `retro-game-2.4.0.apk`. The last option makes the file smaller by leaving out the parts that only emulators on Intel computers need.
+The finished file is `mobile/android/app/build/outputs/apk/release/app-release.apk`. Copy it out as `retro-game-2.5.0.apk`. The last option makes the file smaller by leaving out the parts that only emulators on Intel computers need.
 
 Before sharing it, check that:
 
@@ -53,7 +53,7 @@ Before sharing it, check that:
 - It installs over the version people have, and the earlier Pass & Play games are still there.
 - *Continue with Google* opens Google's window. It only works in an APK signed with the release key, because Google knows the app by its package name and that key (README, *Switch on Google*).
 
-**The version** is already set for this release: `version` 2.4.0 (what people see) and `android.versionCode` 11. For the one after it raise both in `app.json`; the `versionCode` must go up every time.
+**The version** is already set for this release: `version` 2.5.0 (what people see) and `android.versionCode` 12. For the one after it raise both in `app.json`; the `versionCode` must go up every time.
 
 **For Google Play** the last command is `./gradlew bundleRelease` instead. The bundle is in `mobile/android/app/build/outputs/bundle/release/`.
 
@@ -121,6 +121,22 @@ Reading and writing goes through `src/db/repo.js`. In a browser, `repo.web.js` d
 | Online rooms, voice, creating or deleting an account, signing in (also with Google), email, a forgotten password, renaming, editing cards and cricketers | Needs internet; the app says so |
 
 ## 5. Test record
+
+### 2.5.1 (not built yet)
+
+Made ready for both stores on 29 December 2026: terms of use, no insults as names, *Sign in with Apple* on iPhones, and a version without WWE and Cricket Cards (`npm run aab:store`, [STORES.md](STORES.md)). Checked in the browser and on the server, 923 tests. **No APK or bundle of it has been made, so nothing of it has run on a phone or the emulator.** The server with it is online.
+
+### 2.5.0 (29 December 2026)
+
+**`npm test`: 915 of 915 pass,** two test files that had the old start of Ace in Cards in them were corrected first and then repeated many times.
+
+**The APK that is shared** is signed with the same key as 2.4.0, installed over it on an Android 16 emulator, opened in 0.7 seconds and showed the sign-in page. It has the address of the online server in it and no other. It was not signed in: no test accounts are made on the server people play on.
+
+**The same code in a test build,** with a test server on the Mac and a friend on it: signing in, the list of signed-in phones, the app closed for good and opened again after its token had run out (still signed in), a message in both directions with the phone's keyboard, the first page of a game and the choice of computers with the new pictures, a room of Ace in Cards with table talk, sideways at the start, and "You have the Ace of Spades".
+
+**With the server that is online now** (the code of 2.4.0) in a browser: invitations, links, rooms and the start of a match in all five games. The other way round, app 2.4.0 with the new server, in four games: the same.
+
+**Not tested:** real phones, voices on mobile data, Google with a real account, notifications, a whole match on the live server, and an iPhone.
 
 ### 2.1.1 (25 December 2026)
 
@@ -215,6 +231,17 @@ An emulator can't show these:
 1.1.0 to 1.2.0 were checked on an Android 16 emulator: launch without a development server, airplane mode, data kept after a forced close and after an update, private storage, sign-up and rooms against a test server, connecting over mobile data only, and tapping through every Raja Rani screen without a crash.
 
 ## 6. What changed
+
+**2.5.0** (29 December 2026)
+- **Ace in Cards:** whoever has the Ace of Spades still starts, but with any card they like. The first turn is like every other one: whoever lacks the suit cuts, and nothing just disappears any more. The computers judge better when a cut is coming; on Medium they lose about half as many rounds as before.
+- **Cricket Cards:** a 0 can't be called and never wins. Four ODI cards have newer figures, and nine players one IPL match more.
+- **Robots in 3D:** nine of them as the faces of the computers, and two groups in 3D on the first page of every game.
+- **Messages** between friends, for 24 hours. **Table talk** in every online room: eight ready sentences that everybody reads in their own language, or a line of your own.
+- **Signed-in phones** in the settings: see them all, and sign one out from here.
+- **Ratings, ranking lists, levels and achievements,** one rating for every game.
+- **Signing in:** clearer boxes, a star at required fields, at least 8 characters for a new password.
+- **Pages for updates and repairs,** so the server can say "there is a new version" or "back soon".
+- Messages, table talk, signed-in phones and rankings need the new server. As long as the old one runs, they simply don't show.
 
 **2.4.0** (28 December 2026)
 - **Friends in every game.** Find people by name or player number, or after a match. See who is online and what they are playing, and play with them with one tap: the room is there, they get a banner and one tap takes them in.

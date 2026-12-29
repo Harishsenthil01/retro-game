@@ -1,5 +1,6 @@
 // Once an hour one line about how the server is doing, for the log of the host. It names nobody.
 import { monitorEventLoopDelay } from 'node:perf_hooks';
+import { log } from './log.js';
 
 const MB = 1e6;
 
@@ -19,11 +20,11 @@ export function state({ io, relay, allowance, rooms, games }, delay) {
   };
 }
 
-export function watch(app, { every = 3600_000, say = console.log } = {}) {
+export function watch(app, { every = 3600_000, say = log.info } = {}) {
   const delay = monitorEventLoopDelay({ resolution: 20 });
   delay.enable();
   const timer = setInterval(() => {
-    say(`status ${Object.entries(state(app, delay)).map(([k, v]) => `${k}=${v}`).join(' ')}`);
+    say('status', state(app, delay));
     delay.reset();
   }, every);
   timer.unref();
