@@ -1,6 +1,7 @@
 // Card sets: what a valid set, stat and card look like. Used by the card manager and the game,
 // so nothing about the number of cards or the stats on them is fixed in code.
 
+import { mild } from '../../platform/words.js';
 import { PlayError } from '../../platform/errors.js';
 
 export const CARD_LIMITS = {
@@ -14,7 +15,7 @@ export const CARD_LIMITS = {
 /** Drawn portraits a card can use when it has no photo. */
 export const LOOKS = ['short', 'longhair', 'bald', 'goatee', 'longbeard', 'cap', 'hat', 'bandana', 'mask', 'luchador', 'flattop', 'waves', 'curls', 'blond', 'mullet', 'slick', 'braids'];
 
-const text = (v, max) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+const text = (v, max) => mild(String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max)); // others in the room read it too
 const colour = (v, fallback) => (/^#[0-9a-f]{6}$/i.test(String(v)) ? String(v).toLowerCase() : fallback);
 
 export function cleanSetInfo(raw) {

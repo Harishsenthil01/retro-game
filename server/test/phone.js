@@ -9,13 +9,17 @@ export const app = (path) => new URL(path, src).href;
 /** Why these tests can't run here, or false if they can. */
 export const missing = !existsSync(fileURLToPath(src)) ? 'mobile app not present' : !module.registerHooks ? 'needs Node 22.15 or newer' : false;
 
-/** `files`: other endings to try first, e.g. ['.web.js'] to load the browser's version of a file. */
-export async function phoneCode({ sqlite, files = [] } = {}) {
+/**
+ * `files`: other endings to try first, e.g. ['.web.js'] to load the browser's version of a file.
+ * `parts`: imports that only exist on a phone, by the name they are imported with, and the code to use in their place.
+ */
+export async function phoneCode({ sqlite, files = [], parts = {} } = {}) {
   if (sqlite) globalThis.phoneSqlite = sqlite;
   module.registerHooks({
     resolve(name, context, next) {
       if (name === 'expo-sqlite') return { url: 'phone:sqlite', shortCircuit: true };
       const from = context.parentURL ?? '';
+      if (name in parts && from.startsWith(src.href)) return { url: `phone:part:${name}`, shortCircuit: true };
       if (name.startsWith(src.href)) return { url: name, format: 'module', shortCircuit: true };
       if (name.startsWith('.') && from.startsWith(src.href)) {
         for (const end of [...files, '', '.native.js', '.js', '/index.native.js', '/index.js']) {
@@ -26,6 +30,7 @@ export async function phoneCode({ sqlite, files = [] } = {}) {
       return next(name, context);
     },
     load(url, context, next) {
+      if (url.startsWith('phone:part:')) return { format: 'module', shortCircuit: true, source: parts[url.slice(11)] };
       if (url === 'phone:sqlite') return { format: 'module', shortCircuit: true, source: 'export const openDatabaseAsync = (name) => globalThis.phoneSqlite(name);' };
       return next(url, context);
     },

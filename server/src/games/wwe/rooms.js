@@ -4,15 +4,15 @@ import { GameRooms } from '../../platform/rooms.js';
 import { PlayError } from '../../platform/errors.js';
 import { LIMITS, PACE, sanitizeConfig } from './config.js';
 import { createMatch, begin, callStat, advance, timeUp, removePlayer, endMatch, viewMatch } from './engine.js';
-import { tally } from './record.js';
+import { play } from './play.js';
 
 const TIMING = { ...PACE };
 const KEEP_LOG = 30;
 
 export class WweRooms extends GameRooms {
   /** `game`: whose table this is. Cricket Cards plays at the same one, with cards and `limits` of its own. */
-  constructor({ cards, game = 'wwe', limits = LIMITS, timing = {}, ...rest }) {
-    super({ ...rest, game, timing: { ...TIMING, ...timing } });
+  constructor({ cards, game = 'wwe', rules = play, limits = LIMITS, timing = {}, ...rest }) {
+    super({ ...rest, game, rules, timing: { ...TIMING, ...timing } });
     this.cards = cards;
     this.limits = limits;
   }
@@ -98,17 +98,8 @@ export class WweRooms extends GameRooms {
   moved(room) {
     const m = room.match;
     if (m.log.length > KEEP_LOG * 2) m.log.splice(0, m.log.length - KEEP_LOG);
-    if (m.phase === 'done' && room.status === 'playing') this.finished(room);
+    this.finishIfOver(room);
     this.arm(room);
-  }
-
-  finished(room) {
-    room.status = 'finished';
-    room.finishedAt = Date.now();
-    this.clearTimer(room, 'clock');
-    if (!room.match.log.length) return; // everybody left before a single card was compared
-    const players = tally(room.match);
-    this.background(room, 'final result', () => this.saved.add(players));
   }
 
   start(user) {

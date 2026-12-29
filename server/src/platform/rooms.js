@@ -5,6 +5,7 @@
 // The server's memory is the single source of truth. Every change runs one at a time through
 // `exclusive()`, so two taps at once, or a tap and a timer, can never race.
 
+import { log } from './log.js';
 import crypto from 'node:crypto';
 import { AWAY_TOO_LONG, Absence, Farewell } from './absence.js';
 import { PlayError } from './errors.js';
@@ -13,6 +14,8 @@ const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O/1/I
 const HOST_AWAY_MS = 45_000;
 const SAVE_MS = 200;
 const SAVE_PLAY_MS = 5000;
+/** Where a match stands. It changes with every move, and with everything that follows from one. */
+const moveOf = ({ match }) => (match ? `${match.round}.${match.turn}.${match.phase}` : '');
 
 export const normalizeCode = (c) => String(c ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
 
@@ -21,9 +24,11 @@ export class GameRooms {
    * @param game    the game's id; its events are `<id>:state`, `<id>:none` and `<id>:kicked`
    * @param store   accounts
    * @param saved   saved rooms and everybody's totals, from createGameStore(sql, game)
+   * @param rules   what the game can do (platform/contract.js)
    */
-  constructor({ game, store, saved, emitToUser, timing = {} }) {
+  constructor({ game, store, saved, rules, emitToUser, timing = {} }) {
     this.game = game;
+    this.rules = rules;
     this.store = store;
     this.saved = saved;
     this.emitToUser = emitToUser;
@@ -73,7 +78,7 @@ export class GameRooms {
       this.timers.delete(key);
       this.exclusive(async () => {
         if (this.rooms.get(room.code) === room) await fn();
-      }).catch((e) => console.error(`${this.game} timer ${key} failed`, e));
+      }).catch((e) => log.error(`${this.game} timer ${key} failed`, e));
     }, ms);
     t.unref?.();
     this.timers.set(key, t);
@@ -103,7 +108,7 @@ export class GameRooms {
         try {
           return await fn();
         } catch (e) {
-          console.error(`${this.game} ${what} not saved (attempt ${attempt})`, e);
+          log.error(`${this.game} ${what} not saved (attempt ${attempt})`, e);
         }
       }
     });
@@ -131,9 +136,10 @@ export class GameRooms {
     room.updatedAt = Date.now();
     this.absence.plan(room);
     this.broadcast(room);
-    // In the middle of a match every few seconds is enough: a match is large, and the end of the server saves everything
-    // as well (halt). Its beginning and its end are saved at once.
-    const soon = room.status !== room.savedAs;
+    // Every move is saved at once, like the beginning and the end of a match: if the server is killed without a word, no card
+    // that was played may be back in a hand (test/crash.test.js). For everything else in a match, such as who is away, every
+    // few seconds is enough, because a match is large.
+    const soon = room.status !== room.savedAs || moveOf(room) !== room.savedMove;
     if (!soon && this.timers.has(`${room.code}:save`)) return;
     this.setTimer(room, 'save', soon || !this.inPlay(room) ? this.timing.saveMs ?? SAVE_MS : this.timing.savePlayMs ?? SAVE_PLAY_MS, () => { this.saveNow(room); });
   }
@@ -157,8 +163,30 @@ export class GameRooms {
     return this.restore();
   }
 
+  /** Is the match over? Then its result is written down, and with it everybody's numbers and ratings. The same for every game. */
+  finishIfOver(room) {
+    if (room.status !== 'playing' || !this.rules.over(room.match)) return false;
+    Object.assign(room, { status: 'finished', finishedAt: Date.now() });
+    this.clearTimer(room, 'clock');
+    const players = this.rules.results(room.match);
+    if (!players.length) return true;
+    // Until it is in the database the room remembers that it is still to be done: a server that is killed just now does it when it is back.
+    room.owed = { players, match: { id: `${room.code}-${room.startedAt}`, code: room.code, startedAt: room.startedAt, endedAt: room.finishedAt, early: this.rules.early(room.match) } };
+    this.settle(room);
+    return true;
+  }
+
+  settle(room) {
+    const { owed } = room;
+    return this.background(room, 'final result', async () => {
+      await this.saved.add(owed.players, owed.match);
+      if (room.owed === owed) delete room.owed;
+    });
+  }
+
   saveNow(room) {
     room.savedAs = room.status;
+    room.savedMove = moveOf(room);
     return this.background(room, 'room', () => (this.rooms.get(room.code) === room ? this.saved.saveRoom(room) : null));
   }
 
@@ -168,6 +196,7 @@ export class GameRooms {
       this.rooms.set(room.code, room);
       for (const p of room.players) this.userRoom.set(p.userId, room.code);
       this.absence.reset(room);
+      if (room.owed) this.settle(room);
       this.arm(room);
     }
     return saved.length;

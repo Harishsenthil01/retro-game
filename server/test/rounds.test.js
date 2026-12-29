@@ -260,7 +260,10 @@ async function playMatch(id, size) {
   const played = (await Promise.all(people.map((p) => api('/stats', p)))).map(({ games }) => games[id === 'raja' ? 'raja-rani' : id]);
   assert.deepEqual(played.map((s) => s.played), people.map(() => 1));
   const winners = id === 'raja' ? room.game.standings.filter((s) => s.rank === 1).map((s) => s.userId) : room.match.result.winnerIds;
-  assert.deepEqual(played.map((s) => s.wins), people.map((p) => (winners.includes(p.id) ? 1 : 0)));
+  // Everybody level at the top is a draw, and nobody's win (platform/rating.js).
+  const level = people.every((p) => winners.includes(p.id));
+  assert.deepEqual(played.map((s) => s.wins), people.map((p) => (!level && winners.includes(p.id) ? 1 : 0)));
+  assert.deepEqual(played.map((s) => s.draws), people.map(() => (level ? 1 : 0)));
   for (const p of people) for (const s of p.phones) s.close();
 }
 

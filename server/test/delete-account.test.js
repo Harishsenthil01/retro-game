@@ -44,7 +44,8 @@ test('only the password opens the door, and then everything about the person is 
   assert.equal(set.status < 300, true, JSON.stringify(set.body));
   await app.store.sql.query("INSERT INTO wwe_photos (id, owner_id, mime, bytes) VALUES ('del_photo', $1, 'image/jpeg', $2)", [p.id, Buffer.from('x')]);
 
-  assert.deepEqual(await post('/me/delete', { password: 'wrong' }, p.token), { status: 400, body: { error: 'Wrong password.' } });
+  const wrong = await post('/me/delete', { password: 'wrong' }, p.token);
+  assert.deepEqual({ ...wrong, body: { ...wrong.body, requestId: wrong.body.requestId.length === 8 } }, { status: 400, body: { error: 'Wrong password.', code: 'invalid', requestId: true } });
   assert.equal((await post('/me/delete', { username: p.name }, p.token)).status, 400, 'the name alone is not enough');
   assert.equal((await post('/me/delete', { password: PASSWORD })).status, 401);
   assert.equal((await api('/me', { token: p.token })).status, 200, 'still there');
@@ -76,7 +77,7 @@ test('an account that only has Google is deleted by typing its name', async () =
   await app.store.updateUser(p.id, { password_hash: null, google_sub: 'g-1' });
   assert.equal((await post('/me/delete', { username: 'someone' }, p.token)).body.error, 'Type your username to delete the account.');
   assert.equal((await post('/me/delete', { username: 'Leaver_G ' }, p.token)).status, 200);
-  assert.equal(await app.store.findUserByGoogle('g-1'), null);
+  assert.equal(await app.store.findUserBySub('google', 'g-1'), null);
   close(p);
 });
 

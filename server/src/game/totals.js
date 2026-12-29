@@ -9,19 +9,20 @@ function numbers(rounds) {
   return { rounds: rounds.length, earned: sum('earned'), correct: sum('correct'), wrong: sum('wrong'), penalties: sum('penalty'), 'max:round': Math.max(0, ...rounds.map((r) => r.earned)), ...roles };
 }
 
+/** What a finished game adds to the numbers of everybody who played in it. */
+export const tally = ({ history, standings }) => standings.map(({ userId, rank, total, left }) => ({ userId, rank, gone: left, score: total, stats: { finished: 1, ...numbers(history.flatMap((h) => h.results.filter((r) => r.userId === userId))) } }));
+
 export function createRajaTotals(sql) {
   const saved = createGameStore(sql, 'raja-rani');
   return {
     /** A game is over. `finished` counts those that were played to an end: a few from before December 2026 weren't. */
-    add({ history, standings }) {
-      return saved.add(standings.map(({ userId, rank, total }) => ({ userId, rank, score: total, stats: { finished: 1, ...numbers(history.flatMap((h) => h.results.filter((r) => r.userId === userId))) } })));
-    },
+    add: (game, code) => saved.add(tally(game), { id: `${code}-${game.startedAt}`, code, startedAt: game.startedAt, endedAt: game.finishedAt, early: !!game.early }),
 
     async profile(userId) {
-      const { played, wins, best, stats } = await saved.totals(userId);
+      const { played, wins, draws, best, stats } = await saved.totals(userId);
       const finished = stats.finished ?? 0;
       return {
-        games: played, finished, wins, best_game: best, win_rate: finished ? Math.round((wins / finished) * 100) : 0,
+        games: played, finished, wins, draws, best_game: best, win_rate: finished ? Math.round((wins / finished) * 100) : 0,
         rounds: stats.rounds ?? 0, earned: stats.earned ?? 0, best_round: stats['max:round'] ?? 0, correct: stats.correct ?? 0, wrong: stats.wrong ?? 0, penalties: stats.penalties ?? 0,
         roles: Object.entries(stats).filter(([k]) => k.startsWith('role:')).map(([k, times]) => { const [, index, ...name] = k.split(':'); return { role_name: name.join(':'), role_index: Number(index), times }; }).sort((a, b) => a.role_index - b.role_index),
       };

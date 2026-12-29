@@ -4,5 +4,5 @@
 export const numbers = ({ lines, own, wonIn }) => ({ lines: Array.isArray(lines) ? lines.length : lines, own, 'min:wonIn': wonIn });
 
 export function tally({ result: { reason, winnerIds, calls, standings } }) {
-  return standings.map(({ userId, rank, lines, own }) => ({ userId, rank, score: lines, stats: numbers({ lines, own, wonIn: reason === 'bingo' && winnerIds.includes(userId) ? calls : undefined }) }));
+  return standings.map(({ userId, rank, lines, own, left }) => ({ userId, rank, gone: left, score: lines, stats: numbers({ lines, own, wonIn: reason === 'bingo' && winnerIds.includes(userId) ? calls : undefined }) }));
 }

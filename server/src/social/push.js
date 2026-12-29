@@ -3,6 +3,7 @@
 //
 //   FCM_SERVICE_ACCOUNT   the key file of a service account (Firebase → Project settings → Service accounts), as one line of
 //                         JSON. Without it nothing is sent, and people find their invitations when they open the app.
+import { log } from '../platform/log.js';
 import jwt from 'jsonwebtoken';
 
 const SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
@@ -13,6 +14,11 @@ const WORDS = {
     en: ['{name} wants to play {game}', 'Tap to join the room.'],
     ta: ['{name} உங்களை {game} ஆட அழைக்கிறார்', 'அறையில் சேரத் தட்டவும்.'],
     hi: ['{name} आपके साथ {game} खेलना चाहते हैं', 'कमरे में आने के लिए टैप करें।'],
+  },
+  message: {
+    en: ['{name} wrote to you', 'Tap to read it.'],
+    ta: ['{name} உங்களுக்கு எழுதியுள்ளார்', 'படிக்கத் தட்டவும்.'],
+    hi: ['{name} ने आपको लिखा है', 'पढ़ने के लिए टैप करें।'],
   },
   ask: {
     en: ['{name} wants to be your friend', 'Tap to answer.'],
@@ -41,7 +47,7 @@ export function createPush({ store, account = process.env.FCM_SERVICE_ACCOUNT, f
   try {
     who = account ? JSON.parse(account) : null;
   } catch {
-    console.error('FCM_SERVICE_ACCOUNT is not the JSON of a key file, so no notifications are sent.');
+    log.error('FCM_SERVICE_ACCOUNT is not the JSON of a key file, so no notifications are sent.');
   }
   const on = Boolean(who?.client_email && who.private_key && who.project_id);
   let pass = null; // { token, until }
@@ -87,7 +93,7 @@ export function createPush({ store, account = process.env.FCM_SERVICE_ACCOUNT, f
       const token = await permit();
       let reached = 0;
       await Promise.all(devices.map(async (d) => {
-        const address = await addressOf(d, token).catch((e) => { console.error(e.message); return null; });
+        const address = await addressOf(d, token).catch((e) => { log.error(e.message); return null; });
         if (!address) return;
         const res = await ask(`https://fcm.googleapis.com/v1/projects/${who.project_id}/messages:send`, {
           method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, signal: AbortSignal.timeout(8000),
@@ -99,7 +105,7 @@ export function createPush({ store, account = process.env.FCM_SERVICE_ACCOUNT, f
         });
         if (res.ok) reached++;
         else if (res.status === 404 || res.status === 403) await store.dropDevice(d.token); // the app is gone from that phone
-        else console.error(`a notification was refused: ${res.status}`);
+        else log.error(`a notification was refused: ${res.status}`);
       }));
       return reached;
     },

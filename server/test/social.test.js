@@ -212,9 +212,10 @@ describe('friends', { concurrency: 1 }, () => {
 
   test('played together, for "recently played with" and a friend request after a match', async () => {
     const [a, b, c] = [await person('Ravi'), await person('Sita'), await person('Tara')];
-    await app.store.sql.onMatch('ace', [a.id, b.id, c.id]);
+    const together = (game, people) => app.store.sql.onMatch({ game, id: `${game}-test`, players: people.map((p, i) => ({ userId: p.id, place: i + 1, of: people.length, outcome: i ? 'loss' : 'win', rated: false, before: 1200, after: 1200 })) });
+    await together('ace', [a, b, c]);
     await wait(5); // the clock of the test database only counts whole milliseconds
-    await app.store.sql.onMatch('wwe', [a.id, b.id]);
+    await together('wwe', [a, b]);
     await until(async () => (await a.ask('GET', '')).recent.find((r) => r.id === b.id)?.times === 2, 'for both to be written');
     const { recent } = await a.ask('GET', '');
     assert.deepEqual(recent.find((r) => r.id === b.id).times, 2);

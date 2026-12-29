@@ -68,13 +68,11 @@ export class AceReferee {
     for (const id of here) { this.count[id].rounds += 1; this.count[id].most = Math.max(this.count[id].most, this.hands[id].length); }
   }
 
-  /** The Ace of Spades goes first by itself. If its owner has just left, the highest spade that is still there does. */
+  /** Whoever has the Ace of Spades starts, with any card. If they have just left, whoever has the highest spade that is still there does. */
   begin() {
     const all = this.holding().flatMap((id) => this.hands[id].map((card) => ({ id, card })));
     const spades = all.filter((x) => suit(x.card) === 'S').sort((a, b) => height(b.card) - height(a.card));
-    const { id, card } = spades[0] ?? all[0];
-    this.lead(id);
-    this.put(id, card);
+    this.lead((spades[0] ?? all[0]).id);
   }
 
   lead(id, pile = []) { Object.assign(this, { phase: 'play', lap: this.lap + 1, leader: id, turn: id, table: [], last: null, pile, leftWith: null }); }
@@ -100,12 +98,12 @@ export class AceReferee {
   goOn() {
     const { id, card } = this.table.at(-1);
     const led = suit(this.table[0].card);
-    const cut = this.lap > 1 && suit(card) !== led;
+    const cut = suit(card) !== led;
     const waiting = this.holding().filter((x) => !this.table.some((t) => t.id === x));
     if (!cut && waiting.length) { this.turn = this.after(this.turn, waiting); return; }
     const high = this.table.filter((x) => suit(x.card) === led).sort((a, b) => height(b.card) - height(a.card))[0].id;
     this.phase = 'sweep';
-    this.last = { kind: cut ? 'cut' : this.lap === 1 ? 'first' : 'out', cutId: cut ? id : null, highId: high, cards: this.table.length };
+    this.last = { kind: cut ? 'cut' : 'out', cutId: cut ? id : null, highId: high, cards: this.table.length };
     if (cut) this.count[id].cuts += 1;
   }
 

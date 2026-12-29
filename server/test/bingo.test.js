@@ -463,7 +463,7 @@ test('the winner page shows the winner’s sheet; the match is added up for ever
   for (const p of players) {
     const stats = (await api('/stats', { token: p.token })).body.games;
     assert.equal(stats.bingo.played, 1);
-    assert.equal(stats.bingo.wins, result.winnerIds.includes(p.id) ? 1 : 0);
+    assert.equal(stats.bingo.wins + stats.bingo.draws, result.winnerIds.includes(p.id) ? 1 : 0);
     assert.equal(stats.bingo.details.find((d) => d.label === 'Lines completed').value, progress[p.id]);
     assert.equal(stats.wwe.played, 0);
     assert.equal(stats['raja-rani'].played, 0);

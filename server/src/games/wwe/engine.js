@@ -28,6 +28,12 @@ export const valueOf = (card, key) => {
   return typeof v === 'number' && Number.isFinite(v) ? v : null;
 };
 
+/**
+ * Is this value worth anything? No centuries, or no wickets, is nothing to win with; and where the lowest wins, a 0 is not the best
+ * of all but means that there is none (a bowling average without a wicket).
+ */
+const counts = (v) => v !== null && v > 0;
+
 /** Cards that can be played with these stats. */
 export const playable = (cards, attributes) => cards.filter((c) => attributes.some((a) => valueOf(c, a.key) !== null));
 
@@ -54,10 +60,10 @@ const WEAK = 0.2;
 /** The share of the other cards that this card's value beats, from 0 to 1. Null if it has none. */
 function beats(card, { key, better }, cards) {
   const mine = valueOf(card, key);
-  if (mine === null || cards.length < 2) return null;
+  if (mine === null || (better === 'low' && !counts(mine)) || cards.length < 2) return null;
   const beaten = cards.filter((c) => {
     const v = c === card ? mine : valueOf(c, key);
-    return v === null || (better === 'low' ? mine < v : mine > v);
+    return !counts(v) && counts(mine) ? true : v === null || (better === 'low' ? mine < v : mine > v);
   }).length;
   return beaten / (cards.length - 1);
 }
@@ -162,7 +168,9 @@ const topCard = (match, id) => match.cards[match.decks[id][0]] ?? null;
 /** The stats a player's top card can call. */
 export function callable(match, id) {
   const card = topCard(match, id);
-  return match.attributes.filter((a) => valueOf(card, a.key) !== null).map((a) => a.key);
+  const there = match.attributes.filter((a) => valueOf(card, a.key) !== null);
+  const good = there.filter((a) => counts(valueOf(card, a.key))); // nobody can win with a 0, so it can't be called either
+  return (good.length ? good : there).map((a) => a.key);
 }
 
 /**
@@ -183,9 +191,9 @@ export function callStat(match, { userId, stat, turn, cause = 'player' }) {
   return showdown(match, stat, cause);
 }
 
-/** Who has the best value. No value never beats a value; if nobody has one, everybody ties. */
+/** Who has the best value. No value, or a 0, never beats a value; if nobody has one, everybody ties. */
 function best(plays, attr) {
-  const values = plays.map((p) => p.value).filter((v) => v !== null);
+  const values = plays.map((p) => p.value).filter(counts);
   if (!values.length) return plays.map((p) => p.userId);
   const top = attr.better === 'low' ? Math.min(...values) : Math.max(...values);
   return plays.filter((p) => p.value === top).map((p) => p.userId);

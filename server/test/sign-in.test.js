@@ -21,6 +21,18 @@ const CLIENT = 'retro-game.apps.googleusercontent.com';
 const { privateKey, publicKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
 const stranger = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
 const firebase = firebaseStandIn();
+const APP = 'com.rajarani.game';
+const ours = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' }); // the key we sign with for Apple
+const toApple = []; // what our server has asked Apple to do
+/** Apple's side of ending a sign-in: a code works once, for a token that can then be revoked. */
+const apple = async (url, { body }) => {
+  const asked = Object.fromEntries(body);
+  const claims = jwt.verify(asked.client_secret, ours.publicKey, { algorithms: ['ES256'], issuer: 'TEAM123456', audience: 'https://appleid.apple.com', subject: APP });
+  assert.ok(claims.exp - claims.iat <= 300);
+  toApple.push([url.replace('https://appleid.apple.com/auth/', ''), asked.code ?? asked.token]);
+  if (url.endsWith('/token')) return asked.code === 'good-code' ? Response.json({ refresh_token: 'r-1' }) : Response.json({ error: 'invalid_grant' }, { status: 400 });
+  return new Response('', { status: 200 });
+};
 let app;
 let plain; // a server without Google and without mail, like one that nobody has set up yet
 let base;
@@ -31,6 +43,7 @@ before(async () => {
   app = await createApp({
     databaseUrl: process.env.TEST_DATABASE_URL, clientDir: '/nonexistent',
     google: { clientIds: [CLIENT], keyFor: async (kid) => (kid === 'k1' ? publicKey.export({ format: 'jwk' }) : null) },
+    apple: { keyFor: async (kid) => (kid === 'a1' ? publicKey.export({ format: 'jwk' }) : null), ask: apple, key: { team: 'TEAM123456', id: 'KEY1234567', text: ours.privateKey.export({ type: 'pkcs8', format: 'pem' }) } },
     firebase: firebase.options,
   });
   base = await listen(app);
@@ -158,6 +171,95 @@ test('Google: an email nobody has proved doesn’t open the account; its passwor
   assert.equal((await api('/me', { token: squatter.token })).body.user.email, null);
 });
 
+/** What Apple would send. The email can be the person's own or one of Apple's that hides it; Apple writes "true" as a word. */
+async function appleToken(person, { key = privateKey, kid = 'a1', nonce, ...claims } = {}) {
+  nonce ??= (await post('/auth/apple/start')).body.nonce;
+  const now = Math.floor(Date.now() / 1000);
+  return jwt.sign({ iss: 'https://appleid.apple.com', aud: APP, iat: now, exp: now + 3600, email_verified: 'true', nonce, ...person, ...claims }, key, { algorithm: 'RS256', keyid: kid });
+}
+const withApple = async (person, body = {}, claims) => post('/auth/apple', { idToken: await appleToken(person, claims), ...body });
+
+test('Apple: somebody new gets an account named after them, and the same one the next time without a name', async () => {
+  assert.equal((await api('/meta')).body.signIn.apple, true);
+  const maya = { sub: '000123.abc', email: 'maya.iyer@icloud.com' };
+  const first = await withApple(maya, { fullName: 'Maya Iyer' });
+  assert.equal(first.status, 200);
+  assert.deepEqual([first.body.isNew, first.body.user.username, first.body.user.email, first.body.user.emailVerified, first.body.user.providers], [true, 'Maya_Iyer', maya.email, true, ['apple']]);
+  const again = await withApple(maya);
+  assert.deepEqual([again.body.user.id, again.body.isNew], [first.body.user.id, undefined]);
+  assert.equal((await post('/auth/login', { username: 'Maya_Iyer', password: 'secret123' })).body.error, 'This account signs in with Apple. Tap “Continue with Apple” on an iPhone.');
+});
+
+test('Apple: a hidden email makes no strange name, a rude name isn’t taken over, and without any email it says what to do', async () => {
+  const hidden = await withApple({ sub: 'h1', email: 'x7k2p9qq@privaterelay.appleid.com' });
+  assert.match(hidden.body.user.username, /^player\d*$/);
+  assert.equal(hidden.body.user.email, 'x7k2p9qq@privaterelay.appleid.com');
+  assert.match((await withApple({ sub: 'h2', email: 'h2@icloud.com' }, { fullName: 'Shit Head' })).body.user.username, /^(?!Shit)/);
+  const none = await withApple({ sub: 'h3' });
+  assert.deepEqual([none.status, none.body.error], [400, 'Apple didn’t pass on an email address. Please create an account with your email instead.']);
+});
+
+test('Apple: a token that is not right is refused, whatever is wrong with it', async () => {
+  const wrong = {
+    'signed by a stranger': { key: stranger.privateKey },
+    'made for another app': { aud: 'com.other.app' },
+    'from Google': { iss: 'https://accounts.google.com' },
+    'too old': { iat: 1, exp: 2 },
+    'an answer to nothing': { nonce: 'x.y.z' },
+    'an answer to a question for Google': { nonce: (await post('/auth/google/start')).body.nonce },
+  };
+  for (const [what, claims] of Object.entries(wrong)) {
+    const { status, body } = await withApple({ sub: '000123.abc', email: 'maya.iyer@icloud.com' }, {}, claims);
+    assert.deepEqual([status, body.error], [401, 'Apple sign-in didn’t work. Please try again.'], what);
+  }
+  const idToken = await appleToken({ sub: '000123.abc', email: 'maya.iyer@icloud.com' });
+  assert.equal((await post('/auth/google', { idToken })).status, 401, 'Apple’s token is no Google token');
+  assert.equal((await post('/auth/apple', { idToken })).status, 200);
+  assert.equal((await post('/auth/apple', { idToken })).status, 401, 'it works once');
+});
+
+test('Apple: an email nobody has proved doesn’t open the account; one that is proved does', async () => {
+  const mine = await register('apple_mail', { email: 'both@example.com' });
+  const asked = await withApple({ sub: 'b1', email: 'both@example.com' });
+  assert.deepEqual([asked.status, asked.body.connect.username], [409, 'apple_mail']);
+  const joined = await withApple({ sub: 'b1', email: 'both@example.com' }, { password: 'secret123' });
+  assert.deepEqual([joined.body.user.id, joined.body.user.providers], [mine.user.id, ['password', 'apple']]);
+  const google1 = await google({ sub: 'b1', email: 'both@example.com', name: 'Both' });
+  assert.deepEqual([google1.body.user.id, google1.body.user.providers], [mine.user.id, ['password', 'google', 'apple']], 'the same number at Google is somebody at Google');
+});
+
+test('Apple in the settings: connect, disconnect, and one way in always stays', async () => {
+  const mine = await register('apple_joiner', { email: 'own@example.com' });
+  const on = await post('/me/apple', { idToken: await appleToken({ sub: 'c1', email: 'zz@privaterelay.appleid.com' }) }, { token: mine.token });
+  assert.deepEqual([on.body.user.providers, on.body.user.email], [['password', 'apple'], 'own@example.com'], 'a hidden address doesn’t replace the own one');
+  const second = await register('apple_second');
+  assert.equal((await post('/me/apple', { idToken: await appleToken({ sub: 'c1', email: 'zz@privaterelay.appleid.com' }) }, { token: second.token })).body.error, 'That Apple Account is connected to another player.');
+  assert.deepEqual((await api('/me/apple', { method: 'DELETE', token: mine.token })).body.user.providers, ['password']);
+  const only = (await withApple({ sub: 'c2', email: 'c2@icloud.com' })).body;
+  assert.equal((await api('/me/apple', { method: 'DELETE', token: only.token })).status, 400);
+  await post('/me/google', { idToken: await googleToken({ sub: 'c2', email: 'c2@gmail.com', name: 'C' }) }, { token: only.token });
+  assert.deepEqual((await api('/me/apple', { method: 'DELETE', token: only.token })).body.user.providers, ['google']);
+});
+
+test('Apple: deleting the account takes the app off the list at Apple, and is done even if Apple says no', async () => {
+  assert.equal((await api('/meta')).body.signIn.appleEnds, true);
+  for (const [sub, code, asked] of [['d1', 'good-code', [['token', 'good-code'], ['revoke', 'r-1']]], ['d2', 'bad-code', [['token', 'bad-code']]], ['d3', undefined, []]]) {
+    toApple.length = 0;
+    const { user, token } = (await withApple({ sub, email: `${sub}@icloud.com` })).body;
+    assert.equal((await post('/me/delete', { username: user.username, appleCode: code }, { token })).status, 200);
+    assert.deepEqual(toApple, asked);
+    assert.equal(await app.store.findUserBySub('apple', sub), null);
+  }
+});
+
+test('an insult is no name, in no disguise', async () => {
+  for (const username of ['Big_Shit', 'BigShit7', 'sh1t', 'xx_punda']) assert.equal((await post('/auth/register', { username, password: 'secret123', email: `${username}@example.com` })).body.error, 'Please choose another name. Children play here too.', username);
+  for (const username of ['Dickens', 'Scunthorpe', 'Assam_King']) assert.equal((await post('/auth/register', { username, password: 'secret123', email: `${username}@example.com` })).status, 201, username);
+  const mine = await register('polite_one');
+  assert.equal((await api('/me/display-name', { method: 'PUT', token: mine.token, body: { displayName: 'Mr. Bitch' } })).status, 400);
+  assert.equal((await api('/me/display-name', { method: 'PUT', token: mine.token, body: { displayName: 'கவின்' } })).status, 200);
+});
+
 test('Google: two taps at once make one account', async () => {
   const both = await Promise.all([1, 2, 3].map(() => google({ sub: '5001', email: 'twice@example.com', name: 'Twice' })));
   assert.ok(both.every((r) => r.status === 200), JSON.stringify(both.map((r) => r.body.error)));
@@ -249,7 +351,7 @@ test('a forgotten password: a link by email, a new password, and every phone is 
 
   assert.deepEqual((await post('/auth/link', { code })).body, { kind: 'reset', email: 'forgetful@example.com', usernames: ['forgetful'] });
   for (const bad of [undefined, null, '', 'nonsense', 7, {}, [code]]) assert.equal((await post('/auth/link/use', { code: bad, password: 'newsecret1' })).body.error, 'This link is too old or was used already.', `${JSON.stringify(bad)}`);
-  assert.equal((await post('/auth/link/use', { code, password: 'short' })).body.error, 'Password must be at least 6 characters.');
+  assert.equal((await post('/auth/link/use', { code, password: 'short' })).body.error, 'Password must be at least 8 characters.');
   assert.equal((await post('/auth/link', { code })).status, 200, 'a password that is too short doesn’t use the link up');
   const both = await Promise.all([1, 2].map((n) => post('/auth/link/use', { code, password: `newsecret${n}` })));
   assert.deepEqual(both.map((r) => r.status).sort(), [200, 400], 'a link works once, also for two at the same time');
@@ -335,6 +437,27 @@ test('a new password typed on Firebase’s own page: the next sign-in brings it,
   assert.equal((await api('/me/password', { method: 'PUT', body: { current: 'fromthepage1', password: 'settings123' }, token: now.body.token })).status, 200);
   assert.equal((await login('fromthepage3')).status, 401);
   assert.equal((await login('settings123')).status, 200);
+});
+
+test('after Firebase’s own page there is a way back into the app', async () => {
+  for (const [page, title, link] of [['done', 'Now sign in', 'rajarani://login?reset=1'], ['confirmed', 'Your email is confirmed', 'rajarani://settings']]) {
+    const res = await fetch(`${base}/auth/${page}`);
+    const html = await res.text();
+    assert.equal(res.status, 200);
+    assert.ok(html.includes(`<h1>${title}</h1>`) && html.includes(`href="${link}"`), page);
+  }
+  if (!firebase.authorize) return; // the real tool doesn't say where a link leads afterwards
+  const mail = 'way.back@example.com';
+  await register('way_back', { email: mail });
+  assert.equal((await mailTo(mail, 'verifyEmail')).after, 'https://retro.example/auth/confirmed');
+  await post('/auth/forgot', { email: mail });
+  assert.equal((await mailTo(mail)).after, 'https://retro.example/auth/done');
+  firebase.authorize('https://somewhere.else'); // our address isn't on Firebase's list: the email goes out all the same
+  app.auth.forgetPause(mail);
+  await post('/auth/forgot', { email: mail });
+  const without = await mailTo(mail);
+  firebase.authorize('https://retro.example');
+  assert.ok(without && !without.after);
 });
 
 test('Firebase’s key is public: a stranger can’t get into an account with it', async () => {
@@ -488,7 +611,7 @@ test('a server where neither Google nor Firebase is set up says so, and signing 
   assert.equal((await post('/auth/google/start', {}, { at })).body.error, 'Google sign-in isn’t switched on yet.');
   assert.equal((await post('/auth/google', { idToken: 'x' }, { at })).status, 503);
   assert.equal((await post('/auth/register', { username: 'plain_one', password: 'secret123', email: 'plain@example.com' }, { at })).status, 201);
-  assert.deepEqual([(await api('/meta', { at })).body.signIn, (await api('/meta')).body.signIn], [{ google: false, email: false }, { google: true, email: true }]);
+  assert.deepEqual([(await api('/meta', { at })).body.signIn, (await api('/meta')).body.signIn], [{ google: false, apple: true, appleEnds: false, email: false }, { google: true, apple: true, appleEnds: true, email: true }]);
   assert.equal((await post('/auth/forgot', { email: 'plain@example.com' }, { at })).body.error, 'Email isn’t available yet. Please try again later.');
   // An email can be added all the same: it is there when Firebase comes.
   const { token } = (await post('/auth/login', { username: 'plain_one', password: 'secret123' }, { at })).body;

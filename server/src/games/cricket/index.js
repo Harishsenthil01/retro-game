@@ -6,14 +6,18 @@ import { createGameStore } from '../../platform/gameStore.js';
 import { LIMITS, ROOM_RULES, defaultConfig } from '../wwe/config.js';
 import { WweRooms } from '../wwe/rooms.js';
 import { numbers } from '../wwe/record.js';
+import { tableOf } from '../wwe/play.js';
 import { photoRoute, tableEvents, tableRoutes, tableSummary } from '../wwe/table.js';
 import { COUNTRIES, FORMATS, ROLES, TEAMS, formatOf } from './formats.js';
 import { SET_LIMITS, createSetStore } from './sets.js';
 import { PLAYER_LIMITS, createPlayerStore } from './store.js';
 
+export const play = tableOf('cricket');
+
 export const cricket = {
   id: 'cricket',
   name: 'Cricket Cards',
+  play,
 
   async create({ store, emitToUser, timing, onAccountGone }) {
     const admins = (process.env.ADMIN_USERS ?? '').split(',').map((n) => n.trim()).filter(Boolean);
@@ -24,7 +28,7 @@ export const cricket = {
     // What a match can be dealt from: one of the two formats, or a set of the host's own.
     const from = (id) => (formatOf(id) ? players : sets);
     const cards = { builtInId: players.builtInId, deck: (id, by) => from(id).deck(id, by), summary: (id, by) => from(id).summary(id, by) };
-    const rooms = new WweRooms({ game: 'cricket', store, saved, cards, emitToUser, timing });
+    const rooms = new WweRooms({ game: 'cricket', rules: play, store, saved, cards, emitToUser, timing });
     rooms.onAccountGone = onAccountGone;
 
     return {
@@ -64,10 +68,7 @@ export const cricket = {
       summary: (userId) => tableSummary(saved, userId),
       /** Somebody deletes their account: their sets, the players they added and the photos go too. */
       forget: (userId) => sets.forget(userId),
-      async sweep() {
-        await rooms.sweep();
-        await sets.sweepPhotos();
-      },
+      sweep: () => sets.sweepPhotos(),
     };
   },
 };

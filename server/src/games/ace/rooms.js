@@ -4,14 +4,14 @@ import { GameRooms } from '../../platform/rooms.js';
 import { PlayError } from '../../platform/errors.js';
 import { LIMITS, PACE, sanitizeConfig } from './config.js';
 import { advance, begin, createMatch, endMatch, nextRound, playCard, removePlayer, stepMs, timeUp, viewMatch } from './engine.js';
-import { tally } from './record.js';
+import { play } from './play.js';
 
 const TIMING = { ...PACE };
 const noMatch = () => ({ match: null, names: {}, clock: null });
 
 export class AceRooms extends GameRooms {
   constructor({ timing = {}, ...rest }) {
-    super({ ...rest, game: 'ace', timing: { ...TIMING, ...timing } });
+    super({ ...rest, game: 'ace', rules: play, timing: { ...TIMING, ...timing } });
   }
 
   // ---------- hooks
@@ -86,13 +86,7 @@ export class AceRooms extends GameRooms {
 
   /** The match changed: finish it if it is over, and restart the clock. */
   moved(room) {
-    const m = room.match;
-    if (m.phase === 'done' && room.status === 'playing') {
-      room.status = 'finished';
-      room.finishedAt = Date.now();
-      const players = m.log.length ? tally(m) : []; // not one round was played to its end: that was no match
-      if (players.length) this.background(room, 'final result', () => this.saved.add(players));
-    }
+    this.finishIfOver(room);
     this.arm(room);
   }
 

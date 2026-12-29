@@ -237,7 +237,7 @@ test('ace: a computer goes low when somebody after it is sure to cut', opts, asy
       // They lead the 4: everything the computer has is higher, so the lowest, in case the next player has to go higher.
       assert.equal(play(at([{ userId: 1, card: '4D' }], ['JS', '9C', 'JD', '10D', '6D', '3H']), level), '6D', level);
     }
-    // Nobody is known to be out of clubs, so there it plays as before; and in the very first turn nobody can cut.
+    // Nobody is known to be out of clubs, so there it plays as before.
     assert.equal(suitOf(play(at([{ userId: 1, card: '8C' }], ['JS', '9C', '2C', '10D']), level)), 'C');
   }
   // Nobody after it can cut any more: then the high card may go.
@@ -248,7 +248,9 @@ test('ace: a computer goes low when somebody after it is sure to cut', opts, asy
   memory.out = ['AD', 'KD', 'QD', 'JD', '9D', '7D', '6D', '5D', '2D'];
   assert.equal(play(at([{ userId: 1, card: '3D' }], ['JS', '10D', '8D']), 'medium', memory), '8D');
   // Leading, on medium: a low card in the suit that player 4 cuts, because player 3 most likely has to go higher and take the pile.
-  const lead = play(at([], ['KS', '2D'], { lap: 6 }), 'medium');
+  const late = seen(); // and half of the spades are out, so the King of Spades is no safe card any more
+  late.out = ['AS', 'QS', 'JS', '10S', '9S', '8S', '7S', '6S', '5S', '4S'];
+  const lead = play(at([], ['KS', '2D'], { lap: 6 }), 'medium', late);
   assert.ok(strength(lead) === 1 && suitOf(lead) === 'D', lead);
 });
 

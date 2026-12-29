@@ -2,14 +2,19 @@
 // All mutations run one at a time through `exclusive()`, so concurrent socket
 // events (two players clicking at once, a timer firing mid-guess) can never race.
 
+import { log } from './platform/log.js';
 import { createRajaTotals } from './game/totals.js';
 import crypto from 'node:crypto';
 import { sanitizeConfig, buildDeck, LIMITS } from './game/config.js';
-import { dealRound, applyGuess, applyTimeout, removePlayer, roundResults, targetOf, viewRound, GameError } from './game/engine.js';
+import { mild } from './platform/words.js';
+import { dealRound, applyGuess, applyTimeout, removePlayer, targetOf, viewRound, GameError } from './game/engine.js';
+import { closeGame, closeRound, openGame } from './game/match.js';
 import { AWAY_TOO_LONG, Absence, Farewell } from './platform/absence.js';
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O/1/I
 const DEFAULT_TIMING = { revealMs: 5000, hostAwayMs: 45_000, saveMs: 200, savePlayMs: 5000 };
+/** Where a game stands: it changes with every guess, and with everything that follows from one. */
+const moveOf = ({ round }) => (round ? `${round.number}.${round.turn}.${round.phase}` : '');
 const TOO_FEW = 'Not enough players left to continue.';
 
 export const normalizeCode = (c) => String(c ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
@@ -46,7 +51,7 @@ export class RoomManager {
       this.exclusive(async () => {
         if (this.rooms.get(room.code) !== room) return;
         await fn();
-      }).catch((e) => console.error(`timer ${key} failed`, e));
+      }).catch((e) => log.error(`timer ${key} failed`, e));
     }, ms);
     t.unref?.();
     this.timers.set(key, t);
@@ -88,14 +93,15 @@ export class RoomManager {
     room.updatedAt = Date.now();
     this.absence.plan(room);
     this.broadcast(room);
-    // In the middle of a game every few seconds is enough: the end of the server saves everything as well (halt).
-    const soon = room.status !== room.savedAs;
+    // Every move is saved at once (see platform/rooms.js), and everything else in the middle of a game every few seconds.
+    const soon = room.status !== room.savedAs || moveOf(room) !== room.savedMove;
     if (!soon && this.timers.has(`${room.code}:persist`)) return;
     this.setTimer(room, 'persist', soon || !this.inPlay(room) ? this.timing.saveMs : this.timing.savePlayMs, () => this.save(room));
   }
 
   save(room) {
     room.savedAs = room.status;
+    room.savedMove = moveOf(room);
     return this.store.saveRoom(room);
   }
 
@@ -266,7 +272,7 @@ export class RoomManager {
       try {
         return await fn();
       } catch (e) {
-        console.error(`${what} not saved (attempt ${attempt})`, e);
+        log.error(`${what} not saved (attempt ${attempt})`, e);
       }
     }
     return undefined;
@@ -278,6 +284,7 @@ export class RoomManager {
     return this.exclusive(async () => {
       const { config, errors } = sanitizeConfig(rawConfig);
       if (errors.length) throw new GameError(errors[0]);
+      for (const role of config.roles) role.name = mild(role.name); // everybody in the room reads them
       await this.requireAccount(user);
       await this._leave(user.id);
       const room = {
@@ -389,6 +396,7 @@ export class RoomManager {
       if (!['lobby', 'finished'].includes(room.status)) throw new GameError('Settings can only change between games.');
       const { config, errors } = sanitizeConfig(rawConfig);
       if (errors.length) throw new GameError(errors[0]);
+      for (const role of config.roles) role.name = mild(role.name); // everybody in the room reads them
       const count = this.activePlayers(room).length;
       if (config.maxPlayers < count) throw new GameError(`${count} players are already here. Raise the player limit or remove someone first.`);
       room.config = config;
@@ -428,18 +436,7 @@ export class RoomManager {
       const players = this.activePlayers(room);
       if (players.length < LIMITS.minPlayers) throw new GameError(`You need at least ${LIMITS.minPlayers} players to start.`);
       buildDeck(room.config, players.length); // throws a readable error if roles don't fit
-      const config = structuredClone(room.config);
-      room.game = {
-        id: Date.now(),
-        config,
-        totalRounds: config.rounds,
-        totals: Object.fromEntries(players.map((p) => [p.userId, 0])),
-        names: Object.fromEntries(players.map((p) => [p.userId, p.username])), // also of those who leave
-        history: [],
-        standings: null,
-        startedAt: Date.now(),
-        finishedAt: null,
-      };
+      room.game = openGame(structuredClone(room.config), players);
       room.outed = [];
       await this.dealNext(room);
     });
@@ -520,9 +517,7 @@ export class RoomManager {
 
   async finishRound(room) {
     const { game, round } = room;
-    const results = roundResults(round).map((r) => ({ ...r, username: room.players.find((p) => p.userId === r.userId)?.username ?? game.names?.[r.userId] ?? 'Player' }));
-    for (const r of results) game.totals[r.userId] = (game.totals[r.userId] ?? 0) + r.earned;
-    game.history.push({ number: round.number, results, finishedAt: Date.now() });
+    closeRound(game, round, (id) => room.players.find((p) => p.userId === id)?.username ?? game.names?.[id] ?? 'Player');
 
     room.players = room.players.filter((p) => !p.left); // drop players who left mid-round
     const enough = this.activePlayers(room).length >= LIMITS.minPlayers;
@@ -530,24 +525,13 @@ export class RoomManager {
     else room.status = 'round_end';
   }
 
-  async finishGame(room, reason = null) {
+  async finishGame(room, reason = null, early = false) {
     const game = room.game;
     const names = new Map([...Object.entries(game.names ?? {}).map(([id, name]) => [Number(id), name]), ...room.players.map((p) => [p.userId, p.username])]);
     for (const h of game.history) for (const r of h.results) if (!names.has(r.userId)) names.set(r.userId, r.username);
-    // Whoever left keeps their name and money, but comes after everybody who stayed: a winner played to the end.
-    const here = new Set(this.seated(room));
-    const sorted = Object.entries(game.totals)
-      .map(([id, total]) => ({ userId: Number(id), username: names.get(Number(id)) ?? 'Player', total, left: !here.has(Number(id)) }))
-      .sort((a, b) => a.left - b.left || b.total - a.total);
-    let rank = 0;
-    game.standings = sorted.map((s, i) => {
-      if (i === 0 || s.total < sorted[i - 1].total || s.left !== sorted[i - 1].left) rank = i + 1;
-      return { ...s, rank };
-    });
-    game.finishedAt = Date.now();
-    game.endReason = reason;
+    closeGame(game, { here: new Set(this.seated(room)), nameOf: (id) => names.get(id), reason, early });
     room.status = 'finished';
-    await this.record('final result', () => this.totals.add(game));
+    await this.record('final result', () => this.totals.add(game, room.code));
   }
 
   nextRound(user) {
@@ -577,7 +561,7 @@ export class RoomManager {
         room.game = null;
         room.round = null;
       } else {
-        await this.finishGame(room, 'The host ended the game early.');
+        await this.finishGame(room, 'The host ended the game early.', true);
       }
       this.touch(room);
     });

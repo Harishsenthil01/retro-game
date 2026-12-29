@@ -2,12 +2,15 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import PRIVACY from './privacy.js';
+import TERMS from './terms.js';
 
 /**
  * The few web pages of the server, in the look of the app's sign-in page:
  *
  *   /auth/action?…       opened by the links in Firebase's emails (firebase.js): a new password, typed twice, or an address
  *                        that is confirmed; and then back to the app
+ *   /auth/done, /auth/confirmed   the same goodbyes, for whoever comes from Firebase's own page instead
+ *   /terms               the rules for everybody who plays
  *   /privacy             what the app keeps       } Google Play and the App Store ask for these two; their
  *   /delete-account      goodbye without the app  } addresses go into the store listings
  *   /i/…                 an invitation into a room, for whoever doesn't have the app (with the app, the phone opens that)
@@ -17,7 +20,8 @@ import PRIVACY from './privacy.js';
  * CONTACT_EMAIL is the address people can write to. PLAY_STORE_URL, APP_STORE_URL and APK_URL say where the app is to be had;
  * APPLE_TEAM_ID is needed for iPhones to open links in the app.
  */
-const UPDATED = '28 December 2026';
+const UPDATED = '29 December 2026';
+const TERMS_UPDATED = '29 December 2026';
 const LOGO = fileURLToPath(new URL('./wordmark.png', import.meta.url)); // a copy of mobile/assets/logo/wordmark.png
 const safe = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
@@ -139,7 +143,7 @@ const ACTION = `${SHARED}
   for (const input of [first, second]) input.addEventListener('input', () => { said.textContent = ''; });
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (first.value.length < 6) return wrong('Use at least 6 characters.', first);
+    if (first.value.length < 8) return wrong('Use at least 8 characters.', first);
     if (first.value !== second.value) return wrong('The two passwords are not the same.', second);
     button.disabled = true;
     said.textContent = '';
@@ -180,6 +184,13 @@ export function pages({ contact = process.env.CONTACT_EMAIL, lookAt = async () =
 
   const router = express.Router();
   router.get('/wordmark.png', (req, res) => res.sendFile(LOGO, { maxAge: '7d' }));
+  const back = (title, text, button, page) => show(title, `<div class="card"><div class="mark">${CHECK}</div><h1>${title}</h1><p>${text}</p><a class="go" href="rajarani://${page}">${button}</a></div>`, { small: true, script: `
+    const android = /Android/.test(navigator.userAgent), app = document.querySelector('.go');
+    if (android) app.href = 'intent://${page}#Intent;scheme=rajarani;end';
+    app.hidden = !android && !/iPhone|iPad|iPod/.test(navigator.userAgent);
+    if (!app.hidden) setTimeout(() => { location.href = app.href; }, 1400);` });
+  router.get('/auth/done', back('Now sign in', 'Use your new password in the Retro Game app. Every phone that was signed in has to sign in again.', 'Go to sign in', 'login?reset=1'));
+  router.get('/auth/confirmed', back('Your email is confirmed', 'If you ever forget your password, we’ll send the way back in to this address.', 'Back to the app', 'settings'));
   router.get('/auth/action', show('Your account', `<div class="card">
     <section id="wait"><p class="soft">One moment…</p><noscript><p>This page needs JavaScript.</p></noscript></section>
     <section id="new" hidden>
@@ -187,7 +198,7 @@ export function pages({ contact = process.env.CONTACT_EMAIL, lookAt = async () =
       <p class="soft" id="one">For your account <b id="who"></b></p>
       <form novalidate>
         <div class="field" id="several" hidden><label for="which">Your account</label><select id="which" name="username" autocomplete="username"></select></div>
-        ${secret('password', 'New password', 'new-password', 'At least 6 characters')}
+        ${secret('password', 'New password', 'new-password', 'At least 8 characters')}
         ${secret('confirm', 'Confirm new password', 'new-password', 'The same once more')}
         <p role="alert"></p><button class="go">Save new password</button>
       </form>
@@ -251,13 +262,17 @@ export function pages({ contact = process.env.CONTACT_EMAIL, lookAt = async () =
     <p class="soft">${en('sub')}. Last changed on ${UPDATED}.</p>
     ${parts.map((p) => `<h2>${en(`${p}.title`)}</h2><p>${en(`${p}.text`)}</p>`).join('')}
     <p><a href="/delete-account">Delete an account without the app</a></p>${write}`));
+  router.get('/terms', show(TERMS.title[0], `
+    <p class="soft">${safe(TERMS.sub[0])}. Last changed on ${TERMS_UPDATED}.</p>
+    ${Object.keys(TERMS).filter((k) => k.endsWith('.title')).map((k) => `<h2>${safe(TERMS[k][0])}</h2><p>${safe(TERMS[k.replace('.title', '.text')][0])}</p>`).join('')}
+    <p><a href="/privacy">What we keep</a></p>${write}`));
   router.get('/delete-account', show('Delete your account', `
     <p>In the app: open <b>Settings</b> and tap <b>Delete account</b>. Without the app, use this form.</p>
     <p>Your name, email, password, picture, settings, scores and own cards are gone at once and can’t be brought back. Matches with others from older versions of the app stay stored, without your name.</p>
     <form class="box"><div class="field"><label for="username">Username or email</label><input id="username" name="username" autocomplete="username" autocapitalize="none" required></div>
     ${secret('password', 'Password', 'current-password')}
     <button class="go danger">Delete my account for good</button><p role="status"></p></form>
-    <p class="soft" style="margin-top:20px">You only use Google to sign in? Delete the account in the app${contact ? ', or write to us from the email address of your Google account' : ''}.</p>
+    <p class="soft" style="margin-top:20px">You only use Google or Apple to sign in? Delete the account in the app${contact ? ', or write to us from the email address of your account' : ''}.</p>
     ${write}<p><a href="/privacy">What we keep</a></p>`, { script: DELETE }));
   return router;
 }

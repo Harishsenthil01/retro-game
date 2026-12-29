@@ -2,6 +2,7 @@
 // uses it. With FIREBASE_AUTH_EMULATOR_HOST set, the tests talk to Firebase's own test tool instead.
 import crypto from 'node:crypto';
 
+const HOME = 'https://retro.example';
 const MODES = { PASSWORD_RESET: 'resetPassword', VERIFY_EMAIL: 'verifyEmail' };
 
 export function firebaseStandIn() {
@@ -27,6 +28,7 @@ export function firebaseStandIn() {
   const people = new Map(); // email -> { password, idToken, verified, at }
   const codes = []; // { email, mode, code, type, language, used }
   let broken = false;
+  let authorized = HOME; // the addresses that a link may lead to afterwards
   const no = (message, code = 400) => ({ code, error: { code, message } });
   const does = {
     signUp({ email, password }) {
@@ -38,10 +40,11 @@ export function firebaseStandIn() {
       const p = people.get(email);
       return p && p.password === password ? { email, idToken: p.idToken } : no('INVALID_LOGIN_CREDENTIALS');
     },
-    sendOobCode({ requestType: type, email, idToken }, language) {
+    sendOobCode({ requestType: type, email, idToken, continueUrl }, language) {
+      if (continueUrl && !continueUrl.startsWith(authorized)) return no('UNAUTHORIZED_DOMAIN : Domain not allowlisted by project');
       const to = email ?? [...people].find(([, p]) => p.idToken === idToken)?.[0];
       if (!people.has(to)) return no('EMAIL_NOT_FOUND');
-      codes.push({ email: to, type, mode: MODES[type], code: crypto.randomBytes(40).toString('base64url'), language, used: false });
+      codes.push({ email: to, type, mode: MODES[type], code: crypto.randomBytes(40).toString('base64url'), language, after: continueUrl, used: false });
       return { email: to };
     },
     resetPassword({ oobCode, newPassword }) {
@@ -78,8 +81,9 @@ export function firebaseStandIn() {
     mails: async () => codes,
     knows: async (email) => people.has(email),
     break: (yes) => { broken = yes; },
+    authorize: (address) => { authorized = address; },
     options: {
-      key: 'stand-in',
+      key: 'stand-in', home: HOME,
       async fetch(url, { headers, body }) {
         heard.push(body);
         if (broken) throw new TypeError('fetch failed');
