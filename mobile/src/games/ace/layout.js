@@ -16,13 +16,14 @@ const TALL = [null, [0, 1, 0], [1, 0, 1], [1, 1, 1], [2, 0, 2], [2, 1, 2], [3, 0
 /**
  * Where everything on the table goes, for any screen and up to seven others. You are at the bottom and
  * the others sit round the edges, clockwise from you: up the left side, across the top, down the right.
+ *   buttons how many there are at the top right, beside the seats at the top
  *   me      your name, your mic and your penalty cards;  hand  your cards (see handPlaces)
  *   say     what is happening: whose turn it is, and the clock
  *   trick   the cards that are played (see trickPlaces)
  *   waste   the cards that are out
  * Cards fly between these places, so they are worked out here rather than left to the layout engine.
  */
-export function tableLayout(W, H, { others }) {
+export function tableLayout(W, H, { others, buttons = 4 }) {
   const wide = W > H * 1.15;
   const [sides, top] = (wide ? WIDE : TALL)[others];
   let me, hand, middle, column, row;
@@ -44,7 +45,7 @@ export function tableLayout(W, H, { others }) {
     column = (right, i) => box(right ? W - EDGE - colW : EDGE, from + each * i + (each - h) / 2, colW, h);
 
     const x0 = roomy ? EDGE : EDGE + 36 + 6 + clamp(W * 0.15, 96, 150) + 8;
-    const x1 = roomy ? W - EDGE : W - EDGE - 36 * 3 - 12 - 8;
+    const x1 = roomy ? W - EDGE : W - EDGE - 36 * buttons - 6 * (buttons - 1) - 8;
     const topW = Math.min(roomy ? 230 : 196, (x1 - x0 - 8 * (top - 1)) / Math.max(1, top));
     const all = topW * top + 8 * (top - 1);
     const start = clamp((W - all) / 2, x0, x1 - all);

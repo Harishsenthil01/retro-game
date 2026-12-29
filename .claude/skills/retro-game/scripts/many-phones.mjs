@@ -427,8 +427,8 @@ export async function signUp(p, username) {
   await p.wait(/Create account/, 40000);
   await p.tap('Create account', { text: true });
   await sleep(120);
-  await p.type('e.g. ravi_27', username);
-  await p.type('name@example.com', `${username}@example.com`);
+  await p.type('Choose a username', username);
+  await p.type('Enter your email address', `${username}@example.com`);
   await p.type('At least 6 characters', 'secret123');
   await p.tap('Create account');
   await p.wait(/what are we playing/);

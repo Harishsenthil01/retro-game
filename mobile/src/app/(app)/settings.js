@@ -5,6 +5,7 @@ import { LogOut } from 'lucide-react-native';
 import { tr } from '../../platform/language';
 import LanguageDropdown from '../../platform/language/LanguagePicker';
 import { useLanguage } from '../../platform/language/TranslationProvider';
+import { hasShortTokens } from '../../lib/api';
 import { useAuth } from '../../state/auth';
 import { useToast } from '../../state/toast';
 import { dateTime } from '../../lib/format';
@@ -14,7 +15,9 @@ import { RetroScreen } from '../../platform/Screen';
 import RenameSheet from '../../platform/RenameSheet';
 import SignOutSheet from '../../platform/SignOutSheet';
 import { DeleteSheet, EmailSheet, PasswordSheet } from '../../platform/auth/Sheets';
+import { appleHere } from '../../platform/auth/AppleAuthService';
 import { googleHere } from '../../platform/auth/GoogleAuthService';
+import { NAMES } from '../../platform/auth/UserAuthService';
 import { LEVELS, SPEEDS } from '../../platform/computer/AIDifficultyManager';
 import { setPref, usePrefs } from '../../platform/settings/preferences';
 import { Blocked } from '../../platform/social/People';
@@ -94,6 +97,8 @@ function Friends() {
     ['invites', now.invites !== 'none', (on) => privacy({ invites: on ? 'friends' : 'none' })],
     ['online', now.online, (on) => privacy({ online: on })],
     ['seen', now.seen, (on) => privacy({ seen: on })],
+    ...(now.writes === undefined ? [] : [['writes', now.writes === 'friends', (on) => privacy({ writes: on ? 'friends' : 'none' })]]),
+    ...(now.ranked === undefined ? [] : [['ranked', now.ranked, (on) => privacy({ ranked: on })]]), // an older server has no rankings
   ];
   return (
     <Section title={tr('social.privacy')}>
@@ -127,6 +132,8 @@ function Help() {
   const [deleting, setDeleting] = useState(false);
   const write = () => Linking.openURL(`mailto:${meta.contact}?subject=${encodeURIComponent('Retro Game')}`).catch(() => toast(tr('account.report.none', { email: meta.contact }), 'info'));
   const lines = [
+    hasShortTokens() && { id: 'phones', onPress: () => router.push('/phones') },
+    { id: 'terms', onPress: () => router.push('/terms') },
     { id: 'privacy', onPress: () => router.push('/privacy') },
     !!meta?.contact && { id: 'report', onPress: write },
     { id: 'delete', onPress: () => setDeleting(true) },
@@ -158,29 +165,33 @@ function Choice({ label, options, name, value, onChange }) {
   );
 }
 
-/** Name, email, Google and password. An account needs a password or Google; the server makes sure one of them stays. */
+/** Name, email, Google, Apple and password. An account needs one way in; the server makes sure of that. */
 function SigningIn() {
   const k = useKit();
-  const { user, connectGoogle, disconnectGoogle, refresh, meta } = useAuth();
+  const { user, connect, disconnect, refresh, meta } = useAuth();
   const toast = useToast();
   const [sheet, setSheet] = useState(null); // name | email | confirm | password
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(null); // 'google' or 'apple'
   const ways = user.providers ?? ['password'];
-  const google = ways.includes('google');
   const password = ways.includes('password');
 
-  const switchGoogle = async () => {
-    if (!google && meta && !meta.signIn?.google) return toast(tr('server.user.googleOff'), 'error');
-    setBusy(true);
+  const turn = async (way) => {
+    const on = ways.includes(way);
+    if (!on && meta && !meta.signIn?.[way]) return toast(tr(`server.user.${way}Off`), 'error');
+    setBusy(way);
     try {
-      const done = await (google ? disconnectGoogle() : connectGoogle());
-      if (done) { success(); toast(tr(google ? 'account.disconnected.done' : 'account.connected.done'), 'success'); }
+      const done = await (on ? disconnect(way) : connect(way));
+      if (done) { success(); toast(tr(on ? 'account.disconnected.done' : 'account.connected.done', { who: NAMES[way] }), 'success'); }
     } catch (e) {
       fail();
       toast(e.message, 'error');
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
+  };
+  const line = (way, here) => {
+    const on = ways.includes(way);
+    return (here || on) && { label: NAMES[way], value: tr(on ? 'account.connected' : 'account.connected.not'), quiet: !on, action: tr(on ? 'account.disconnect' : 'account.connect'), onPress: () => turn(way), loading: busy === way };
   };
 
   const open = !!user.email && !user.emailVerified;
@@ -200,7 +211,8 @@ function SigningIn() {
       note: user.email && (!open || toConfirm) && tr(open ? 'account.unconfirmed' : 'account.confirmed'), tone: toConfirm ? k.c.accent : k.c.good,
       action: tr(toConfirm ? 'account.confirm' : user.email ? 'account.change' : 'account.add'), onPress: () => setSheet(toConfirm ? 'confirm' : 'email'),
     },
-    (googleHere || google) && { label: 'Google', value: tr(google ? 'account.connected' : 'account.connected.not'), quiet: !google, action: tr(google ? 'account.disconnect' : 'account.connect'), onPress: switchGoogle, loading: busy },
+    line('google', googleHere),
+    line('apple', appleHere),
     { label: tr('account.password'), value: tr(password ? 'account.password.on' : 'account.password.none'), quiet: !password, action: tr(password ? 'account.change' : 'account.add'), onPress: () => setSheet('password') },
     user.createdAt && { label: tr('account.created'), value: dateTime(user.createdAt) },
     user.lastLogin && { label: tr('account.last'), value: dateTime(user.lastLogin) },

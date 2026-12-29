@@ -9,6 +9,7 @@ import { said, tr } from '../../platform/language';
 import { Kit } from '../../kit';
 import { PALACE } from '../../games/raja-rani/theme';
 import { PlayedWith } from '../../platform/social/InRoom';
+import { RankResult } from '../../platform/ranking/RankResult';
 import { useToast } from '../../state/toast';
 import Fit from '../../lib/Fit';
 import { api } from '../../lib/api';
@@ -18,6 +19,7 @@ import LeaveButton from './LeaveButton';
 import { MicButton } from '../Voice';
 import { allDone, fitSize, money } from '../../lib/format';
 import { C, F } from '../../lib/theme';
+import { TalkButton } from '../../platform/chat/TableTalk';
 import { win } from '../../lib/haptics';
 
 const MEDAL = { 1: ['#fff0b8', '#d49a22'], 2: ['#eef0f5', '#9ea6b8'], 3: ['#f3c39b', '#b5703f'] };
@@ -59,7 +61,7 @@ export default function Final({ room }) {
 
   return (
     <Page
-      header={<Header title={tr('raja.over')} warn={!connected} sub={whereOf(room, connected)} onBack={() => backFrom(room)} right={<Row gap={8}><MicButton room={room} size={40} showTarget={false} /><LeaveButton room={room} /></Row>} />}
+      header={<Header title={tr('raja.over')} warn={!connected} sub={whereOf(room, connected)} onBack={() => backFrom(room)} right={<Row gap={8}><Kit theme={PALACE}><TalkButton game="raja-rani" code={room.code} me={room.me} solo={room.solo} /></Kit><MicButton room={room} size={40} showTarget={false} /><LeaveButton room={room} /></Row>} />}
       footer={isHost ? (
         <Row>
           <Btn title={tr('common.settings')} icon={Settings2} variant="ghost" flex onPress={() => (room.solo ? router.dismissTo('/computer') : router.push('/room-settings'))} />
@@ -96,6 +98,8 @@ export default function Final({ room }) {
           );
         })}
       </View>
+
+      <Kit theme={PALACE}><RankResult game="raja-rani" code={room.code} startedAt={game.startedAt} solo={room.solo} /></Kit>
 
       {stayed.length > 1 && (
         <Panel style={{ gap: 0, paddingVertical: 6 }}>

@@ -65,7 +65,9 @@ The engine usually has: `createMatch`, `begin`, one function per move, `advance`
 | `stateFor(room, userId)` | What this player may see. Shared code needs `game`, `code`, `me`, `hostId`, `status` (`lobby`, `playing`, `finished`), `players: [{ userId, username, ready, online }]` and `serverNow`. |
 | `start`, the moves, `end`, `again` | Each one runs in `this.exclusive(…)`, checks `requireRoom` (and `requireHost`), changes the match, then calls `this.touch(room)`, which sends everyone their view and saves. |
 
-`index.js` ties it together: `{ id, name, create(ctx) }`. Copy Ace's, and keep `meta`, `routes` (`/rooms/:code`), `events` (`<id>:create`, `join`, `leave`, `config`, `ready`, `kick`, `start`, the moves, `end`, `again`, `sync`), `summary` (the numbers on the profile) and `sweep`. `publicRoutes` can be an empty function. `createGameStore(store.sql, '<id>')` from `platform/gameStore.js` saves the rooms and adds up what everybody has done. Leave out `takeOver` and the two old addresses that only app 2.0.0 asks for.
+`play.js` says how the game does what every game has to do (`platform/contract.js`); copy Ace's, pass it to the rooms as `rules` and put it into `index.js` as `play`. The room calls `finishIfOver(room)` after every move, and results, totals, rating and ranking follow by themselves; put `<RankResult>` on its result page. `contract.test.js` needs one line on how a match is started.
+
+`index.js` ties it together: `{ id, name, play, create(ctx) }`. Copy Ace's, and keep `meta`, `routes` (`/rooms/:code`), `events` (`<id>:create`, `join`, `leave`, `config`, `ready`, `kick`, `start`, the moves, `end`, `again`, `sync`), `summary` (the numbers on the profile) and `sweep`. `publicRoutes` can be an empty function. `createGameStore(store.sql, '<id>')` from `platform/gameStore.js` saves the rooms and adds up what everybody has done. Leave out `takeOver` and the two old addresses that only app 2.0.0 asks for.
 
 Then add it to the list in `server/src/games/index.js`:
 

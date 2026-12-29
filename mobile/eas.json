@@ -21,13 +21,20 @@
       }
     },
     "simulator": {
-      "extends": "production",
+      "extends": "store",
       "ios": {
         "simulator": true
+      }
+    },
+    "store": {
+      "extends": "production",
+      "env": {
+        "EXPO_PUBLIC_LEAVE_OUT": "wwe,cricket"
       }
     }
   },
   "submit": {
-    "production": {}
+    "production": {},
+    "store": {}
   }
 }

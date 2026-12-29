@@ -15,7 +15,7 @@ import sys
 import tempfile
 
 MOST_FILES, MOST_BYTES = 90, 4_200_000  # GitHub takes at most 100 files at a time
-NEVER = re.compile(r'credentials/|\.keystore$|keystore\.properties$|\.jks$|\.p12$|\.pem$|server/data/|(^|/)\.env|\.apk$|node_modules/')
+NEVER = re.compile(r'credentials/|\.keystore$|keystore\.properties$|\.jks$|\.p12$|\.pem$|server/data/|(^|/)\.env(?!\.example$)|\.apk$|node_modules/')
 
 
 def git(*args, **more):

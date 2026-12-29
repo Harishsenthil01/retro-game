@@ -224,15 +224,15 @@ export function Avatar({ name = '?', size = 40, online, ring, photo, missing }) 
 }
 
 /* ---------- inputs */
-/** `icon`: a small picture in front of the text, such as the glass of a search box. A password gets an eye to look at it. */
-export function Field({ label, hint, error, icon: Icon, style, onFocus, onBlur, editable = true, secureTextEntry, ...props }) {
+/** `icon`: a small picture in front of the text, such as the glass of a search box. `required`: a star after the label. A password gets an eye to look at it. */
+export function Field({ label, required, hint, error, icon: Icon, style, onFocus, onBlur, editable = true, secureTextEntry, ...props }) {
   const k = useKit();
   const [focused, setFocused] = useState(false);
   const [shown, setShown] = useState(false); // a password, to see what one is typing
   const Look = shown ? EyeOff : Eye;
   return (
     <View style={{ gap: 6 }}>
-      {!!label && <Text style={[TYPE.bold(k), { fontSize: 13.5, color: k.c.muted }]}>{label}</Text>}
+      {!!label && <Text style={[TYPE.bold(k), { fontSize: 13.5, color: k.c.muted }]}>{label}{required && <Text style={{ color: k.c.accent }}>{' *'}</Text>}</Text>}
       <View style={{ justifyContent: 'center' }}>
         <TextInput
           placeholderTextColor={k.c.faint}
@@ -240,6 +240,7 @@ export function Field({ label, hint, error, icon: Icon, style, onFocus, onBlur, 
           onFocus={(e) => { setFocused(true); onFocus?.(e); }}
           onBlur={(e) => { setFocused(false); onBlur?.(e); }}
           accessibilityLabel={label}
+          accessibilityHint={required ? tr('account.needed') : undefined}
           secureTextEntry={!!secureTextEntry && !shown}
           style={[s.input, { borderRadius: corner(k, 8, RADIUS.input), backgroundColor: k.c.well, borderColor: error ? k.c.bad : focused ? k.c.accent : k.c.line2, color: editable ? k.c.text : k.c.faint, fontFamily: k.f.uiSemi }, focused && { borderWidth: 1.5 }, secureTextEntry && { paddingRight: 52 }, Icon && { paddingLeft: 44 }, style]}
           {...props}

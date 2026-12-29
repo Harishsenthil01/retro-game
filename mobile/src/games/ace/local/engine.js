@@ -6,12 +6,11 @@
 // and nothing shared with any other game. The app runs a copy of this file for Pass & Play: after a
 // change, run `npm run copy-rules`.
 //
-// A round is one deal of all 52 cards. The Ace of Spades goes first. Everyone plays one card of the suit
+// A round is one deal of all 52 cards. Whoever has the Ace of Spades starts, with any card they like. Everyone plays one card of the suit
 // that was led, and the highest card leads next. The cards of such a turn round the table go out of the
 // round. Whoever has no card of that suit cuts with any other card: that stops the turn at once, and
 // whoever played the highest card of the suit takes all the cards on the table into their hand and leads
-// next, with any card of their hand. (Only the very
-// first turn of a round can't be cut.) With no cards left you are safe, and the first one safe wins the round. The
+// next, with any card of their hand. That goes for the first turn of a round as well. With no cards left you are safe, and the first one safe wins the round. The
 // last one still holding cards loses it and gets its penalty card.
 //
 //   hands      userId -> their cards. Only their owner is ever sent them: see viewMatch.
@@ -28,7 +27,7 @@ import { PlayError, randomInt } from './host.js';
 import { afterRound, standings } from './winner.js';
 import { moveCards } from './penalty.js';
 
-const OPENING = 'AS';
+const OPENING = 'AS'; // whoever has it starts the round
 const LONGEST = 300; // turns round the table: far more than any real round needs, so that every round ends
 
 const isOut = (match, id) => match.out.some((o) => o.userId === id);
@@ -100,15 +99,13 @@ function openRound(match, rng) {
   }
 }
 
-/** The cards are dealt: the Ace of Spades goes to the middle by itself, and the next player follows. */
+/** The cards are dealt: whoever has the Ace of Spades leads, with any card of their hand. */
 export function begin(match) {
   if (match.phase !== 'deal') return;
-  // If its owner has just left, the highest spade anyone still has opens instead.
+  // If its owner has just left, whoever has the highest spade that is still there starts instead.
   const cards = holders(match).flatMap((userId) => match.hands[userId].map((card) => ({ userId, card })));
   const open = cards.find((x) => x.card === OPENING) ?? highest(cards.filter((x) => suitOf(x.card) === suitOf(OPENING))) ?? cards[0];
   openLap(match, open.userId);
-  lay(match, open.userId, open.card);
-  goOn(match);
 }
 
 // ---------- turns
@@ -140,7 +137,7 @@ const allowed = (match, userId) => playable(match.hands[userId], leadSuit(match)
 /** Whose turn it is after a card, or what becomes of the cards on the table. */
 function goOn(match) {
   const top = match.table.at(-1);
-  const cut = match.lap > 1 && suitOf(top.card) !== leadSuit(match);
+  const cut = suitOf(top.card) !== leadSuit(match);
   const waiting = holders(match).filter((id) => !match.table.some((x) => x.userId === id));
   if (!cut && waiting.length) {
     match.phase = 'play';
@@ -153,7 +150,7 @@ function goOn(match) {
   match.phase = 'sweep';
   match.deadline = null;
   match.last = {
-    kind: cut ? 'cut' : match.lap === 1 ? 'first' : 'out',
+    kind: cut ? 'cut' : 'out',
     cutId: cut ? top.userId : null,
     highId: high.userId,
     cards: match.table.length,
@@ -328,6 +325,7 @@ export function viewMatch(match, viewerId) {
     round: match.round,
     turn: match.turn,
     lap: match.lap,
+    free: true, // the first turn is like every other: any card starts it, and it can be cut. Not so on a server before 2.5.0
     leaderId: match.leaderId,
     turnId: match.turnId,
     opened: match.opened ?? null,

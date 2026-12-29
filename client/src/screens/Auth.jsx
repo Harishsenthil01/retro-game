@@ -60,7 +60,7 @@ export default function Auth() {
           <label className="field">
             <span>Password</span>
             <div className="field__affix">
-              <input type={show ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} required minLength={6} placeholder="At least 6 characters" />
+              <input type={show ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} required minLength={6} placeholder="At least 8 characters" />
               <button type="button" className="icon-btn" onClick={() => setShow((s) => !s)} aria-label={show ? 'Hide password' : 'Show password'}>
                 {show ? <EyeOff size={18} /> : <Eye size={18} />}
               </button>

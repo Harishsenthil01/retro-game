@@ -11,10 +11,12 @@ import { reducedMotion } from '../../lib/motion';
 import DashboardButton, { Dots } from '../../platform/DashboardButton';
 import { listNames } from '../../platform/language';
 import { PlayedWith } from '../../platform/social/InRoom';
+import { RankResult } from '../../platform/ranking/RankResult';
 import { useToast } from '../../state/toast';
 import Belt from './Belt';
 import { MiniCard, fit } from './Card';
 import { seatHelpers, useWwe } from './state';
+import { TalkButton } from '../../platform/chat/TableTalk';
 import { themed } from './skin';
 
 export default function Final({ table }) {
@@ -78,7 +80,7 @@ export default function Final({ table }) {
         )}
       >
         <Row style={{ justifyContent: 'space-between', marginBottom: -8 }}>
-          {here ? <DashboardButton /> : <MicButton room={table} />}
+          {here ? <DashboardButton /> : <Row gap={9}><MicButton room={table} /><TalkButton game={gameId} code={table.code} me={me} /></Row>}
           <SoundButton size={42} />
         </Row>
         <View style={{ alignItems: 'center', gap: 6 }}>
@@ -103,6 +105,7 @@ export default function Final({ table }) {
           </View>
         )}
 
+        <RankResult game={gameId} code={table.code} startedAt={match.startedAt} solo={solo} local={local} />
         <Panel style={{ paddingVertical: 8, gap: 0 }}>
           {result.standings.map((r, i) => (
             <View key={r.userId} style={[s.row, i > 0 && { borderTopWidth: 1, borderTopColor: c.line }]}>

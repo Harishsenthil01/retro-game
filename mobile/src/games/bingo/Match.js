@@ -32,6 +32,7 @@ import { cellRect, centre, slipRect, tableLayout, TITLE } from './layout';
 import { listNames } from './labels';
 import { callTimes, startTimes, track } from './motion';
 import { seatHelpers, useBingo } from './state';
+import { TalkButton } from '../../platform/chat/TableTalk';
 import { INK, NOTE, PAPER } from './theme';
 
 const { c, f } = PAPER;
@@ -82,6 +83,7 @@ export default function Match({ table }) {
           </View>
           <View style={{ flex: 1 }} pointerEvents="none" />
           <SoundButton size={37} />
+          <TalkButton game={'bingo'} code={table.code} me={table.me} size={37} local={table.local} solo={table.solo} />
           <IconBtn icon={CircleHelp} size={37} label={tr('common.how')} onPress={() => setOpen('how')} />
           <IconBtn icon={List} size={37} label={tr('bingo.allCalls')} onPress={() => setOpen('calls')} />
         </View>

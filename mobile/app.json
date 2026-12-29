@@ -3,7 +3,7 @@
     "name": "Retro Game",
     "slug": "raja-rani",
     "scheme": "rajarani",
-    "version": "2.4.0",
+    "version": "2.5.1",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -12,7 +12,8 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.rajarani.game",
       "requireFullScreen": true,
-      "buildNumber": "11",
+      "usesAppleSignIn": true,
+      "buildNumber": "13",
       "config": {
         "usesNonExemptEncryption": false
       },
@@ -70,6 +71,30 @@
             ]
           },
           {
+            "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypeEmailsOrTextMessages",
+            "NSPrivacyCollectedDataTypeLinked": true,
+            "NSPrivacyCollectedDataTypeTracking": false,
+            "NSPrivacyCollectedDataTypePurposes": [
+              "NSPrivacyCollectedDataTypePurposeAppFunctionality"
+            ]
+          },
+          {
+            "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypeOtherUserContent",
+            "NSPrivacyCollectedDataTypeLinked": true,
+            "NSPrivacyCollectedDataTypeTracking": false,
+            "NSPrivacyCollectedDataTypePurposes": [
+              "NSPrivacyCollectedDataTypePurposeAppFunctionality"
+            ]
+          },
+          {
+            "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypeDeviceID",
+            "NSPrivacyCollectedDataTypeLinked": true,
+            "NSPrivacyCollectedDataTypeTracking": false,
+            "NSPrivacyCollectedDataTypePurposes": [
+              "NSPrivacyCollectedDataTypePurposeAppFunctionality"
+            ]
+          },
+          {
             "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypeCrashData",
             "NSPrivacyCollectedDataTypeLinked": false,
             "NSPrivacyCollectedDataTypeTracking": false,
@@ -111,7 +136,7 @@
     },
     "android": {
       "package": "com.rajarani.game",
-      "versionCode": 11,
+      "versionCode": 13,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundImage": "./assets/adaptive-back.png",
@@ -174,7 +199,13 @@
     "plugins": [
       "expo-router",
       "expo-font",
-      "expo-secure-store",
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": false
+        }
+      ],
+      "expo-apple-authentication",
       [
         "expo-splash-screen",
         {
@@ -207,7 +238,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Retro Game uses only the picture you choose for a wrestler’s card.",
+          "photosPermission": "Retro Game uses only the picture you choose for a card of your own.",
           "cameraPermission": false,
           "microphonePermission": "Retro Game uses the microphone only while your mic button is on, so the other players can hear you."
         }

@@ -17,6 +17,9 @@ import { describeEvent } from '../../lib/events';
 import { paletteOf, roleName } from '../../lib/roles';
 import { tr } from '../../platform/language';
 import { C, F } from '../../lib/theme';
+import { Kit } from '../../kit';
+import { PALACE } from '../../games/raja-rani/theme';
+import { TalkButton } from '../../platform/chat/TableTalk';
 import { tap } from '../../lib/haptics';
 
 export default function Game({ room }) {
@@ -121,6 +124,7 @@ export default function Game({ room }) {
           </Row>
           {chain}
           <Row gap={6} style={{ flex: 1, justifyContent: 'flex-end' }}>
+            <Kit theme={PALACE}><TalkButton game="raja-rani" code={room.code} me={room.me} size={36} solo={room.solo} local={room.local} /></Kit>
             <HowButton size={36} solo={room.solo} />
             <IconBtn icon={ListOrdered} size={36} label={tr('raja.scoreboard')} onPress={() => router.push('/scores')} />
             <LeaveButton room={room} />
@@ -141,6 +145,7 @@ export default function Game({ room }) {
         left={<SoundButton />}
         right={(
           <Row gap={6}>
+            <Kit theme={PALACE}><TalkButton game="raja-rani" code={room.code} me={room.me} solo={room.solo} local={room.local} /></Kit>
             <HowButton solo={room.solo} />
             <IconBtn icon={ListOrdered} label={tr('raja.scoreboard')} onPress={() => router.push('/scores')} />
             <LeaveButton room={room} />
@@ -189,7 +194,7 @@ const s = StyleSheet.create({
   step: { height: 26, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, borderRadius: 13, borderWidth: 1.5, backgroundColor: 'rgba(20,8,44,0.8)' },
   stepNamed: { paddingHorizontal: 9 },
   stepText: { fontFamily: F.uiX, fontSize: 12.5, lineHeight: 17, maxWidth: 92 },
-  bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingBottom: 2 },
+  bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingBottom: 2, zIndex: 5 }, // what somebody says hangs down from it, over the table
   barTitle: { fontFamily: F.display, fontSize: 15, color: C.gold2 },
   barSub: { fontFamily: F.ui, fontSize: 11, color: C.muted },
   feedLand: { height: 'auto', minHeight: 58, paddingVertical: 8, paddingHorizontal: 12, backgroundColor: 'rgba(20,8,44,0.88)' },

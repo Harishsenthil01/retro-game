@@ -19,6 +19,7 @@ import { Avatar, Page, T, useKit } from '../../kit';
 import { RetroScreen } from '../../platform/Screen';
 import { Wordmark } from '../../platform/Brand';
 import { useCurtain } from '../../platform/Curtain';
+import { NewVersion } from '../../platform/NewVersion';
 import FriendsBar from '../../platform/social/FriendsBar';
 import { openGame } from '../../platform/open';
 import { GAMES, isOn, lineOf, nameOf, playersOf } from '../../games/registry';
@@ -51,6 +52,7 @@ function Dashboard() {
   return (
     <Page maxWidth={920} header={<Top user={user} />} contentStyle={{ paddingTop: 4 }}>
       <ConnectionNotice />
+      <NewVersion />
       {!offline && <FriendsBar />}
 
       <View style={wide && { flexDirection: 'row', flexWrap: 'wrap', gap: 16 }}>

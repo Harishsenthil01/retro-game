@@ -25,10 +25,11 @@ import { centre, tableLayout, TITLE } from './layout';
 import { dealTimes, HOLD, revealTimes, track } from './motion';
 import { seatHelpers, useWwe } from './state';
 import { useVoice } from '../../state/voice';
+import { TalkButton } from '../../platform/chat/TableTalk';
 import { themed, useSkin } from './skin';
 
 export default function Match({ table }) {
-  const { parts, c, f, s, tr } = useLook();
+  const { gameId, parts, c, f, s, tr } = useLook();
   const insets = useSafeAreaInsets();
   const { connected, pause } = useWwe();
   const { match } = table;
@@ -72,6 +73,7 @@ export default function Match({ table }) {
           {parts.Tag && <parts.Tag set={table.set} />}
           <View style={{ flex: 1 }} pointerEvents="none" />
           <SoundButton size={38} />
+          <TalkButton game={gameId} code={table.code} me={table.me} size={38} local={table.local} solo={table.solo} />
           <IconBtn icon={CircleHelp} size={38} label={tr('common.how')} onPress={() => setHow(true)} />
           <IconBtn icon={List} size={38} label={tr('wwe.recent')} onPress={() => setLog(true)} />
         </View>

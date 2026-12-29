@@ -16,7 +16,8 @@
 
 import { buildDeck } from './config.js';
 
-export class GameError extends Error {}
+/** A rule says no. The message is a sentence for the player, so it may be shown (`expose`). */
+export class GameError extends Error { expose = true; }
 
 export function shuffle(list, rng = Math.random) {
   const a = list.slice();

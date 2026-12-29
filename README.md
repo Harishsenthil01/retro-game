@@ -10,7 +10,11 @@ One app and one account for several games. Friends play together from their own 
 | **Ace in Cards** | 2–8 | The South Indian game Ace, also known as Kazhudhai (Donkey), with a full pack of 52 cards. Follow the suit, or cut. The last one holding cards loses the round and gets its penalty card. |
 | **Cricket Cards** | 2–8 | Trump cards with 127 real cricketers and their real figures, in two formats: **IPL**, or **ODI / World Cup**. Call your best figure and collect the whole deck. |
 
-The app for Android is at **version 2.4.0** (`retro-game-2.4.0.apk`): [friends](#friends) in every game, invitations by a link that opens the room, 40 characters in 3D to choose from, voices that are loud enough and arrive on every network, and all corrections of a deep test of the five games ([what changed](mobile/ANDROID_RELEASE.md#6-what-changed)).
+The app for Android is at **version 2.5.0** (`retro-game-2.5.0.apk`): messages between friends and at the table, ratings and ranking lists for every game, a list of your signed-in phones, robots in 3D, [friends](#friends) in every game, invitations by a link that opens the room, 40 characters in 3D to choose from, voices that are loud enough and arrive on every network, and all corrections of a deep test of the five games ([what changed](mobile/ANDROID_RELEASE.md#6-what-changed)).
+
+**Guides:** [how it is built](docs/ARCHITECTURE.md) · [database](docs/DATABASE_DESIGN.md) · [addresses](docs/API_DOCUMENTATION.md) · [live connection](docs/REALTIME_COMMUNICATION.md) · [signing in and security](docs/AUTHENTICATION_AND_SECURITY.md) · [games and computers](docs/GAME_ENGINE_ARCHITECTURE.md) · [finding a match](docs/MATCHMAKING_DESIGN.md) · [voices and messages](docs/VOICE_AND_CHAT_DESIGN.md) · [settings](docs/ENVIRONMENT_VARIABLES.md) · [testing](docs/TESTING_GUIDE.md) · [setting up and publishing](docs/DEPLOYMENT_GUIDE.md)
+
+What is finished, half done and missing, with proof: [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md). What comes next: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md). What has to be there when, and what it costs: [docs/launch-plan.md](docs/launch-plan.md). Which technology, and why: [docs/TECHNICAL_DECISIONS.md](docs/TECHNICAL_DECISIONS.md). Every address of the server, also for Postman: [docs/api](docs/api/README.md).
 
 ## Quick start
 
@@ -58,7 +62,7 @@ What every game has:
 - **Nobody plays for somebody who is gone:** see [below](#when-a-player-is-gone).
 - **Voice chat**, described [below](#voice-chat).
 - **Pass & Play:** everyone around one phone, without internet. The phone must have signed in once before. The player whose turn it is sees their cards or sheet only after taking the phone. A match is saved after every step and can be carried on later.
-- **No history.** A match that is over isn't kept. What stays is what everybody has done altogether: games, wins and each game's own numbers, on the profile.
+- **Results, not recordings.** The course of a match isn't kept. What stays: the totals, the rating of each game, achievements, and for 90 days how each match ended ([Ratings](#ratings-levels-and-rankings)).
 - **Computer players**, described [below](#playing-with-the-computer).
 - **Friends:** invite somebody who is online with one tap, or anybody with a link that opens the room, described [below](#friends).
 - **Three languages** and **one page of settings** for all games, [below](#languages-and-settings).
@@ -99,6 +103,25 @@ One module for every game, today's and those to come: `server/src/social/` and `
 3. For iPhones, store Apple's push key in the same project (*Cloud Messaging*).
 
 **Links without the app** need the addresses of the stores: `PLAY_STORE_URL` and `APP_STORE_URL`, or until then `APK_URL`, a place where the APK can be downloaded. For iPhones, `APPLE_TEAM_ID` makes the links open the app.
+
+## Ratings, levels and rankings
+
+**Every game has a rating of its own.** It starts at 1,200 and never touches another game's. After a match each player is compared with each other one (Elo): beating somebody stronger brings a lot, beating somebody weaker a little. The first ten matches move it faster. All of it happens on the server, at the one place where every match ends (`server/src/platform/gameStore.js`, `rating.js`), so a new game has it without doing anything.
+
+| | |
+|---|---|
+| Counts | Matches with others in a room, to their end. Whoever leaves comes last |
+| Counts as played, but changes no rating | The host stopped it, or nobody won |
+| Doesn't count | One phone passed around, and games against the computer: a phone can't be trusted to say who won |
+| Against second accounts | Two people count for each other's rating ten times a day in a game |
+| Draw | Everybody shares the first place, or nobody has won. A first place shared by some is a win for them |
+| Counted once | A match has a number. However often its end is reported, also after a crash, it counts once |
+
+- **Ranking** (`/ranks/<game>`, from the first page of every game and from the profile): friends, everybody, and one's own last 20 matches of the last 90 days. *Settings → In the ranking for everybody* takes a player out of the public list.
+- **XP and level** are for playing, in all games together, and say nothing about skill: 20 for a match, 30 more for a win. They are worked out from the totals, so nobody can collect them twice, and older players had theirs at once.
+- **Twelve achievements** (`server/src/ranking/awards.js`), shown as medals on the profile.
+- **Two names:** the username, unique, at the table and for signing in; and a display name in any script, on the profile and in rankings.
+- **Suspending an account:** people in `ADMIN_USERS` can shut somebody out with `PUT /api/social/suspend/:id` (`{ "on": true, "why": "…" }`). Every phone is signed out at once, and signing in says why. There is no page for it yet.
 
 ## Playing with the computer
 
@@ -219,7 +242,7 @@ The number of players never changes the sheet. The sizes are the lines of `MODES
 ### How a round works
 
 1. **Deal.** The server shuffles all 52 cards and deals them out as evenly as they go. The one card more that some players get moves on to others in the next round.
-2. **The Ace of Spades goes first.** The game puts it on the table for whoever has it. Everyone adds a spade, or any card if they have none. These first cards are out of the round.
+2. **Whoever has the Ace of Spades starts,** with any card they like. The first turn is like every other one and can be cut.
 3. **Follow the suit.** The leader plays any card, and the others play the same suit if they can, clockwise. One tap plays a card. When all have followed, the cards are out of the round, and whoever played the highest one leads next. Aces are the highest, twos the lowest.
 4. **Cut.** Whoever has no card of that suit plays any other one. That ends the turn at once, and the player with the highest card of the suit has to take all the cards on the table **into their hand**. They lead next, **with any card of their hand, also one they have just taken.** Computers, and the game when the time is up, lead with a card that was there before, so the same card doesn’t come straight back.
 5. **Safe.** With no cards left you are safe. The first one safe wins the round. If you should lead but have no cards, the next player does.
@@ -287,7 +310,7 @@ The format is chosen on the game's first screen and can be changed wherever a ma
 
 The highest wins, except for the three bowling rates, where the lowest wins: **bowling average** (runs for each wicket), **economy rate** (runs in each over) and **balls per wicket**. For the **highest score**, 113* (not out) beats 113. For the **best bowling**, more wickets win, then fewer runs: 5/32 beats 5/40, which beats 4/10. One line for each figure in `server/src/games/cricket/formats.js` says all this; to add, remove or turn one round, change that line and run `npm run copy-rules`.
 
-**N/A** means that there is no such figure (whoever never took a wicket has no bowling average), that there is too little to go by (the three bowling rates need at least 10 overs in the IPL and 50 in ODIs, as in official records; otherwise one lucky ball made Adam Gilchrist the best bowler of the IPL), or that no source has it. It can't be called and can't win. A figure that fewer than half of a format's cards have is printed but not played, because any number would beat every N/A. Today that is only the ODI strike rate. It is played as soon as enough of them are filled in.
+**A 0 can't be called and never wins:** no centuries is nothing to win with. **N/A** means that there is no such figure (whoever never took a wicket has no bowling average), that there is too little to go by (the three bowling rates need at least 10 overs in the IPL and 50 in ODIs, as in official records; otherwise one lucky ball made Adam Gilchrist the best bowler of the IPL), or that no source has it. It can't be called and can't win. A figure that fewer than half of a format's cards have is printed but not played, because any number would beat every N/A. Today that is only the ODI strike rate. It is played as soon as enough of them are filled in.
 
 ### Time to read
 
@@ -303,10 +326,12 @@ As in WWE Cards: *Card sets* on the game's first screen, or *Make a set of your 
 
 ### Where the figures come from
 
-- **IPL:** added up ball by ball from all 1,243 matches from 2008 to 31 May 2026, from [Cricsheet](https://cricsheet.org) (Open Data Commons Attribution License, named in the app).
+- **IPL:** added up ball by ball from all 1,243 matches from 2008 to 31 May 2026, from [Cricsheet](https://cricsheet.org) (Open Data Commons Attribution License, named in the app). One match is added to nine players: on 25 April 2012 Chennai and Bangalore had the toss, but not a ball was bowled, and officially that counts.
 - **ODI:** the career figures in Wikipedia's player boxes, checked against Cricsheet's records since 2002, and the bowling also against Wikipedia's lists of each country's players. That is where balls per wicket and five-wicket hauls come from. Six players had a wrong economy rate or average in their box; they are corrected. The strike rate isn't in those boxes; it is only there for the 13 players whose whole career Cricsheet has.
 - Averages are cut off after two decimals, not rounded, as cricket does.
 - Bowling average, economy rate and balls per wicket follow from each other. A test works that out for every card, so a slip in one of them shows at once.
+
+**Checked again on 29 December 2026:** all IPL cards agree with the ball-by-ball data in every figure. Four ODI cards were behind, because Wikipedia had only updated some lines after the last series: KL Rahul, Shreyas Iyer, Ishan Kishan and Ravindra Jadeja. Their figures are worked out from their last complete state and the matches since then. Cricbuzz couldn't be used: it doesn't allow programs to read its pages.
 
 Nothing is estimated. To bring newer figures, change the player's line in `server/src/games/cricket/players.js`, or let an admin do it in the app.
 
@@ -384,7 +409,7 @@ Both work as soon as the server has the settings for them; the app doesn't have 
 
 ### Switch on the emails (Firebase)
 
-**Steps 1, 2 and 4 were done on 28 December 2026** in the project *Retro Game* (`retro-game-519109`), without Analytics. Step 3 was refused: Firebase doesn't let this project change its links or texts (`EMAIL_TEMPLATE_UPDATE_NOT_ALLOWED`). So the links open Firebase's own page, and the server is made for both ways. If Firebase allows it one day, do step 3: nothing else has to change.
+**Steps 1, 2 and 4 were done on 28 December 2026** in the project *Retro Game* (`retro-game-519109`), without Analytics. Step 3 was refused: Firebase doesn't let this project change its links or texts (`EMAIL_TEMPLATE_UPDATE_NOT_ALLOWED`). So the links open Firebase's own page, and the server is made for both ways. Behind the *Continue* button of Firebase's page, our `/auth/done` (or `/auth/confirmed`) opens the app again; for that, our address has to stay on Firebase's list of authorized domains. If Firebase allows it one day, do step 3: nothing else has to change.
 
 *Forgot password?* and the confirmation of an email address are sent by **Firebase Authentication**, on its free plan: [150 password emails and 1,000 confirmations a day](https://firebase.google.com/docs/auth/limits). No card is asked for.
 
@@ -414,6 +439,10 @@ npx firebase-tools emulators:start --only auth --project demo-retro
 ```
 
 Then start the server in another terminal with `FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 npm start`.
+
+### Sign in with Apple
+
+It is on iPhones and iPads only, because Apple asks for it in every app that has Google's button. It needs no setting to work. To take the app off Apple's list when somebody deletes their account, it needs a key from Apple: [mobile/STORES.md](mobile/STORES.md), *What only you can do*, step 4.
 
 ### Switch on Google
 
@@ -492,7 +521,7 @@ On GitHub, signed in as the owner, choose **Add file → Upload files** and drag
 
 Phones with the older app keep working with the new server. Their *History* pages are empty from then on, because matches aren't kept any more.
 
-**4. Send the app to people.** The newest APK is `retro-game-2.4.0.apk`. How to build and how to install it is in [mobile/ANDROID_RELEASE.md](mobile/ANDROID_RELEASE.md).
+**4. Send the app to people.** The newest APK is `retro-game-2.5.0.apk`. How to build and how to install it is in [mobile/ANDROID_RELEASE.md](mobile/ANDROID_RELEASE.md).
 
 **Hosting it somewhere else.** The server is one Node process (website, API and live connections), so any Node host with WebSocket support works.
 
@@ -520,8 +549,11 @@ Phones with the older app keep working with the new server. Their *History* page
 | `VOICE_GB` | Gigabytes a month that voices may use over this server. On Render 3 unless it is set, elsewhere no limit. When they are used up, voices only go directly from phone to phone, and the games go on. |
 | `FCM_SERVICE_ACCOUNT` | Switches on notifications to phones whose app is closed: the key file of a Firebase service account, as one line. |
 | `PLAY_STORE_URL`, `APP_STORE_URL`, `APK_URL` | Where an invitation link leads somebody who doesn't have the app. |
+| `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` | For the App Store: whoever deletes their account also leaves Apple's list of apps. The key is a secret. |
 | `APPLE_TEAM_ID`, `ANDROID_CERTS` | Which apps may open the links by themselves: your Apple team, and further Android signing certificates such as Google Play's (the one of our own key is built in). |
 | `GOOGLE_CLIENT_ID` | Switches on *Continue with Google*: the ID of the **Web application** client. Several with commas between them. |
+| `APP_LEAST`, `APP_NEWEST` | The oldest app that may still play online, and the newest there is, such as `2.4.0`. Older apps are asked to update, or told about the new one (`server/src/platform/versions.js`). |
+| `MAINTENANCE` | `1` closes the server for repairs: the app says "Back soon", and every match waits in the database for up to 24 hours. |
 | `FIREBASE_API_KEY` | Switches on the emails for a forgotten password and for confirming an address: the **Web API Key** of the Firebase project. |
 
 **5 GB a month.** Render's free plan includes [5 GB of data](https://render.com/docs/outbound-bandwidth) a month and, without a card, stops *all* free services of the account beyond that. Live messages are packed and voices have an allowance of their own (`VOICE_GB`), so that this doesn't happen. The amount used is on Render under *Billing*. Once an hour the server writes a line into its log: phones, rooms, voices, memory, and how long somebody had to wait at worst.
@@ -540,6 +572,7 @@ npm install
 npx expo start          # Expo Go or a development build; press w for the browser
 npm run apk             # release APK → android/app/build/outputs/apk/release/
 npm run aab             # the same for Google Play → android/app/build/outputs/bundle/release/
+npm run aab:store       # for Google Play without WWE and Cricket Cards (mobile/STORES.md)
 ```
 
 **iPhone.** An iPhone can't install an APK, and this Mac can't build an iPhone app: that takes Xcode, or Expo's build service, and an Apple Developer account. Everything for it is prepared (`eas.json`, `app.config.js`). [mobile/STORES.md](mobile/STORES.md) has the way into both stores.
@@ -552,12 +585,15 @@ npm run aab             # the same for Google Play → android/app/build/outputs
 |---|---|
 | `expo-audio` | Plays the sounds and the music. From Expo. |
 | `react-native-nitro-google-signin`, with `react-native-nitro-modules` | Google's own sign-in window: Credential Manager on Android, Google Sign-In on iPhone. Loaded only when somebody taps the button. |
+| `expo-apple-authentication` | Apple's own sign-in window and button, on iPhones and iPads only. Expo's package, MIT licence. |
 | `@expo-google-fonts/outfit`, `nunito-sans` | The lettering of the whole app: Outfit for titles, buttons and numbers, Nunito Sans for everything that is read. Fonts only, Open Font licence. |
 | `@expo-google-fonts/catamaran`, `poppins` | The letters that go with them in Tamil and Hindi. The same licence. |
 | `mobile/modules/voice-relay` | Not a package but a small piece of our own, for Android and iPhone: the way for voices over the game server. |
 | `ws` (on the server) | The connection those voices use. It was there already, as a part of Socket.IO. |
 
 The 14 fonts the games had of their own are gone: `mobile/src/lib/type.js` is the lettering for all of them now, and `mobile/src/lib/design.js` the spacing, sizes and corners.
+
+**No new packages in the app for 2.5.0.** On the server: `@node-rs/argon2` ([why](docs/TECHNICAL_DECISIONS.md#5-packages-added-for-the-server)).
 
 **Packages added for 2.4.0**, both from Expo:
 
@@ -578,7 +614,7 @@ The 14 fonts the games had of their own are gone: `mobile/src/lib/type.js` is th
 
 - **The server decides everything.** It holds the only copy of the cards and sheets, checks every move (whose turn, which phase, a legal choice, the same move sent twice), and works out the results. Each player is sent their own view, without anybody's hidden cards or numbers.
 - **One change at a time.** Every action in a room runs through a single queue, so two taps at once, or a tap and the clock, can't race.
-- **Accounts.** Passwords are stored only as bcrypt hashes on the server, never on the phone. The sign-in token lives in the phone's secure keystore. Signing out wipes it, together with the phone's copy of that account's data.
+- **Accounts.** Passwords are stored only as Argon2id hashes on the server, never on the phone. A phone has a token for 15 minutes in its memory, and one for getting the next in its secure keystore, which is good once. *Settings → Signed-in phones* shows every phone and signs it out. [More](docs/AUTHENTICATION_AND_SECURITY.md)
 - **A forgotten password.** The link in the email is made by Firebase and works once. The new password signs out every other phone.
 - **Google.** The app never sees a Google password. Google's answer is checked on the server: its signature against Google's own keys, that it was made for this app, that it is fresh, that it answers a question this server asked, and that Google has verified the email. Each answer works once.
 - **Pass & Play and the computers** use the same rules on the phone, as copies of the server's files. A test fails if the two ever differ. A computer gets the view of its own seat and nothing else.
@@ -589,14 +625,16 @@ The 14 fonts the games had of their own are gone: `mobile/src/lib/type.js` is th
 
 ```
 server/                   Node, Express, Socket.IO
-  src/app.js, auth.js     web requests, live connections, accounts (bcrypt, JWT, login rate limit)
-  src/google.js           checks Google's sign-in
+  src/app.js, auth.js     web requests, live connections, accounts (Argon2id, JWT, login rate limit)
+  src/sessions.js         the phones that are signed in, and their tokens
+  src/google.js, apple.js check the sign-in with Google and Apple (platform/idToken.js does it for both)
   src/firebase.js         has Firebase send the emails, and asks it whether a link is good
   src/db.js               PostgreSQL or embedded PGlite, with the same SQL for both
   src/voice.js            introduces two phones to each other for voice
   src/voiceRelay.js       carries their voices when they can't reach each other directly
   src/ice.js              the ways two phones can find each other for voice (STUN, TURN)
   src/social/             friends, who is online, invitations, links, notifications, blocks and reports, for every game
+  src/chat/               messages between friends (24 hours), and what is said at a table
   src/platform/           what every game's rooms share: codes, joining, who is gone (absence.js), timers, saving, what everybody
                           has done altogether (gameStore.js); the privacy text, and the web pages (pages.js): a new password, privacy,
                           deleting an account
@@ -614,10 +652,11 @@ mobile/src/
   games/*/computer/       how the computers play that game (its AI adapter), and the table of such a match
   platform/               Retro Game itself: logo, opening (Splash.js), curtain, four-dot button, sign-out, server status;
                           and what is the same in every game: GameHome.js, FriendsPage.js, GameLogo.js
-  platform/auth/          Google, email and password (GoogleAuthService, UserAuthService, SessionManager)
+  platform/auth/          Google, Apple, email and password (GoogleAuthService, AppleAuthService, UserAuthService, SessionManager)
   platform/missing/       who is gone, how long the match waits, and what the others are told
   platform/computer/      the computer players for all games: who they are, whose turn, how long they think, levels, saving
   platform/language/      LanguageManager, TranslationProvider, LanguagePreferenceService and the dictionary
+  platform/chat/          messages and table talk
   platform/social/        friends in every game: lists, the banner, waiting rooms, pictures, links, notifications
   platform/settings/, sound/, voice/   preferences and their copy in the account; sounds and music; the voice line
   kit/                    buttons, sheets, inputs and the mic, coloured by each game's theme
@@ -625,6 +664,10 @@ mobile/src/
   db/                     the database on the phone
 client/                   the older Raja Rani website
 ```
+
+### What every game has to be able to do
+
+`server/src/platform/contract.js` lists it: start a match, say whose turn it is, list and check moves, carry one out, go on, end, say who has won, and show each player their own view. Every game has a file `play.js` that does this in its own way; the number of players, the rules and the moves may be completely different. The server refuses to start with a game that is missing something, and `server/test/contract.test.js` plays whole matches of every registered game through nothing but this list.
 
 ### Adding a game
 
@@ -645,7 +688,7 @@ The full recipe, with everything a new game must keep and what it must have of i
 npm test
 ```
 
-859 tests: friends and invitations in every game, the rules of all five games (thousands of random matches: no card ever lost or doubled, every Bingo sheet right after every call, one penalty card for every round), real games over live connections, privacy of cards and sheets, turn order and double taps, timeouts, ties, reconnecting, restoring rooms after a restart, deleted accounts and database failures, the fixed 200 cards, the places on the table for every screen and number of players, Pass & Play with the phone's real database code, whole matches against one to nine computers on every level, Google sign-in and the links for a new password (with stand-ins for Google and Firebase), the matches of earlier versions added up exactly once, players who disappear in every possible way, the cricketers and their figures, card sets of your own, the contrast of all card colours, whole matches of all five games under the eyes of a referee, deleting an account, the voice line with its iPhone part, and the three languages. Set `TEST_DATABASE_URL` to run the multiplayer tests against an external PostgreSQL server, and `FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099` to run `server/test/sign-in.test.js` against Firebase's own test tool.
+923 tests: messages, signed-in phones and copied tokens, friends and invitations in every game, the rules of all five games (thousands of random matches: no card ever lost or doubled, every Bingo sheet right after every call, one penalty card for every round), real games over live connections, privacy of cards and sheets, turn order and double taps, timeouts, ties, reconnecting, restoring rooms after a restart, a server that is killed in the middle of five matches, old apps and repairs, deleted accounts and database failures, the fixed 200 cards, the places on the table for every screen and number of players, Pass & Play with the phone's real database code, whole matches against one to nine computers on every level, Google sign-in and the links for a new password (with stand-ins for Google and Firebase), the matches of earlier versions added up exactly once, players who disappear in every possible way, the cricketers and their figures, card sets of your own, the contrast of all card colours, whole matches of all five games under the eyes of a referee, deleting an account, the voice line with its iPhone part, and the three languages. Set `TEST_DATABASE_URL` to run the multiplayer tests against an external PostgreSQL server, and `FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099` to run `server/test/sign-in.test.js` against Firebase's own test tool.
 
 **A referee for every game.** All five games are also played under the eyes of a referee that shares no code with the game. It knows the rules as they are written for the players, works out every move by itself and compares it with what every phone was told. The results of the last full test are in [docs/testing](docs/testing), one report for each game:
 

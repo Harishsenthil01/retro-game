@@ -1,0 +1,3691 @@
+{
+  "info": {
+    "name": "Retro Game",
+    "description": "Made by server/scripts/api-docs.mjs from the server itself. Sign in first: the token is then used everywhere. Use a server of your own (npm run dev), not the one people play on.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "server",
+      "value": "http://localhost:4000"
+    },
+    {
+      "key": "token",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "General",
+      "item": [
+        {
+          "name": "POST /api/crash",
+          "request": {
+            "method": "POST",
+            "description": "A problem in the app, without a name",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/crash",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "crash"
+              ],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"app\": \"2.4.0\",\n  \"system\": \"android 36\",\n  \"screen\": \"/hub\",\n  \"message\": \"Example\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /api/handover",
+          "request": {
+            "method": "POST",
+            "description": "Only between two servers of ours, during an update",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/handover",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "handover"
+              ],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET /api/health",
+          "request": {
+            "method": "GET",
+            "description": "Is the server alive?",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "url": {
+              "raw": "{{server}}/api/health",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "health"
+              ],
+              "variable": []
+            }
+          }
+        },
+        {
+          "name": "GET /api/health/ready",
+          "request": {
+            "method": "GET",
+            "description": "Is the database there as well? For looking after an update, not for constant checks",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "url": {
+              "raw": "{{server}}/api/health/ready",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "health",
+                "ready"
+              ],
+              "variable": []
+            }
+          }
+        },
+        {
+          "name": "GET /api/lobby/:code",
+          "request": {
+            "method": "GET",
+            "description": "Which game does this room code belong to?",
+            "header": [],
+            "url": {
+              "raw": "{{server}}/api/lobby/:code",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "lobby",
+                ":code"
+              ],
+              "variable": [
+                {
+                  "key": "code",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET /api/meta",
+          "request": {
+            "method": "GET",
+            "description": "What an app needs to start: games, rules, limits, ways to sign in, versions",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "url": {
+              "raw": "{{server}}/api/meta",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "meta"
+              ],
+              "variable": []
+            }
+          }
+        },
+        {
+          "name": "GET /api/rooms/:code",
+          "request": {
+            "method": "GET",
+            "description": "A room of Raja Rani, before coming in",
+            "header": [],
+            "url": {
+              "raw": "{{server}}/api/rooms/:code",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "rooms",
+                ":code"
+              ],
+              "variable": [
+                {
+                  "key": "code",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET /api/rooms/:code/players",
+          "request": {
+            "method": "GET",
+            "description": "Who sits there, with their numbers",
+            "header": [],
+            "url": {
+              "raw": "{{server}}/api/rooms/:code/players",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "rooms",
+                ":code",
+                "players"
+              ],
+              "variable": [
+                {
+                  "key": "code",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET /api/stats",
+          "request": {
+            "method": "GET",
+            "description": "My numbers in every game",
+            "header": [],
+            "url": {
+              "raw": "{{server}}/api/stats",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "stats"
+              ],
+              "variable": []
+            }
+          }
+        },
+        {
+          "name": "GET /api/voice/ways",
+          "request": {
+            "method": "GET",
+            "description": "How my voice finds its way (STUN, TURN)",
+            "header": [],
+            "url": {
+              "raw": "{{server}}/api/voice/ways",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "voice",
+                "ways"
+              ],
+              "variable": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Signing in",
+      "item": [
+        {
+          "name": "POST /api/auth/apple",
+          "request": {
+            "method": "POST",
+            "description": "Sign in with Apple’s answer. The name only comes along the first time",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/auth/apple",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "apple"
+              ],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idToken\": \"\",\n  \"fullName\": \"Maya Iyer\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /api/auth/apple/start",
+          "request": {
+            "method": "POST",
+            "description": "A question that Apple’s answer has to contain",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/auth/apple/start",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "apple",
+                "start"
+              ],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /api/auth/forgot",
+          "request": {
+            "method": "POST",
+            "description": "An email with a link for a new password",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/auth/forgot",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "forgot"
+              ],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"test@example.com\",\n  \"language\": \"en\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /api/auth/google",
+          "request": {
+            "method": "POST",
+            "description": "Sign in with Google’s answer",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/auth/google",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "google"
+              ],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idToken\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /api/auth/google/start",
+          "request": {
+            "method": "POST",
+            "description": "A question that Google’s answer has to contain",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/auth/google/start",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "google",
+                "start"
+              ],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /api/auth/link",
+          "request": {
+            "method": "POST",
+            "description": "What is this link from an email for?",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/auth/link",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "link"
+              ],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /api/auth/link/use",
+          "request": {
+            "method": "POST",
+            "description": "Use it: a new password, or an email that is confirmed",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/auth/link/use",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "link",
+                "use"
+              ],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"\",\n  \"username\": \"test_player\",\n  \"password\": \"secret13\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /api/auth/login",
+          "request": {
+            "method": "POST",
+            "description": "Sign in with a name or an email",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/auth/login",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"test_player\",\n  \"password\": \"secret12\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('signed in', () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));",
+                  "pm.collectionVariables.set('token', pm.response.json().token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /api/auth/logout",
+          "request": {
+            "method": "POST",
+            "description": "Sign out this phone",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/auth/logout",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "logout"
+              ],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /api/auth/refresh",
+          "request": {
+            "method": "POST",
+            "description": "The next access token, and the next refresh token; the old one is used up",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/auth/refresh",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "refresh"
+              ],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /api/auth/register",
+          "request": {
+            "method": "POST",
+            "description": "A new account",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/auth/register",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"test_player\",\n  \"password\": \"secret12\",\n  \"email\": \"test@example.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('signed in', () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));",
+                  "pm.collectionVariables.set('token', pm.response.json().token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /api/auth/session",
+          "request": {
+            "method": "POST",
+            "description": "For an app that was just updated: its long token becomes a session",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/auth/session",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "session"
+              ],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"device\": \"Pixel 9\",\n  \"app\": \"2.5.0\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "My account",
+      "item": [
+        {
+          "name": "GET /api/me",
+          "request": {
+            "method": "GET",
+            "description": "My account, my settings and the rooms I am in",
+            "header": [],
+            "url": {
+              "raw": "{{server}}/api/me",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "me"
+              ],
+              "variable": []
+            }
+          }
+        },
+        {
+          "name": "PUT /api/me",
+          "request": {
+            "method": "PUT",
+            "description": "A new name",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/me",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "me"
+              ],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"new_name\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "DELETE /api/me/apple",
+          "request": {
+            "method": "DELETE",
+            "description": "Disconnect the Apple Account",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/me/apple",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "apple"
+              ],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /api/me/apple",
+          "request": {
+            "method": "POST",
+            "description": "Connect an Apple Account",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/me/apple",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "apple"
+              ],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idToken\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "DELETE /api/me/config",
+          "request": {
+            "method": "DELETE",
+            "description": "Back to the usual rules",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/me/config",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "config"
+              ],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PUT /api/me/config",
+          "request": {
+            "method": "PUT",
+            "description": "My rules for Raja Rani",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/me/config",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "config"
+              ],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /api/me/delete",
+          "request": {
+            "method": "POST",
+            "description": "Delete my account for good",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/me/delete",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "delete"
+              ],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"password\": \"secret12\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PUT /api/me/display-name",
+          "request": {
+            "method": "PUT",
+            "description": "What I want to be called, in any script",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/me/display-name",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "display-name"
+              ],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"displayName\": \"Ravi K\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /api/me/email",
+          "request": {
+            "method": "POST",
+            "description": "Another email",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/me/email",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "email"
+              ],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"test@example.com\",\n  \"language\": \"en\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "DELETE /api/me/google",
+          "request": {
+            "method": "DELETE",
+            "description": "Disconnect Google",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/me/google",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "google"
+              ],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /api/me/google",
+          "request": {
+            "method": "POST",
+            "description": "Connect Google",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/me/google",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "google"
+              ],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idToken\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PUT /api/me/password",
+          "request": {
+            "method": "PUT",
+            "description": "A new password; every other phone is signed out",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/me/password",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "password"
+              ],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"current\": \"secret12\",\n  \"password\": \"secret13\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PUT /api/me/preferences",
+          "request": {
+            "method": "PUT",
+            "description": "Language, sounds and so on",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/me/preferences",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "preferences"
+              ],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"language\": \"ta\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET /api/me/sessions",
+          "request": {
+            "method": "GET",
+            "description": "The phones I am signed in on",
+            "header": [],
+            "url": {
+              "raw": "{{server}}/api/me/sessions",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "sessions"
+              ],
+              "variable": []
+            }
+          }
+        },
+        {
+          "name": "POST /api/me/sessions/end",
+          "request": {
+            "method": "POST",
+            "description": "Sign one of them out ({ id }), or all others ({ others: true })",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/me/sessions/end",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "sessions",
+                "end"
+              ],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"others\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Friends and invitations",
+      "item": [
+        {
+          "name": "GET /api/social/",
+          "request": {
+            "method": "GET",
+            "description": "My friends, requests, invitations and news",
+            "header": [],
+            "url": {
+              "raw": "{{server}}/api/social/",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "social",
+                ""
+              ],
+              "variable": []
+            }
+          }
+        },
+        {
+          "name": "POST /api/social/answer/:id",
+          "request": {
+            "method": "POST",
+            "description": "Answer a request",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/social/answer/:id",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "social",
+                "answer",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"yes\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /api/social/ask/:id",
+          "request": {
+            "method": "POST",
+            "description": "Ask to be friends",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/social/ask/:id",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "social",
+                "ask",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PUT /api/social/avatar",
+          "request": {
+            "method": "PUT",
+            "description": "My picture",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/social/avatar",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "social",
+                "avatar"
+              ],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"avatar\": \"adult-f1\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PUT /api/social/block/:id",
+          "request": {
+            "method": "PUT",
+            "description": "Block somebody, or not any more",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/social/block/:id",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "social",
+                "block",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"on\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /api/social/came",
+          "request": {
+            "method": "POST",
+            "description": "I came through a friend’s recommendation",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/social/came",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "social",
+                "came"
+              ],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "DELETE /api/social/device",
+          "request": {
+            "method": "DELETE",
+            "description": "And not any more",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/social/device",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "social",
+                "device"
+              ],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PUT /api/social/device",
+          "request": {
+            "method": "PUT",
+            "description": "This phone takes notifications",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/social/device",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "social",
+                "device"
+              ],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"\",\n  \"platform\": \"android\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PUT /api/social/favourite/:id",
+          "request": {
+            "method": "PUT",
+            "description": "A star for a friend",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/social/favourite/:id",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "social",
+                "favourite",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"on\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET /api/social/find",
+          "request": {
+            "method": "GET",
+            "description": "Find a player: ?q=name or number",
+            "header": [],
+            "url": {
+              "raw": "{{server}}/api/social/find",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "social",
+                "find"
+              ],
+              "variable": []
+            }
+          }
+        },
+        {
+          "name": "DELETE /api/social/friend/:id",
+          "request": {
+            "method": "DELETE",
+            "description": "End a friendship",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/social/friend/:id",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "social",
+                "friend",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "DELETE /api/social/invite/:id",
+          "request": {
+            "method": "DELETE",
+            "description": "Take an invitation back",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/social/invite/:id",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "social",
+                "invite",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /api/social/invite/:id",
+          "request": {
+            "method": "POST",
+            "description": "Answer an invitation",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/social/invite/:id",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "social",
+                "invite",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"yes\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET /api/social/link",
+          "request": {
+            "method": "GET",
+            "description": "My link that recommends the app",
+            "header": [],
+            "url": {
+              "raw": "{{server}}/api/social/link",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "social",
+                "link"
+              ],
+              "variable": []
+            }
+          }
+        },
+        {
+          "name": "POST /api/social/link",
+          "request": {
+            "method": "POST",
+            "description": "A link into the room I am in",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/social/link",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "social",
+                "link"
+              ],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"game\": \"ace\",\n  \"code\": \"ABC123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET /api/social/link/:token",
+          "request": {
+            "method": "GET",
+            "description": "What does this link lead to?",
+            "header": [],
+            "url": {
+              "raw": "{{server}}/api/social/link/:token",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "social",
+                "link",
+                ":token"
+              ],
+              "variable": [
+                {
+                  "key": "token",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "POST /api/social/link/:token",
+          "request": {
+            "method": "POST",
+            "description": "Follow it into the room",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/social/link/:token",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "social",
+                "link",
+                ":token"
+              ],
+              "variable": [
+                {
+                  "key": "token",
+                  "value": ""
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /api/social/play",
+          "request": {
+            "method": "POST",
+            "description": "Make a room and invite friends, by their account numbers",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/social/play",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "social",
+                "play"
+              ],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"to\": [\n    1\n  ],\n  \"game\": \"ace\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET /api/social/player/:id",
+          "request": {
+            "method": "GET",
+            "description": "Somebody’s profile",
+            "header": [],
+            "url": {
+              "raw": "{{server}}/api/social/player/:id",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "social",
+                "player",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "PUT /api/social/privacy",
+          "request": {
+            "method": "PUT",
+            "description": "Who may ask, invite and see me",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/social/privacy",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "social",
+                "privacy"
+              ],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"asks\": \"played\",\n  \"invites\": \"friends\",\n  \"online\": true,\n  \"seen\": true,\n  \"ranked\": true,\n  \"writes\": \"friends\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /api/social/read",
+          "request": {
+            "method": "POST",
+            "description": "All news read",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/social/read",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "social",
+                "read"
+              ],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /api/social/report/:id",
+          "request": {
+            "method": "POST",
+            "description": "Report somebody",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/social/report/:id",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "social",
+                "report",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"name\",\n  \"text\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET /api/social/reports",
+          "request": {
+            "method": "GET",
+            "description": "Reports, for the people in ADMIN_USERS",
+            "header": [],
+            "url": {
+              "raw": "{{server}}/api/social/reports",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "social",
+                "reports"
+              ],
+              "variable": []
+            }
+          }
+        },
+        {
+          "name": "PUT /api/social/suspend/:id",
+          "request": {
+            "method": "PUT",
+            "description": "Shut an account out or let it in again, for the people in ADMIN_USERS",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/social/suspend/:id",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "social",
+                "suspend",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"on\": true,\n  \"why\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Messages",
+      "item": [
+        {
+          "name": "GET /api/chat/",
+          "request": {
+            "method": "GET",
+            "description": "My conversations: the last message, and how many I haven’t read",
+            "header": [],
+            "url": {
+              "raw": "{{server}}/api/chat/",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "chat",
+                ""
+              ],
+              "variable": []
+            }
+          }
+        },
+        {
+          "name": "GET /api/chat/:id",
+          "request": {
+            "method": "GET",
+            "description": "What a friend and I have written, 30 at a time: ?before=the oldest one I have",
+            "header": [],
+            "url": {
+              "raw": "{{server}}/api/chat/:id",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "chat",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "POST /api/chat/report",
+          "request": {
+            "method": "POST",
+            "description": "Report something somebody wrote to me ({ message }) or at my table ({ game, code, no })",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/chat/report",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "chat",
+                "report"
+              ],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Ratings and rankings",
+      "item": [
+        {
+          "name": "GET /api/rank/",
+          "request": {
+            "method": "GET",
+            "description": "My XP, level, achievements, and rating and numbers in every game",
+            "header": [],
+            "url": {
+              "raw": "{{server}}/api/rank/",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "rank",
+                ""
+              ],
+              "variable": []
+            }
+          }
+        },
+        {
+          "name": "GET /api/rank/:game",
+          "request": {
+            "method": "GET",
+            "description": "The ranking list of one game: ?of=friends or all",
+            "header": [],
+            "url": {
+              "raw": "{{server}}/api/rank/:game",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "rank",
+                ":game"
+              ],
+              "variable": [
+                {
+                  "key": "game",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET /api/rank/:game/last",
+          "request": {
+            "method": "GET",
+            "description": "What my newest match did to my rating",
+            "header": [],
+            "url": {
+              "raw": "{{server}}/api/rank/:game/last",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "rank",
+                ":game",
+                "last"
+              ],
+              "variable": [
+                {
+                  "key": "game",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET /api/rank/:game/results",
+          "request": {
+            "method": "GET",
+            "description": "My last 20 matches in a game",
+            "header": [],
+            "url": {
+              "raw": "{{server}}/api/rank/:game/results",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "rank",
+                ":game",
+                "results"
+              ],
+              "variable": [
+                {
+                  "key": "game",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "WWE Cards",
+      "item": [
+        {
+          "name": "DELETE /api/wwe/cards/:id",
+          "request": {
+            "method": "DELETE",
+            "description": "Change or delete a card of mine",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/wwe/cards/:id",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "wwe",
+                "cards",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PUT /api/wwe/cards/:id",
+          "request": {
+            "method": "PUT",
+            "description": "Change or delete a card of mine",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/wwe/cards/:id",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "wwe",
+                "cards",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "DELETE /api/wwe/cards/:id/photo",
+          "request": {
+            "method": "DELETE",
+            "description": "The photo of a card of mine (send the picture itself)",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/wwe/cards/:id/photo",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "wwe",
+                "cards",
+                ":id",
+                "photo"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PUT /api/wwe/cards/:id/photo",
+          "request": {
+            "method": "PUT",
+            "description": "The photo of a card of mine (send the picture itself)",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/wwe/cards/:id/photo",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "wwe",
+                "cards",
+                ":id",
+                "photo"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET /api/wwe/photos/:id",
+          "request": {
+            "method": "GET",
+            "description": "An uploaded photo",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "url": {
+              "raw": "{{server}}/api/wwe/photos/:id",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "wwe",
+                "photos",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET /api/wwe/rooms/:code",
+          "request": {
+            "method": "GET",
+            "description": "A room, before coming in",
+            "header": [],
+            "url": {
+              "raw": "{{server}}/api/wwe/rooms/:code",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "wwe",
+                "rooms",
+                ":code"
+              ],
+              "variable": [
+                {
+                  "key": "code",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET /api/wwe/sets",
+          "request": {
+            "method": "GET",
+            "description": "Card sets: all, one, a new one, change, delete",
+            "header": [],
+            "url": {
+              "raw": "{{server}}/api/wwe/sets",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "wwe",
+                "sets"
+              ],
+              "variable": []
+            }
+          }
+        },
+        {
+          "name": "POST /api/wwe/sets",
+          "request": {
+            "method": "POST",
+            "description": "A card set of my own",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/wwe/sets",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "wwe",
+                "sets"
+              ],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"My set\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "DELETE /api/wwe/sets/:id",
+          "request": {
+            "method": "DELETE",
+            "description": "Card sets: all, one, a new one, change, delete",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/wwe/sets/:id",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "wwe",
+                "sets",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET /api/wwe/sets/:id",
+          "request": {
+            "method": "GET",
+            "description": "Card sets: all, one, a new one, change, delete",
+            "header": [],
+            "url": {
+              "raw": "{{server}}/api/wwe/sets/:id",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "wwe",
+                "sets",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "PUT /api/wwe/sets/:id",
+          "request": {
+            "method": "PUT",
+            "description": "Card sets: all, one, a new one, change, delete",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/wwe/sets/:id",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "wwe",
+                "sets",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /api/wwe/sets/:id/cards",
+          "request": {
+            "method": "POST",
+            "description": "A new card for my set",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/wwe/sets/:id/cards",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "wwe",
+                "sets",
+                ":id",
+                "cards"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PUT /api/wwe/sets/:id/stats/:key",
+          "request": {
+            "method": "PUT",
+            "description": "One stat of all cards of my set",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/wwe/sets/:id/stats/:key",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "wwe",
+                "sets",
+                ":id",
+                "stats",
+                ":key"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                },
+                {
+                  "key": "key",
+                  "value": ""
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cricket Cards",
+      "item": [
+        {
+          "name": "DELETE /api/cricket/cards/:id",
+          "request": {
+            "method": "DELETE",
+            "description": "Change or delete a card of mine",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/cricket/cards/:id",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "cricket",
+                "cards",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PUT /api/cricket/cards/:id",
+          "request": {
+            "method": "PUT",
+            "description": "Change or delete a card of mine",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/cricket/cards/:id",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "cricket",
+                "cards",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "DELETE /api/cricket/cards/:id/photo",
+          "request": {
+            "method": "DELETE",
+            "description": "The photo of a card of mine (send the picture itself)",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/cricket/cards/:id/photo",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "cricket",
+                "cards",
+                ":id",
+                "photo"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PUT /api/cricket/cards/:id/photo",
+          "request": {
+            "method": "PUT",
+            "description": "The photo of a card of mine (send the picture itself)",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/cricket/cards/:id/photo",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "cricket",
+                "cards",
+                ":id",
+                "photo"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET /api/cricket/formats",
+          "request": {
+            "method": "GET",
+            "description": "IPL and ODI, and my own sets",
+            "header": [],
+            "url": {
+              "raw": "{{server}}/api/cricket/formats",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "cricket",
+                "formats"
+              ],
+              "variable": []
+            }
+          }
+        },
+        {
+          "name": "GET /api/cricket/photos/:id",
+          "request": {
+            "method": "GET",
+            "description": "An uploaded photo",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "url": {
+              "raw": "{{server}}/api/cricket/photos/:id",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "cricket",
+                "photos",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET /api/cricket/players",
+          "request": {
+            "method": "GET",
+            "description": "The cricketers; only admins change them",
+            "header": [],
+            "url": {
+              "raw": "{{server}}/api/cricket/players",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "cricket",
+                "players"
+              ],
+              "variable": []
+            }
+          }
+        },
+        {
+          "name": "POST /api/cricket/players",
+          "request": {
+            "method": "POST",
+            "description": "The cricketers; only admins change them",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/cricket/players",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "cricket",
+                "players"
+              ],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "DELETE /api/cricket/players/:id",
+          "request": {
+            "method": "DELETE",
+            "description": "The cricketers; only admins change them",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/cricket/players/:id",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "cricket",
+                "players",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET /api/cricket/players/:id",
+          "request": {
+            "method": "GET",
+            "description": "The cricketers; only admins change them",
+            "header": [],
+            "url": {
+              "raw": "{{server}}/api/cricket/players/:id",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "cricket",
+                "players",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "PUT /api/cricket/players/:id",
+          "request": {
+            "method": "PUT",
+            "description": "The cricketers; only admins change them",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/cricket/players/:id",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "cricket",
+                "players",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "DELETE /api/cricket/players/:id/photo",
+          "request": {
+            "method": "DELETE",
+            "description": "The photo of a cricketer (admins; send the picture itself)",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/cricket/players/:id/photo",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "cricket",
+                "players",
+                ":id",
+                "photo"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PUT /api/cricket/players/:id/photo",
+          "request": {
+            "method": "PUT",
+            "description": "The photo of a cricketer (admins; send the picture itself)",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/cricket/players/:id/photo",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "cricket",
+                "players",
+                ":id",
+                "photo"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET /api/cricket/rooms/:code",
+          "request": {
+            "method": "GET",
+            "description": "A room, before coming in",
+            "header": [],
+            "url": {
+              "raw": "{{server}}/api/cricket/rooms/:code",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "cricket",
+                "rooms",
+                ":code"
+              ],
+              "variable": [
+                {
+                  "key": "code",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "POST /api/cricket/sets",
+          "request": {
+            "method": "POST",
+            "description": "A set of cricketers of my own",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/cricket/sets",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "cricket",
+                "sets"
+              ],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"My set\",\n  \"format\": \"ipl\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "DELETE /api/cricket/sets/:id",
+          "request": {
+            "method": "DELETE",
+            "description": "Card sets: all, one, a new one, change, delete",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/cricket/sets/:id",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "cricket",
+                "sets",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET /api/cricket/sets/:id",
+          "request": {
+            "method": "GET",
+            "description": "Card sets: all, one, a new one, change, delete",
+            "header": [],
+            "url": {
+              "raw": "{{server}}/api/cricket/sets/:id",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "cricket",
+                "sets",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "PUT /api/cricket/sets/:id",
+          "request": {
+            "method": "PUT",
+            "description": "Card sets: all, one, a new one, change, delete",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/cricket/sets/:id",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "cricket",
+                "sets",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /api/cricket/sets/:id/cards",
+          "request": {
+            "method": "POST",
+            "description": "A new card for my set",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{server}}/api/cricket/sets/:id/cards",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "cricket",
+                "sets",
+                ":id",
+                "cards"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Paper Bingo",
+      "item": [
+        {
+          "name": "GET /api/bingo/rooms/:code",
+          "request": {
+            "method": "GET",
+            "description": "A room, before coming in",
+            "header": [],
+            "url": {
+              "raw": "{{server}}/api/bingo/rooms/:code",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "bingo",
+                "rooms",
+                ":code"
+              ],
+              "variable": [
+                {
+                  "key": "code",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Ace in Cards",
+      "item": [
+        {
+          "name": "GET /api/ace/rooms/:code",
+          "request": {
+            "method": "GET",
+            "description": "A room, before coming in",
+            "header": [],
+            "url": {
+              "raw": "{{server}}/api/ace/rooms/:code",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "api",
+                "ace",
+                "rooms",
+                ":code"
+              ],
+              "variable": [
+                {
+                  "key": "code",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Web pages",
+      "item": [
+        {
+          "name": "GET /.well-known/apple-app-site-association",
+          "request": {
+            "method": "GET",
+            "description": "Links belong to the iPhone app",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "url": {
+              "raw": "{{server}}/.well-known/apple-app-site-association",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                ".well-known",
+                "apple-app-site-association"
+              ],
+              "variable": []
+            }
+          }
+        },
+        {
+          "name": "GET /.well-known/assetlinks.json",
+          "request": {
+            "method": "GET",
+            "description": "Links belong to the Android app",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "url": {
+              "raw": "{{server}}/.well-known/assetlinks.json",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                ".well-known",
+                "assetlinks.json"
+              ],
+              "variable": []
+            }
+          }
+        },
+        {
+          "name": "GET /auth/action",
+          "request": {
+            "method": "GET",
+            "description": "Behind a link from an email",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "url": {
+              "raw": "{{server}}/auth/action",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "auth",
+                "action"
+              ],
+              "variable": []
+            }
+          }
+        },
+        {
+          "name": "GET /auth/confirmed",
+          "request": {
+            "method": "GET",
+            "description": "After confirming an email there",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "url": {
+              "raw": "{{server}}/auth/confirmed",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "auth",
+                "confirmed"
+              ],
+              "variable": []
+            }
+          }
+        },
+        {
+          "name": "GET /auth/done",
+          "request": {
+            "method": "GET",
+            "description": "After a new password on Firebase’s page",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "url": {
+              "raw": "{{server}}/auth/done",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "auth",
+                "done"
+              ],
+              "variable": []
+            }
+          }
+        },
+        {
+          "name": "GET /delete-account",
+          "request": {
+            "method": "GET",
+            "description": "Delete an account without the app",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "url": {
+              "raw": "{{server}}/delete-account",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "delete-account"
+              ],
+              "variable": []
+            }
+          }
+        },
+        {
+          "name": "GET /get/:token",
+          "request": {
+            "method": "GET",
+            "description": "A recommendation of the app",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "url": {
+              "raw": "{{server}}/get/:token",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "get",
+                ":token"
+              ],
+              "variable": [
+                {
+                  "key": "token",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET /i/:token",
+          "request": {
+            "method": "GET",
+            "description": "An invitation into a room",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "url": {
+              "raw": "{{server}}/i/:token",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "i",
+                ":token"
+              ],
+              "variable": [
+                {
+                  "key": "token",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET /privacy",
+          "request": {
+            "method": "GET",
+            "description": "What the app keeps",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "url": {
+              "raw": "{{server}}/privacy",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "privacy"
+              ],
+              "variable": []
+            }
+          }
+        },
+        {
+          "name": "GET /terms",
+          "request": {
+            "method": "GET",
+            "description": "The rules for everybody who plays",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "url": {
+              "raw": "{{server}}/terms",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "terms"
+              ],
+              "variable": []
+            }
+          }
+        },
+        {
+          "name": "GET /wordmark.png",
+          "request": {
+            "method": "GET",
+            "description": "The logo",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "url": {
+              "raw": "{{server}}/wordmark.png",
+              "host": [
+                "{{server}}"
+              ],
+              "path": [
+                "wordmark.png"
+              ],
+              "variable": []
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

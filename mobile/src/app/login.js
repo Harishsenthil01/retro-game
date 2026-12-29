@@ -13,6 +13,8 @@ import { Btn, Field, Link, Notice, Page, Panel, Row, T, useKit } from '../kit';
 import { RetroScreen } from '../platform/Screen';
 import { Logo } from '../platform/Brand';
 import { ServerDown } from '../platform/ServerStatus';
+import AppleButton from '../platform/auth/AppleButton';
+import { appleHere } from '../platform/auth/AppleAuthService';
 import GoogleButton from '../platform/auth/GoogleButton';
 import { googleHere } from '../platform/auth/GoogleAuthService';
 import { ConnectSheet, ForgotSheet } from '../platform/auth/Sheets';
@@ -42,7 +44,7 @@ function Welcome() {
 
 function SignIn() {
   const k = useKit();
-  const { signIn, signUp, signInWithGoogle, meta, server, reach, checkServer } = useAuth();
+  const { signIn, signUp, signInWith, meta, server, reach, checkServer } = useAuth();
   const toast = useToast();
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -50,14 +52,21 @@ function SignIn() {
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [busy, setBusy] = useState(null); // 'form' or 'google'
-  const [error, setError] = useState({}); // { form, google }
+  const [busy, setBusy] = useState(null); // 'form', 'google' or 'apple'
+  const [error, setError] = useState({}); // { form, google, apple }
   const [forgot, setForgot] = useState(false);
-  const [found, setFound] = useState(null); // an account that has the same email as somebody's Google account
+  const [found, setFound] = useState(null); // an account that has the same email as somebody's Google or Apple Account
   const [editServer, setEditServer] = useState(false);
   const creating = mode === 'register';
   const [looked, setLooked] = useState(false); // the email was left once, so a mistake in it may be pointed out
-  const badEmail = creating && !EMAIL.test(email.trim());
+  const [tried, setTried] = useState(false); // "Create account" was tapped: now whatever is missing is pointed out as well
+  const mail = email.trim();
+  const badEmail = creating && !EMAIL.test(mail);
+  const missing = creating && {
+    username: tried && !username.trim() ? tr('account.username.needed') : undefined,
+    email: mail ? (looked || tried) && badEmail && tr('account.email.wrong') : tried && tr('account.email.needed'),
+    password: tried && password.length < 8 ? tr('account.password.needed') : undefined,
+  };
   // Coming back from the page of the link in the email, where the password was changed (server/src/platform/pages.js).
   const { reset, name } = useLocalSearchParams();
   const renewed = reset === '1';
@@ -75,22 +84,25 @@ function SignIn() {
       else if (result.verifySent) toast(tr('account.email.later', { email: result.user.email }), 'success');
     }, 250);
   };
-  const run = async (what, task) => {
+  const run = async (what, task) => { // what: 'form', 'google' or 'apple'
     setError({});
     setBusy(what);
     try {
       const result = await task();
       if (result) welcome(result);
     } catch (e) {
-      if (e.data?.connect) return setFound(e.data.connect);
+      if (e.data?.connect) return setFound({ ...e.data.connect, way: what });
       fail();
       if (e.status !== 0 || (await checkServer())) setError({ [what]: e.message }); // else the card above explains it
     } finally {
       setBusy(null);
     }
   };
-  const submit = () => badEmail ? setLooked(true) : run('form', () => (creating ? signUp({ username: username.trim(), password, email: email.trim() }) : signIn(username.trim(), password)));
-  const google = () => (meta && !meta.signIn?.google ? setError({ google: tr('server.user.googleOff') }) : run('google', signInWithGoogle));
+  const submit = () => {
+    if (creating && (!username.trim() || badEmail || password.length < 8)) return setTried(true);
+    return run('form', () => (creating ? signUp({ username: username.trim(), password, email: mail }) : signIn(username.trim(), password)));
+  };
+  const go = (way) => () => (meta && !meta.signIn?.[way] ? setError({ [way]: tr(`server.user.${way}Off`) }) : run(way, () => signInWith(way)));
 
   return (
     <Page contentStyle={{ paddingTop: Math.max(12, height * 0.06 - insets.top), gap: 14 }} maxWidth={480}>
@@ -101,9 +113,10 @@ function SignIn() {
 
       {(reach === 'down' || reach === 'searching' || reach === 'waking') && <ServerDown compact onEdit={() => setEditServer(true)} />}
 
-      {googleHere && <><View style={{ gap: 6 }}>
-        <GoogleButton loading={busy === 'google'} disabled={busy === 'form'} onPress={google} />
-        {!!error.google && <T v="small" style={{ color: k.c.bad, textAlign: 'center' }}>{error.google}</T>}
+      {(googleHere || appleHere) && <><View style={{ gap: 10 }}>
+        {appleHere && <AppleButton loading={busy === 'apple'} disabled={!!busy} onPress={go('apple')} />}
+        {googleHere && <GoogleButton loading={busy === 'google'} disabled={!!busy} onPress={go('google')} />}
+        {!!(error.google || error.apple) && <T v="small" style={{ color: k.c.bad, textAlign: 'center' }}>{error.google || error.apple}</T>}
       </View>
       <Row gap={12}>
         <View style={[s.rule, { backgroundColor: k.c.line2 }]} />
@@ -116,30 +129,30 @@ function SignIn() {
       <Panel>
         <View style={[s.tabs, { backgroundColor: k.c.well }]}>
           {[['login', tr('account.signIn')], ['register', tr('account.create')]].map(([id, label]) => (
-            <Pressable key={id} onPress={() => { setMode(id); setError({}); }} style={[s.tab, mode === id && { backgroundColor: k.c.text }]} accessibilityRole="tab" accessibilityState={{ selected: mode === id }} accessibilityLabel={label}>
-              <Fit style={{ fontFamily: k.f.num, fontSize: 17, letterSpacing: 0.4, color: mode === id ? k.c.bg : k.c.muted }} min={0.65}>{label}</Fit>
+            <Pressable key={id} onPress={() => { setMode(id); setError({}); setTried(false); }} style={[s.tab, id === 'register' && { flex: 1.3 }, mode === id && { backgroundColor: k.c.text }]} accessibilityRole="tab" accessibilityState={{ selected: mode === id }} accessibilityLabel={label}>
+              <Fit style={{ fontFamily: k.f.num, fontSize: 16, color: mode === id ? k.c.bg : k.c.muted }} min={0.65}>{label}</Fit>
             </Pressable>
           ))}
         </View>
         <Field
           label={tr(creating ? 'account.username' : 'account.login')} value={username} onChangeText={setUsername} autoCapitalize="none" autoCorrect={false}
-          placeholder={tr('account.username.eg', { name: 'ravi_27' })} textContentType="username" autoComplete="username" returnKeyType="next"
+          placeholder={tr(creating ? 'account.username.enter' : 'account.login.enter')} required={creating} error={missing.username} textContentType="username" autoComplete="username" returnKeyType="next"
           hint={creating ? tr('account.username.hint') : undefined}
         />
         {creating && (
           <Field
-            label={tr('account.email')} value={email} onChangeText={setEmail} onBlur={() => setLooked(true)} error={looked && !!email.trim() && badEmail ? tr('account.email.wrong') : undefined} keyboardType="email-address" autoCapitalize="none" autoCorrect={false}
-            placeholder="name@example.com" textContentType="emailAddress" autoComplete="email" returnKeyType="next" hint={tr('account.email.hint')}
+            label={tr('account.email')} value={email} onChangeText={setEmail} onBlur={() => setLooked(true)} required error={missing.email || undefined} keyboardType="email-address" autoCapitalize="none" autoCorrect={false}
+            placeholder={tr('account.email.enter')} textContentType="emailAddress" autoComplete="email" returnKeyType="next" hint={tr('account.email.hint')}
           />
         )}
         <Field
           label={tr('account.password')} value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none"
           placeholder={tr(creating ? 'account.password.min' : 'account.password.yours')}
           textContentType={creating ? 'newPassword' : 'password'} autoComplete={creating ? 'new-password' : 'current-password'}
-          onSubmitEditing={submit} returnKeyType="go" error={error.form}
+          onSubmitEditing={submit} returnKeyType="go" required={creating} error={error.form ?? missing.password}
         />
         {!creating && <Link title={tr('account.forgot')} onPress={() => setForgot(true)} style={{ alignSelf: 'flex-end', marginTop: -4 }} />}
-        <Btn title={tr(creating ? 'account.create' : 'account.signIn')} size="lg" loading={busy === 'form'} disabled={!username.trim() || !password || badEmail || busy === 'google'} onPress={submit} />
+        <Btn title={tr(creating ? 'account.create' : 'account.signIn')} size="lg" loading={busy === 'form'} disabled={(!creating && (!username.trim() || !password)) || (!!busy && busy !== 'form')} onPress={submit} />
       </Panel>
 
       {showServer && (
@@ -154,7 +167,13 @@ function SignIn() {
         <ShieldCheck size={14} color={k.c.faint} />
         <T v="small" style={{ flexShrink: 1 }}>{tr('account.keystore')}</T>
       </Row>
-      <Link title={tr('account.privacy')} onPress={() => router.push('/privacy')} />
+      <View style={{ alignItems: 'center', gap: 2 }}>
+        <T v="small" style={{ textAlign: 'center' }}>{tr('account.agree')}</T>
+        <Row gap={18} style={{ justifyContent: 'center' }}>
+          <Link title={tr('terms.title')} onPress={() => router.push('/terms')} />
+          <Link title={tr('account.privacy')} onPress={() => router.push('/privacy')} />
+        </Row>
+      </View>
       <ForgotSheet open={forgot} onClose={() => setForgot(false)} name={username.trim()} />
       <ConnectSheet found={found} onClose={() => setFound(null)} onDone={(result) => { setFound(null); welcome(result); }} />
       {showServer && <ServerSheet open={editServer} onClose={() => setEditServer(false)} />}
@@ -165,6 +184,6 @@ function SignIn() {
 const s = StyleSheet.create({
   rule: { flex: 1, height: 1 },
   tabs: { flexDirection: 'row', padding: 4, borderRadius: 14 },
-  tab: { flex: 1, height: 42, borderRadius: 11, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
+  tab: { flex: 1, height: 42, borderRadius: 11, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
   server: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 36 },
 });

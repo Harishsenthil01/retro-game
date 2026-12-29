@@ -91,8 +91,9 @@ function news({ table, name, step, lead, late }) {
     const { loserId, left } = match.log.at(-1);
     return { key: `lost${round}`, big: say('loses', who(loserId, { round })), small: left.length ? say('leftWith', { cards: tr('ace.cards', { n: left.length }) }) : say('end'), hot: true };
   }
-  // The Ace of Spades has just been put on the table for whoever had it.
-  const led = match.lap === 1 && match.table.length === 1 && match.table[0].card === 'AS' ? say('hadAce', who(match.leaderId)) : lead && say('led', { suit: many });
+  // Why this player starts the round: they have the Ace of Spades.
+  const starts = match.lap === 1 && match.table.length < 2 && !match.seats.some((id) => match.out.some((o) => o.userId === id && o.round === match.round));
+  const led = starts ? say('hadAce', who(match.leaderId)) : lead && say('led', { suit: many });
   // On one phone nothing is said about the next player's cards before they have it in their hands.
   const mine = turnId === me && !table.waiting;
   const key = `turn${match.turn}`;
@@ -108,10 +109,10 @@ function news({ table, name, step, lead, late }) {
   /** On one phone it says whose turn it is: "Asha: play a spade". */
   const order = (what, params) => say(local ? `${what}.local` : what, { name: name(me), ...params });
   const has = lead && match.hand?.some((card) => card.endsWith(lead));
-  if (!lead) return { key, big: local ? say('leads', { name: name(me) }) : say('youLead'), short: local ? name(me) : undefined, small: say('any'), good: true };
+  if (!lead) return { key, big: local ? say('leads', { name: name(me) }) : say('youLead'), short: local ? name(me) : undefined, small: starts && !local ? led : say('any'), good: true };
   if (has) return { key, big: order('play', { suit: one }), short: say('play', { suit: one }), small: led, suit: lead, good: true };
   const none = say('no', { suit: manyOf(lead) });
-  if (match.lap === 1) return { key, big: order('any'), short: say('any'), small: none, suit: lead, good: true };
+  if (match.lap === 1 && !match.free) return { key, big: order('any'), short: say('any'), small: none, suit: lead, good: true };
   return { key, big: order('cut'), short: say('cut.short'), small: none, suit: lead, good: true };
 }
 

@@ -26,6 +26,7 @@ import Mark, { MARK } from '../wwe/Mark';
 import { calledFor, roleName, shortName, tinyName } from './figures';
 import { FORMATS } from './local/formats';
 import { ORIGINALS } from './local/players';
+import Drawn, { DRAWN } from './Drawn';
 import { PHOTOS } from './photos';
 import { CARD, countrySide, FLAGS, teamName, teamSide } from './sides';
 import { GROUND } from './theme';
@@ -53,11 +54,13 @@ export const photoUrl = (id) => `${getServer()}/api/cricket/photos/${id}`;
 export const Photo = memo(function Photo({ card, uri, small, room }) {
   const [failed, setFailed] = useState(null);
   const src = uri ?? (card.photo ? photoUrl(card.photo) : null);
+  const drawn = DRAWN[card.art?.stock];
   const source = src && failed !== src ? { uri: src } : PHOTOS[card.art?.stock];
   const whole = room && room.w / SHAPE; // how high all of it would be
   const place = whole > room?.h ? { position: 'absolute', left: 0, top: -(whole - room.h) * 0.12, width: room.w, height: whole } : [StyleSheet.absoluteFill, { width: '100%', height: '100%' }];
   if (source) return <Image source={source} onError={source.uri === src ? () => setFailed(src) : undefined} style={place} resizeMode="cover" resizeMethod={small ? 'resize' : 'auto'} fadeDuration={0} />;
   const side = sideOf(card);
+  if (drawn) return <Drawn of={drawn} side={side} room={room} />;
   const seenOf = room ? Math.min(100, (112 * room.h) / room.w) : 100; // in a flat place the shoulders are cut off, not the head
   return (
     <View style={StyleSheet.absoluteFill}>

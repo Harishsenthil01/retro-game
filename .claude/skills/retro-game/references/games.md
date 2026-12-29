@@ -107,7 +107,7 @@ A change here must not reach the other games, and the other way round.
 
 **A round**
 1. All 52 cards are dealt, as evenly as they go.
-2. **The Ace of Spades goes first, by itself.** Everyone adds a spade, or any card if they have none. These first cards always go out of the round.
+2. **Whoever has the Ace of Spades starts, with any card** (since 29 December 2026; before, the game put the Ace itself on the table). The same for people and computers. The first turn is like every other one: whoever lacks the suit cuts, and the cards never just disappear.
 3. The leader plays any card, the others follow suit if they can, clockwise. One tap plays a card. When all have followed, the cards are out, and the highest one leads next. Aces are high.
 4. **Cut:** without a card of that suit you play any other one. That ends the turn at once, and whoever played the highest card *of the suit* takes everything on the table into their hand and leads.
    **People may lead any card, also one they have just taken.** For a while those cards waited one turn for everybody; on 26 December 2026 the user wanted to be able to choose them (they looked dimmed and hidden). **Computers still lead with a card they already had** (`rested()` in `deck.js`, also when the time is up): the user had seen a computer lead the Two of Hearts, get it back cut, and lead it again, which looked like one card played twice.
@@ -136,9 +136,12 @@ A change here must not reach the other games, and the other way round.
 
 **Information.** The rules end with a section *Information*, which is also at the top of the photo credits. Its sentence about the photos was given by the user word for word (`cricket.info.photos`) and a test compares it: "These photos are shared by the people who took them under free licences. They are cropped for the cards and not changed otherwise." It has to stay true, so photos are only ever cropped.
 
+**The players are being replaced** (29 December 2026). The user wants invented names and hand-inked doodle illustrations instead of real names and photos, and the photo credits gone once no photo is left. **Only the players:** the theme, the card design, the teams and the rules stay. The style, what must not be in a picture, and everything that has to change are in `docs/cricket-players-art.md`. Until the user has approved the samples, the real players stay in the game.
+
 **Two formats, never mixed.** *IPL* (T20) or *ODI / World Cup*. Chosen on the game's first screen, and again wherever a match is set up; in a room by the host, for everybody. A label in the title bar shows it all the time. A player with both has two cards with separate figures.
 
 **The figures**
+- **A 0 can't be called and never wins** (29 December 2026: "if I put the 0 also, it is cutting out, he is getting the cards"). The same in WWE Cards.
 - Matches, runs, highest score, batting average, strike rate, 100s, 50s, wickets, bowling average, economy rate, balls per wicket, best bowling, catches; for the IPL also fours, sixes and match awards (16), for ODIs five-wicket hauls (14). One line each in `formats.js`, with its direction. The user pointed to Cricbuzz for which figures there are; the numbers don't come from there.
 - The highest wins; for the bowling average, the economy rate and the balls per wicket the lowest.
 - Those three rates need 10 overs in the IPL and 50 in ODIs, otherwise N/A. They have to fit together on every card, and a test checks it: that is how wrong figures show.

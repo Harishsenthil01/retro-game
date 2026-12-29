@@ -4,7 +4,9 @@
 // The players of Cricket Cards. No figure here is made up:
 //   IPL  added up from every IPL match from 2008 to 31 May 2026, ball by ball. Data: Cricsheet (cricsheet.org),
 //        Open Data Commons Attribution License
-//   ODI  career figures from Wikipedia, checked against Cricsheet's records since 2002. The strike rate is only
+//        One match is added to nine players: on 25 April 2012 Bangalore and Chennai had the toss, but not a ball was bowled. That
+//        counts as played, and isn't in the data
+//   ODI  career figures from Wikipedia up to 21 December 2026, checked against Cricsheet's records since 2002. The strike rate is only
 //        there where Cricsheet has every run of the career
 // null means that no source has it: the card says N/A, and that figure can't be called or win.
 // Bowling average, economy rate and balls per wicket are only given from 10 overs in the IPL and from 50 overs in ODIs, as
@@ -23,7 +25,7 @@ import { FORMATS, played, readStat } from './formats.js';
 
 const PLAYERS = [
   { no: 1, name: 'Virat Kohli', country: 'India', role: 'Batsman',
-    ipl: ['RCB', '2008–2026', 282, 9336, '113*', 40.41, 134.79, 9, 68, 844, 316, 4, 92.00, 8.79, 62.75, '2/25', 126, 22],
+    ipl: ['RCB', '2008–2026', 283, 9336, '113*', 40.41, 134.79, 9, 68, 844, 316, 4, 92.00, 8.79, 62.75, '2/25', 126, 22],
     odi: [[2011], '2008–2026', 325, 15449, '183', 58.74, null, 57, 80, 5, 136.00, 6.16, 132.40, '1/13', 0, 173] },
   { no: 2, name: 'Sachin Tendulkar', country: 'India', role: 'Batsman',
     ipl: ['MI', '2008–2013', 78, 2334, '100*', 34.83, 119.81, 1, 13, 295, 29, 0, null, null, null, null, 23, 8],
@@ -41,14 +43,14 @@ const PLAYERS = [
     ipl: ['KKR', '2008–2014', 98, 2427, '89*', 28.55, 109.22, 0, 17, 255, 44, 65, 35.27, 7.89, 26.80, '3/13', 31, 10],
     odi: [[], '1996–2014', 329, 11579, '139', 44.36, null, 17, 86, 273, 31.79, 4.84, 39.37, '5/30', 2, 131] },
   { no: 7, name: 'MS Dhoni', country: 'India', role: 'Wicketkeeper',
-    ipl: ['CSK', '2008–2025', 277, 5439, '84*', 38.30, 137.45, 0, 24, 375, 264, 0, null, null, null, null, 158, 18],
+    ipl: ['CSK', '2008–2025', 278, 5439, '84*', 38.30, 137.45, 0, 24, 375, 264, 0, null, null, null, null, 158, 18],
     odi: [[2011], '2004–2019', 350, 10773, '183*', 50.57, null, 10, 73, 1, null, null, null, '1/14', 0, 321] },
   { no: 8, name: 'Chris Gayle', country: 'West Indies', role: 'All-rounder',
-    ipl: ['RCB', '2009–2021', 141, 4965, '175*', 39.72, 148.96, 6, 31, 404, 357, 18, 40.50, 7.89, 30.77, '3/21', 29, 22],
+    ipl: ['RCB', '2009–2021', 142, 4965, '175*', 39.72, 148.96, 6, 31, 404, 357, 18, 40.50, 7.89, 30.77, '3/21', 29, 22],
     odi: [[], '1999–2019', 301, 10480, '215', 37.83, null, 25, 54, 167, 35.48, 4.79, 44.45, '5/46', 1, 124] },
   { no: 9, name: 'Ravindra Jadeja', country: 'India', role: 'All-rounder',
-    ipl: ['RR', '2008–2026', 267, 3526, '77*', 29.14, 130.64, 0, 5, 264, 122, 180, 30.36, 7.70, 23.63, '5/16', 110, 17],
-    odi: [[], '2009–2026', 212, 2905, '87', 32.27, null, 0, 13, 234, 36.78, 4.91, 44.97, '5/33', 2, 79] },
+    ipl: ['RR', '2008–2026', 268, 3526, '77*', 29.14, 130.64, 0, 5, 264, 122, 180, 30.36, 7.70, 23.63, '5/16', 110, 17],
+    odi: [[], '2009–2026', 215, 2936, '87', 32.26, null, 0, 13, 236, 36.94, 4.90, 45.17, '5/33', 2, 83] },
   { no: 10, name: 'Wasim Akram', country: 'Pakistan', role: 'All-rounder',
     odi: [[1992], '1984–2003', 356, 3717, '86', 16.52, null, 0, 6, 502, 23.52, 3.90, 36.22, '5/15', 6, 88] },
   { no: 11, name: 'Ricky Ponting', country: 'Australia', role: 'Batsman',
@@ -87,7 +89,7 @@ const PLAYERS = [
   { no: 23, name: 'Chaminda Vaas', country: 'Sri Lanka', role: 'Bowler',
     odi: [[1996], '1994–2008', 322, 2025, '50*', 13.68, null, 0, 1, 400, 27.53, 4.19, 39.43, '8/19', 4, 60] },
   { no: 24, name: 'AB de Villiers', country: 'South Africa', role: 'Wicketkeeper',
-    ipl: ['RCB', '2008–2021', 183, 5162, '133*', 39.70, 151.68, 3, 40, 413, 251, 0, null, null, null, null, 118, 25],
+    ipl: ['RCB', '2008–2021', 184, 5162, '133*', 39.70, 151.68, 3, 40, 413, 251, 0, null, null, null, null, 118, 25],
     odi: [[], '2005–2018', 228, 9577, '176', 53.50, null, 25, 53, 7, null, null, null, '2/15', 0, 176] },
   { no: 25, name: 'Steve Waugh', country: 'Australia', role: 'Batsman',
     odi: [[1987, 1999], '1986–2002', 325, 7569, '120*', 32.90, null, 3, 45, 195, 34.67, 4.57, 45.55, '4/33', 0, 111] },
@@ -98,19 +100,19 @@ const PLAYERS = [
     ipl: ['DC', '2008–2015', 104, 2728, '122', 27.55, 155.44, 2, 16, 334, 106, 6, 39.16, 10.36, 22.66, '2/18', 34, 11],
     odi: [[2011], '1999–2013', 251, 8273, '219', 35.05, null, 15, 38, 96, 40.13, 5.26, 45.75, '4/6', 0, 93] },
   { no: 28, name: 'Suresh Raina', country: 'India', role: 'Batsman',
-    ipl: ['CSK', '2008–2021', 204, 5528, '100*', 32.51, 136.73, 1, 39, 506, 203, 25, 44.72, 7.38, 36.32, '2/0', 109, 14],
+    ipl: ['CSK', '2008–2021', 205, 5528, '100*', 32.51, 136.73, 1, 39, 506, 203, 25, 44.72, 7.38, 36.32, '2/0', 109, 14],
     odi: [[2011], '2005–2018', 226, 5615, '116*', 35.31, null, 5, 36, 36, 50.30, 5.11, 59.05, '3/34', 0, 102] },
   { no: 29, name: 'Tillakaratne Dilshan', country: 'Sri Lanka', role: 'Wicketkeeper',
     ipl: ['DC', '2008–2013', 51, 1153, '76*', 26.81, 114.49, 0, 9, 140, 24, 5, 73.20, 8.10, 54.20, '1/3', 20, 1],
     odi: [[], '1999–2016', 330, 10290, '161*', 39.27, null, 22, 47, 106, 45.07, 4.87, 55.47, '4/4', 0, 123] },
   { no: 30, name: 'Dwayne Bravo', country: 'West Indies', role: 'All-rounder',
-    ipl: ['CSK', '2008–2022', 160, 1560, '70*', 22.60, 129.56, 0, 5, 120, 66, 183, 23.82, 8.38, 17.04, '4/22', 80, 4],
+    ipl: ['CSK', '2008–2022', 161, 1560, '70*', 22.60, 129.56, 0, 5, 120, 66, 183, 23.82, 8.38, 17.04, '4/22', 80, 4],
     odi: [[], '2004–2014', 164, 2968, '112*', 25.36, null, 2, 10, 199, 29.51, 5.41, 32.71, '6/43', 1, 73] },
   { no: 31, name: 'Ravichandran Ashwin', country: 'India', role: 'All-rounder',
-    ipl: ['CSK', '2009–2025', 219, 833, '50', 13.01, 118.15, 0, 1, 64, 29, 187, 30.22, 7.20, 25.18, '4/34', 51, 6],
+    ipl: ['CSK', '2009–2025', 221, 833, '50', 13.01, 118.15, 0, 1, 64, 29, 187, 30.22, 7.20, 25.18, '4/34', 51, 6],
     odi: [[2011], '2010–2023', 116, 707, '65', 16.44, 86.96, 0, 1, 156, 33.20, 4.93, 40.40, '4/25', 0, 31] },
   { no: 32, name: 'Zaheer Khan', country: 'India', role: 'Bowler',
-    ipl: ['RCB', '2008–2017', 99, 117, '23*', 8.35, 82.97, 0, 0, 11, 2, 102, 27.27, 7.58, 21.56, '4/17', 21, 1],
+    ipl: ['RCB', '2008–2017', 100, 117, '23*', 8.35, 82.97, 0, 0, 11, 2, 102, 27.27, 7.58, 21.56, '4/17', 21, 1],
     odi: [[2011], '2000–2012', 200, 792, '34*', 12.00, null, 0, 0, 282, 29.44, 4.93, 35.80, '5/42', 1, 43] },
   { no: 33, name: 'Shaun Pollock', country: 'South Africa', role: 'All-rounder',
     odi: [[], '1996–2008', 303, 3519, '130', 26.45, null, 1, 14, 393, 24.50, 3.68, 39.97, '6/35', 5, 108] },
@@ -245,7 +247,7 @@ const PLAYERS = [
     odi: [[], '1989–2003', 247, 8824, '194', 39.21, null, 20, 43, 6, null, null, null, '2/9', 0, 42] },
   { no: 81, name: 'KL Rahul', country: 'India', role: 'Wicketkeeper',
     ipl: ['DC', '2013–2026', 160, 5815, '152*', 46.15, 139.14, 6, 45, 508, 239, 0, null, null, null, null, 83, 17],
-    odi: [[], '2016–2026', 104, 3570, '129*', 51.73, null, 9, 20, 0, null, null, null, null, 0, 85] },
+    odi: [[], '2016–2026', 107, 3618, '129*', 50.95, null, 9, 20, 0, null, null, null, null, 0, 92] },
   { no: 82, name: 'Dinesh Karthik', country: 'India', role: 'Wicketkeeper',
     ipl: ['KKR', '2008–2024', 257, 4842, '97*', 26.31, 135.36, 0, 22, 466, 161, 0, null, null, null, null, 145, 7],
     odi: [[], '2004–2019', 94, 1752, '79', 30.21, null, 0, 9, 0, null, null, null, null, 0, 64] },
@@ -309,7 +311,7 @@ const PLAYERS = [
     odi: [[], '2019–2026', 53, 71, '14*', 8.87, 45.80, 0, 0, 82, 25.86, 5.26, 29.50, '6/21', 1, 7] },
   { no: 106, name: 'Shreyas Iyer', country: 'India', role: 'Batsman',
     ipl: ['PBKS', '2015–2026', 147, 4229, '101*', 35.83, 136.72, 1, 32, 353, 182, 0, null, null, null, null, 64, 11],
-    odi: [[], '2017–2026', 82, 3136, '128*', 45.45, null, 5, 24, 0, null, null, null, null, 0, 32] },
+    odi: [[], '2017–2026', 87, 3203, '128*', 43.87, null, 5, 24, 0, null, null, null, null, 0, 34] },
   { no: 107, name: 'Andrew Flintoff', country: 'England', role: 'All-rounder',
     odi: [[], '1999–2009', 141, 3394, '123', 32.01, null, 3, 18, 169, 24.38, 4.40, 33.27, '5/19', 2, 47] },
   { no: 108, name: 'Jonty Rhodes', country: 'South Africa', role: 'Batsman',
@@ -344,7 +346,7 @@ const PLAYERS = [
     odi: [[], '2018–2024', 31, 871, '125*', 33.50, 106.21, 1, 5, 0, null, null, null, null, 0, 27] },
   { no: 120, name: 'Ishan Kishan', country: 'India', role: 'Wicketkeeper',
     ipl: ['SRH', '2016–2026', 134, 3600, '106*', 30.50, 143.54, 1, 23, 348, 166, 0, null, null, null, null, 67, 9],
-    odi: [[], '2021–2026', 32, 1107, '210', 42.57, null, 2, 7, 0, null, null, null, null, 0, 17] },
+    odi: [[], '2021–2026', 37, 1270, '210', 42.33, null, 2, 8, 0, null, null, null, null, 0, 22] },
   { no: 121, name: 'Shane Bond', country: 'New Zealand', role: 'Bowler',
     odi: [[], '2002–2010', 82, 292, '31*', 16.22, null, 0, 0, 147, 20.88, 4.29, 29.21, '6/19', 4, 15] },
   { no: 122, name: 'Arshdeep Singh', country: 'India', role: 'Bowler',
