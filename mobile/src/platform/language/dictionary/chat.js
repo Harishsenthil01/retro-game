@@ -1,0 +1,30 @@
+/** Writing to friends, and at the table. */
+export default {
+  write: ['Write to {name}', '{name}-க்கு எழுது', '{name} को लिखें'],
+  new: ['{name} wrote to you', '{name} உங்களுக்கு எழுதியுள்ளார்', '{name} ने आपको लिखा है'],
+  enter: ['Write a message', 'செய்தி எழுதுங்கள்', 'संदेश लिखें'],
+  send: ['Send', 'அனுப்பு', 'भेजें'],
+  none: ['No messages yet', 'இன்னும் செய்திகள் இல்லை', 'अभी कोई संदेश नहीं'],
+  'none.text': ['Say hello to {name}. Only the two of you can read it.', '{name}-க்கு வணக்கம் சொல்லுங்கள். நீங்கள் இருவர் மட்டுமே படிக்க முடியும்.', '{name} को नमस्ते कहें। सिर्फ़ आप दोनों इसे पढ़ सकते हैं।'],
+  older: ['Show older messages', 'பழைய செய்திகளைக் காட்டு', 'पुराने संदेश दिखाएँ'],
+  failed: ['Not sent. Tap to try again.', 'அனுப்பப்படவில்லை. மீண்டும் முயலத் தட்டவும்.', 'नहीं भेजा गया। फिर कोशिश के लिए टैप करें।'],
+  sending: ['Sending…', 'அனுப்புகிறது…', 'भेजा जा रहा है…'],
+  today: ['Today', 'இன்று', 'आज'],
+  kept: ['Messages are kept for 24 hours.', 'செய்திகள் 24 மணி நேரம் இருக்கும்.', 'संदेश 24 घंटे तक रहते हैं।'],
+  unread: ['{n} new message|{n} new messages', '{n} புதிய செய்தி|{n} புதிய செய்திகள்', '{n} नया संदेश|{n} नए संदेश'],
+  report: ['Report this message?', 'இந்தச் செய்தியைப் புகார் செய்யவா?', 'इस संदेश की शिकायत करें?'],
+  'report.text': ['“{text}” goes to the people in charge. {name} isn’t told.', '“{text}” பொறுப்பாளர்களுக்குச் செல்லும். {name}-க்குத் தெரிவிக்கப்படாது.', '“{text}” ज़िम्मेदार लोगों तक जाएगा। {name} को नहीं बताया जाएगा।'],
+  'report.go': ['Report', 'புகார் செய்', 'शिकायत करें'],
+
+  // At the table
+  table: ['Table talk', 'மேசைப் பேச்சு', 'टेबल पर बातचीत'],
+  'table.none': ['Nobody has said anything yet. Everybody at this table can read along.', 'இன்னும் யாரும் எதுவும் சொல்லவில்லை. இந்த மேசையில் உள்ள அனைவரும் படிக்கலாம்.', 'अभी किसी ने कुछ नहीं कहा। इस टेबल पर सब पढ़ सकते हैं।'],
+  'quick.hello': ['Hello! 👋', 'வணக்கம்! 👋', 'नमस्ते! 👋'],
+  'quick.luck': ['Good luck! 🍀', 'வாழ்த்துகள்! 🍀', 'शुभकामनाएँ! 🍀'],
+  'quick.well': ['Well played! 👏', 'நன்றாக ஆடினீர்கள்! 👏', 'बहुत बढ़िया! 👏'],
+  'quick.hurry': ['Your turn! ⏰', 'உங்கள் முறை! ⏰', 'आपकी बारी! ⏰'],
+  'quick.wow': ['Wow! 😮', 'அடடா! 😮', 'वाह! 😮'],
+  'quick.oops': ['Oops! 😅', 'அச்சச்சோ! 😅', 'अरे! 😅'],
+  'quick.again': ['One more? 🎲', 'இன்னொரு ஆட்டம்? 🎲', 'एक और? 🎲'],
+  'quick.bye': ['Bye, see you! 🙏', 'மீண்டும் சந்திப்போம்! 🙏', 'फिर मिलेंगे! 🙏'],
+};

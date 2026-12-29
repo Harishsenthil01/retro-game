@@ -16,7 +16,7 @@ export function TranslationProvider({ children, onReady }) {
   const [ready, setReady] = useState(false);
   useEffect(() => {
     (async () => {
-      const [id] = await Promise.all([loadSession().then(({ token }) => firstLanguage(!!token)).catch(() => 'en'), loadPrefs()]);
+      const [id] = await Promise.all([loadSession().then(({ signedIn }) => firstLanguage(signedIn)).catch(() => 'en'), loadPrefs()]);
       await loadLetters(id).catch(() => {}); // the phone's own letters do as well
       setLanguage(id);
       setReady(true);

@@ -6,7 +6,8 @@ import { fail, success } from '../../lib/haptics';
 import { Btn, Field, Link, Notice, Row, Sheet, T, useKit } from '../../kit';
 import { Mail, MailCheck, MailX } from 'lucide-react-native';
 import { tr } from '../language';
-import { askForLink } from './UserAuthService';
+import { appleHere } from './AppleAuthService';
+import { askForLink, NAMES } from './UserAuthService';
 import { GoogleMark } from './GoogleButton';
 import { SendAgain } from './SendAgain';
 
@@ -43,7 +44,7 @@ function WithGoogle() {
     <View style={{ flexDirection: 'row', gap: 11, paddingTop: 14, borderTopWidth: 1, borderTopColor: k.c.line }}>
       <View style={{ marginTop: 2 }}><GoogleMark size={18} /></View>
       <View style={{ flex: 1, gap: 6 }}>
-        <T v="small">{tr('account.forgot.google')}</T>
+        <T v="small">{tr(appleHere ? 'account.forgot.either' : 'account.forgot.google')}</T>
         <Link title={tr('account.forgot.recover')} onPress={() => Linking.openURL(GOOGLE_HELP).catch(() => {})} style={{ alignSelf: 'flex-start' }} />
       </View>
     </View>
@@ -80,7 +81,7 @@ export function ForgotSheet({ open, onClose, name }) {
         <>
           <T v="muted">{tr('account.forgot.text')}</T>
           <Field
-            label={tr('account.email')} value={email} onChangeText={(t) => { setEmail(t); task.setError(''); }} placeholder="name@example.com" keyboardType="email-address" autoCapitalize="none" autoCorrect={false}
+            label={tr('account.email')} value={email} onChangeText={(t) => { setEmail(t); task.setError(''); }} placeholder={tr('account.email.enter')} keyboardType="email-address" autoCapitalize="none" autoCorrect={false}
             autoComplete="email" textContentType="emailAddress" error={task.error} onSubmitEditing={() => email.trim() && send()} returnKeyType="send"
           />
           <Btn title={tr('account.forgot.send')} icon={Mail} loading={task.busy} disabled={!email.trim()} onPress={send} />
@@ -100,21 +101,21 @@ export function ForgotSheet({ open, onClose, name }) {
   );
 }
 
-/** Google's email is on an account already, and nobody has proved it: its password shows whose it is. `found`: { username, email } */
+/** The email from Google or Apple is on an account already, and nobody has proved it: its password shows whose it is. `found`: { way, username, email } */
 export function ConnectSheet({ found, onClose, onDone }) {
-  const { signInWithGoogle } = useAuth();
+  const { signInWith } = useAuth();
   const [password, setPassword] = useState('');
   const task = useTask(!!found);
   useEffect(() => { if (found) setPassword(''); }, [found]);
   const go = async (how) => {
     let result;
-    if (await task.run(async () => { result = await signInWithGoogle(how); }) && result) onDone(result);
+    if (await task.run(async () => { result = await signInWith(found.way, how); }) && result) onDone(result);
   };
   return (
     <Sheet open={!!found} onClose={onClose} title={tr('account.connect.title')}>
       {found && (
         <>
-          <T v="muted">{tr('account.connect.text', { email: found.email, name: found.username })}</T>
+          <T v="muted">{tr('account.connect.text', { email: found.email, name: found.username, who: NAMES[found.way] })}</T>
           <Field label={tr('account.password')} value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoComplete="current-password" textContentType="password" error={task.error} onSubmitEditing={() => go({ password })} returnKeyType="go" />
           <Btn title={tr('account.connect.do')} loading={task.busy} disabled={!password} onPress={() => go({ password })} />
           <Link title={tr('account.connect.fresh')} disabled={task.busy} onPress={() => go({ fresh: true })} />
@@ -146,7 +147,7 @@ export function EmailSheet({ open, onClose, confirm }) {
       {!sent ? (
         <>
           <T v="muted">{tr(mails ? 'account.email.text' : 'account.email.text.off')}</T>
-          <Field label={tr('account.email')} value={email} onChangeText={(t) => { setEmail(t); task.setError(''); }} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" textContentType="emailAddress" placeholder="name@example.com" error={task.error} onSubmitEditing={() => email.trim() && send()} returnKeyType="send" />
+          <Field label={tr('account.email')} value={email} onChangeText={(t) => { setEmail(t); task.setError(''); }} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" textContentType="emailAddress" placeholder={tr('account.email.enter')} error={task.error} onSubmitEditing={() => email.trim() && send()} returnKeyType="send" />
           <Btn title={tr(confirm ? 'account.forgot.send' : 'common.save')} loading={task.busy} disabled={!email.trim() || (confirm && !mails)} onPress={send} />
         </>
       ) : (
@@ -184,14 +185,14 @@ export function PasswordSheet({ open, onClose }) {
       <Field label={tr('account.password.new')} value={password} onChangeText={setPassword} placeholder={tr('account.password.min')} {...newPassword} returnKeyType="next" />
       <Field label={tr('account.password.confirm')} value={again} onChangeText={(t) => { setAgain(t); task.setError(''); }} placeholder={tr('account.password.again')} {...newPassword} error={task.error} onSubmitEditing={save} returnKeyType="go" />
       <T v="small">{tr('account.password.text')}</T>
-      <Btn title={tr('common.save')} loading={task.busy} disabled={password.length < 6 || !again || (has && !current)} onPress={save} />
+      <Btn title={tr('common.save')} loading={task.busy} disabled={password.length < 8 || !again || (has && !current)} onPress={save} />
     </Sheet>
   );
 }
 
-/** Deleting the account for good: with its password or, if it only has Google, its name typed out. */
+/** Deleting the account for good: with its password or, if it only has Google or Apple, its name typed out. */
 export function DeleteSheet({ open, onClose }) {
-  const { user, deleteAccount } = useAuth();
+  const { user, meta, deleteAccount } = useAuth();
   const toast = useToast();
   const has = user.providers?.includes('password') ?? true;
   const [proof, setProof] = useState('');
@@ -199,8 +200,11 @@ export function DeleteSheet({ open, onClose }) {
   useEffect(() => { if (open) setProof(''); }, [open]);
   const ready = has ? !!proof : proof.trim().toLowerCase() === user.username.toLowerCase();
   const go = async () => {
-    if (!ready || !(await task.run(() => deleteAccount(has ? { password: proof } : { username: proof.trim() })))) return;
-    toast(tr('account.delete.done'), 'success');
+    if (!ready) return;
+    const apple = appleHere && !!user.providers?.includes('apple') && !!meta?.signIn?.appleEnds;
+    let gone = false;
+    await task.run(async () => { gone = await deleteAccount(has ? { password: proof } : { username: proof.trim() }, { apple }); });
+    if (gone) toast(tr('account.delete.done'), 'success');
   };
   return (
     <Sheet open={open} onClose={onClose} title={tr('account.delete.title')}>

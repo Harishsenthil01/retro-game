@@ -2,6 +2,8 @@ export default {
   // Words that every game uses
   'game.raja-rani': ['Raja Rani', 'ராஜா ராணி', 'राजा रानी'],
   'game.wwe': ['WWE Cards', 'WWE கார்டுகள்', 'WWE कार्ड्स'],
+  'game.other': ['Another game', 'வேறொரு ஆட்டம்', 'कोई और गेम'],
+  'game.missing': ['That game isn’t in this version of the app.', 'அந்த ஆட்டம் ஆப்பின் இந்தப் பதிப்பில் இல்லை.', 'वह गेम ऐप के इस वर्ज़न में नहीं है।'],
   'game.bingo': ['Paper Bingo', 'பேப்பர் பிங்கோ', 'पेपर बिंगो'],
   'game.ace': ['Ace in Cards', 'ஏஸ் இன் கார்ட்ஸ்', 'ऐस इन कार्ड्स'],
   'game.cricket': ['Cricket Cards', 'கிரிக்கெட் கார்ட்ஸ்', 'क्रिकेट कार्ड्स'],

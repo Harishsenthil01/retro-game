@@ -3,7 +3,7 @@ import { AppState } from 'react-native';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { io } from 'socket.io-client';
-import { getServer, getToken } from '../lib/api';
+import { api, freshToken, getServer } from '../lib/api';
 import { PACKS, unpack } from '../lib/unpack';
 import { useAuth } from './auth';
 import { useToast } from './toast';
@@ -31,7 +31,7 @@ export function RoomProvider({ children }) {
   useEffect(() => {
     if (!user) return undefined;
     const s = io(getServer(), {
-      auth: (give) => give({ token: getToken(), app: Constants.expoConfig?.version, ...PACKS }), // asked for at every connection: a new password brings a new token
+      auth: (give) => { const say = (token) => give({ token, app: Constants.expoConfig?.version, ...PACKS }); freshToken().then(say, () => say(null)); }, // asked for at every connection: a token only lasts a quarter of an hour
       transports: ['websocket'],
       reconnectionDelay: 500,
       reconnectionDelayMax: 3000,
@@ -44,8 +44,10 @@ export function RoomProvider({ children }) {
     });
     s.on('connect_error', (e) => {
       if (e.message === 'unauthorized') {
-        toast(tr('common.error.signIn'), 'error');
-        logout();
+        // Is it really over, or did the token only run out on the way (or there was no internet to get a new one)? The account knows.
+        api('/me').then(() => { if (!s.connected) s.connect(); }, (why) => {
+          if (why.status === 401) { toast(tr('common.error.signIn'), 'error'); logout(); } else setTimeout(() => { if (!s.connected) s.connect(); }, 3000);
+        });
       } else if (!s.active) {
         setTimeout(() => { if (!s.connected) s.connect(); }, 3000); // server busy: refused connections are not retried automatically
       }

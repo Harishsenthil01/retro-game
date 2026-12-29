@@ -150,6 +150,10 @@ export default {
   'privacy.online.text': ['Friends see that you are there', 'நீங்கள் இருப்பதை நண்பர்கள் பார்ப்பார்கள்', 'दोस्त देखते हैं कि आप यहाँ हैं'],
   'privacy.seen': ['Show when you were last here', 'கடைசியாக வந்த நேரத்தைக் காட்டு', 'आख़िरी बार का समय दिखाएँ'],
   'privacy.seen.text': ['Friends see “Last seen”', 'நண்பர்கள் “கடைசியாக” என்று பார்ப்பார்கள்', 'दोस्त “आख़िरी बार” देखते हैं'],
+  'privacy.writes': ['Messages from friends', 'நண்பர்களின் செய்திகள்', 'दोस्तों के संदेश'],
+  'privacy.writes.text': ['Off: nobody can write to you privately', 'அணைத்தால்: யாரும் உங்களுக்குத் தனியாக எழுத முடியாது', 'बंद: कोई आपको निजी संदेश नहीं भेज सकता'],
+  'privacy.ranked': ['In the ranking for everybody', 'அனைவருக்குமான தரவரிசையில்', 'सबकी रैंकिंग में'],
+  'privacy.ranked.text': ['Off: only your friends see your place', 'அணைத்தால்: உங்கள் இடத்தை நண்பர்கள் மட்டுமே பார்ப்பார்கள்', 'बंद: आपका स्थान सिर्फ़ दोस्त देखते हैं'],
   'privacy.blocked': ['Blocked players', 'தடுக்கப்பட்டவர்கள்', 'ब्लॉक किए गए'],
   'privacy.blocked.none': ['You have blocked nobody.', 'நீங்கள் யாரையும் தடுக்கவில்லை.', 'आपने किसी को ब्लॉक नहीं किया है।'],
 };

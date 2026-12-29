@@ -8,6 +8,7 @@ import Text from '../../lib/Text';
 import Fit from '../../lib/Fit';
 import { tap } from '../../lib/haptics';
 import { useSocial } from '../../state/social';
+import { TalkButton } from '../chat/TableTalk';
 import { listNames, tr } from '../language';
 import { AddBtn, Person, presenceOf } from './People';
 
@@ -18,7 +19,7 @@ export function useExpected(game, code) {
 }
 
 /**
- * Under the players of a waiting room: whoever is invited, and a way to invite more friends.
+ * Under the players of a waiting room: whoever is invited, a way to invite more friends, and what is said at the table.
  * game, code   the room;  players  who is in it;  free  how many seats are left
  */
 export function Expected({ game, code, players, me, free }) {
@@ -41,12 +42,15 @@ export function Expected({ game, code, players, me, free }) {
           {i.from === me && i.status === 'open' && <IconBtn icon={X} size={34} label={tr('social.expected.cancel', { name: i.username })} onPress={() => social.takeBack(i.id)} />}
         </View>
       ))}
+      <View style={s.links}>
       {free > 0 && (
         <Pressable onPress={() => { tap(); setOpen(true); }} style={({ pressed }) => [s.link, pressed && { opacity: 0.7 }]} accessibilityRole="button" hitSlop={4}>
           <UserPlus size={17} color={k.c.link} strokeWidth={2.4} />
           <Text style={{ fontFamily: k.f.uiBold, fontSize: 14.5, color: k.c.link }}>{tr('social.lobby.friends')}</Text>
         </Pressable>
       )}
+      <TalkButton link game={game} code={code} me={me} />
+      </View>
       <FriendsSheet game={game} inside={inside} waits={new Set(waits.filter((i) => i.status === 'open').map((i) => i.userId))} open={open} onClose={() => setOpen(false)} />
     </>
   );
@@ -114,5 +118,6 @@ export function PlayedWith({ players, me, solo, local }) {
 
 const s = StyleSheet.create({
   expected: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 8, paddingHorizontal: 10, marginTop: 6, borderWidth: 1, borderStyle: 'dashed', borderRadius: 12 },
+  links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-evenly', columnGap: 18, zIndex: 5 },
   link: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 46 },
 });

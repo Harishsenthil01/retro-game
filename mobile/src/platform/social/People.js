@@ -1,11 +1,13 @@
 /** The parts friends are shown with, on every page and in every game. */
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
-import { Ban, Check, Ellipsis, Flag, Gamepad2, HeartOff, Star, StarOff, UserMinus, UserPlus, UserRound, X } from 'lucide-react-native';
+import { Ban, Check, Ellipsis, Flag, Gamepad2, HeartOff, MessageCircle, Star, StarOff, UserMinus, UserPlus, UserRound, X } from 'lucide-react-native';
 import { Avatar, Btn, IconBtn, Row, Sheet, T, useKit } from '../../kit';
 import Fit from '../../lib/Fit';
 import { GAMES, gameById, nameOf, playersOf } from '../../games/registry';
+import { useChat } from '../../state/chat';
+import { Badge } from './FriendsBar';
 import { useSocial } from '../../state/social';
 import { tr } from '../language';
 
@@ -23,16 +25,31 @@ export const presenceOf = (p) => (p.online ? (p.playing ? tr('social.playing', {
 export const showNumber = (n) => `RG ${n.slice(0, 3)} ${n.slice(3)}`;
 
 /** One person in a list. `title`: instead of the name; `line`: what stands under it; `right`: what one can do, on a line of its own where both don't fit. */
-export function Person({ who, title, line, tone, online, right, first }) {
+export function Person({ who, title, line, tone, online, right, first, onPress }) {
   const k = useKit();
   return (
     <View style={[s.person, !first && { borderTopWidth: 1, borderTopColor: k.c.line }]}>
+     <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined} style={({ pressed }) => [s.whom, pressed && { opacity: 0.7 }]}>
       <Avatar name={who.username} size={44} online={online} />
       <View style={s.words}>
         {title ? <T v="bold">{title}</T> : <Fit style={{ fontFamily: k.f.uiBold, fontSize: 16, lineHeight: 21, color: k.c.text }} min={0.7}>{who.username}</Fit>}
         {!!line && <T v="small" numberOfLines={2} style={tone && { color: tone }}>{line}</T>}
       </View>
+     </Pressable>
       {!!right && <View style={{ marginLeft: 'auto' }}>{right}</View>}
+    </View>
+  );
+}
+
+/** Writing to a friend, and how many of their messages I haven't read. */
+export function WriteBtn({ who, size = 40 }) {
+  const chat = useChat();
+  if (!chat?.able) return null;
+  const n = chat.talks[who.id]?.unread ?? 0;
+  return (
+    <View>
+      <IconBtn icon={MessageCircle} size={size} label={n ? `${tr('chat.write', { name: who.username })}. ${tr('chat.unread', { n })}` : tr('chat.write', { name: who.username })} onPress={() => router.push(`/chat/${who.id}`)} />
+      <Badge n={n} style={{ right: -5, top: -5 }} />
     </View>
   );
 }
@@ -42,14 +59,18 @@ export function Friend({ who, first }) {
   const k = useKit();
   const [playing, setPlaying] = useState(false);
   const [more, setMore] = useState(false);
+  const { width } = useWindowDimensions();
+  const chat = useChat();
+  const tight = width < 380 && !!chat?.able; // then the dots are only on their page, one tap on the name away
   return (
     <>
       <Person
-        who={who} first={first} online={who.online} line={presenceOf(who)} tone={who.online ? k.c.good : undefined}
+        onPress={() => router.push(`/player/${who.id}`)} who={who} first={first} online={who.online} line={presenceOf(who)} tone={who.online ? k.c.good : undefined}
         right={(
           <Row gap={8}>
+            <WriteBtn who={who} />
             <Btn title={tr('social.play')} size="sm" variant={who.online ? 'primary' : 'second'} label={tr('social.play.with', { name: who.username })} onPress={() => setPlaying(true)} />
-            <IconBtn icon={Ellipsis} size={40} label={tr('social.more', { name: who.username })} onPress={() => setMore(true)} />
+            {!tight && <IconBtn icon={Ellipsis} size={40} label={tr('social.more', { name: who.username })} onPress={() => setMore(true)} />}
           </Row>
         )}
       />
@@ -187,6 +208,7 @@ export function Blocked({ who, first }) {
 
 const s = StyleSheet.create({
   person: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 8, paddingVertical: 10, minHeight: 64 },
+  whom: { flexDirection: 'row', alignItems: 'center', gap: 11, flex: 1, minWidth: 0 },
   words: { flexGrow: 1, flexShrink: 1, flexBasis: 96, minWidth: 0 },
   game: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderRadius: 14, padding: 10 },
   bar: { width: 5, height: 34, borderRadius: 3 },

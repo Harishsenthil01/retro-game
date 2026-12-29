@@ -3,7 +3,7 @@
  * another phone. A change counts on this phone at once and is sent to the account. Without internet it waits here,
  * also while the app is closed, and is sent the next time.
  */
-import { api, getToken } from '../../lib/api';
+import { api, hasSession } from '../../lib/api';
 import { getSetting, setSetting } from '../../db/repo';
 import { language } from '../language';
 import { applyLanguage, deviceLanguage, onLanguageChoice, prepareLanguage } from '../language/LanguagePreferenceService';
@@ -18,7 +18,7 @@ const keep = () => setSetting(KEY, waiting).catch(() => {});
 async function send() {
   await load();
   const sent = waiting;
-  if (!getToken() || !Object.keys(sent).length) return;
+  if (!hasSession() || !Object.keys(sent).length) return;
   try {
     await api('/me/preferences', { method: 'PUT', body: sent });
   } catch {

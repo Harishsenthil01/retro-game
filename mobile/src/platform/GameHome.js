@@ -1,7 +1,7 @@
 /**
  * The first page of every game. It has the same parts in the same places in all of them, so whoever knows one game finds
  * their way in the others: the game's own picture, playing with friends, playing with the computer, and how to play in
- * four lines. What differs is the look. A new game gets this page as it is; nothing is added to it for one game alone.
+ * four lines, and the ranking. What differs is the look. A new game gets this page as it is; nothing is added to it for one game alone.
  *
  * id        the game
  * game      { minPlayers, maxPlayers }
@@ -18,7 +18,7 @@
 import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
-import { BookOpen, Layers } from 'lucide-react-native';
+import { BookOpen, Layers, Trophy } from 'lucide-react-native';
 import { activeSolo } from '../db/repo';
 import { Link, Page, Panel, Row, T, useKit } from '../kit';
 import Text from '../lib/Text';
@@ -57,6 +57,7 @@ export default function GameHome({ id, game, base, hero, table, resume, Resume, 
         ))}
         <Row style={s.links}>
           <Link title={tr('common.how.all')} icon={BookOpen} onPress={() => setHow(true)} />
+          <Link title={tr('rank.title')} icon={Trophy} onPress={() => router.push(`/ranks/${id}`)} />
           {cards && <Link title={cards.title} icon={Layers} onPress={() => router.push(cards.to)} />}
         </Row>
       </Panel>

@@ -11,15 +11,18 @@
 import account from './account';
 import ace from './ace';
 import bingo from './bingo';
+import chat from './chat';
 import common from './common';
 import computer from './computer';
 import cricket from './cricket';
 import privacy from './privacy';
 import raja from './raja';
+import rank from './rank';
 import server from './server';
 import social from './social';
+import terms from './terms';
 import wwe from './wwe';
 
-const AREAS = { common, account, computer, raja, wwe, bingo, ace, cricket, social, server, privacy };
+const AREAS = { common, account, computer, raja, wwe, bingo, ace, cricket, social, chat, rank, server, privacy, terms };
 
 export const DICTIONARY = Object.fromEntries(Object.entries(AREAS).flatMap(([area, rows]) => Object.entries(rows).map(([key, texts]) => [`${area}.${key}`, texts])));

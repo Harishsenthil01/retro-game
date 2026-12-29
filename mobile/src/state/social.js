@@ -16,6 +16,7 @@ import { gameAt, gameById, nameOf } from '../games/registry';
 import { tr } from '../platform/language';
 import { useCurtain } from '../platform/Curtain';
 import { openGame } from '../platform/open';
+import { noteResult } from '../platform/ranking/latest';
 import { noteFaces } from '../platform/social/faces';
 import { lookAtReferrer, onLink, takeLink } from '../platform/social/links';
 import { useNotifications } from '../platform/social/notifications';
@@ -56,6 +57,7 @@ export function SocialProvider({ children }) {
       'social:invite': (i) => { noteFaces([i.who]); setRinging((all) => [...all.filter((x) => x.id !== i.id), i].slice(-3)); },
       'social:invite:over': ({ id }) => setRinging((all) => all.filter((i) => i.id !== id)),
       'social:room': ({ game, code, invited }) => { noteFaces(invited); setExpected((all) => ({ ...all, [`${game}:${code}`]: invited })); },
+      'rank:result': noteResult,
       'social:news': ({ kind, who }) => {
         if (kind === 'declined') toast(tr('social.invite.declined', { name: who.username }));
         else toast(tr(`social.news.${kind}`, { name: who.username }), 'success');
@@ -122,6 +124,7 @@ export function SocialProvider({ children }) {
       return !!r;
     },
     async take(invite, yes) {
+      if (yes && !gameById(invite.game)) { toast(tr('common.game.missing'), 'info'); return false; } // the seat would be taken for nothing
       setRinging((all) => all.filter((i) => i.id !== invite.id));
       const r = await act('POST', `/invite/${invite.id}`, { yes });
       if (r && yes) { success(); enter(r); }

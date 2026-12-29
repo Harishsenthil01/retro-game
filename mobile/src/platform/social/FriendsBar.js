@@ -6,6 +6,7 @@ import { Avatar, IconBtn, useKit } from '../../kit';
 import Fit from '../../lib/Fit';
 import Text from '../../lib/Text';
 import { tap } from '../../lib/haptics';
+import { useChat } from '../../state/chat';
 import { useSocial, waitingFor } from '../../state/social';
 import { tr } from '../language';
 
@@ -30,9 +31,10 @@ export function NewsBtn({ size }) {
 export default function FriendsBar() {
   const k = useKit();
   const { state } = useSocial();
+  const letters = useChat()?.unread ?? 0;
   if (!state) return null;
   const there = state.friends.filter((f) => f.online);
-  const waits = waitingFor(state);
+  const waits = waitingFor(state) + letters;
   const line = there.length ? tr('social.online.n', { n: there.length }) : state.friends.length ? tr('social.online.none') : tr('social.first');
   return (
     <View style={s.line}>

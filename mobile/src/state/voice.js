@@ -61,6 +61,7 @@ export function VoiceProvider({ children, room: given, channel = '', paused = fa
 
   // Always use the latest, even from callbacks made on an earlier render.
   const latest = useRef({});
+  const pass = useRef(null); // for the voices over the server: it lasts longer than an access token, and is good for nothing else
   const ways = useRef(null); // the servers for this player, asked for when a room is entered
   latest.current = { emit, ice: ways.current ?? (meta?.iceServers?.length ? meta.iceServers : DEFAULT_ICE) };
 
@@ -83,7 +84,7 @@ export function VoiceProvider({ children, room: given, channel = '', paused = fa
     if (!available || !code || !socket) return undefined;
     const number = lineNumber(channel);
     const relay = voiceRelay && {
-      open: (id) => voiceRelay.open({ server: getServer(), token: getToken(), peer: id, line: number }),
+      open: (id) => voiceRelay.open({ server: getServer(), token: pass.current ?? getToken(), peer: id, line: number }),
       close: (id) => voiceRelay.close({ peer: id, line: number }),
     };
     const l = new VoiceLine({
@@ -111,7 +112,8 @@ export function VoiceProvider({ children, room: given, channel = '', paused = fa
     line.current = l;
     speaker.on();
     // Until the answer is here, and with an older server, the ways everybody knows will do.
-    api('/voice/ways').then(({ iceServers }) => {
+    api('/voice/ways').then(({ iceServers, relayToken }) => {
+      if (relayToken) pass.current = relayToken;
       if (!iceServers?.length || line.current !== l) return;
       ways.current = iceServers;
       latest.current.ice = iceServers;
