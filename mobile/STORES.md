@@ -41,7 +41,7 @@ The terms are written in plain words by a developer, not by a lawyer. Have them 
 
 ## What only you can do
 
-1. **Put the new server online.** The version online today knows neither Apple's sign-in nor the terms.
+1. ~~Put the new server online.~~ Done on 29 December 2026: it knows Apple's sign-in and has the terms.
 2. **On Render, under Environment:** `CONTACT_EMAIL`, `ADMIN_USERS`, `FIREBASE_API_KEY`. During the review use a paid plan: the free server sleeps, and a reviewer who waits a minute may give up.
 3. **Two accounts:** [Google Play Console](https://play.google.com/console), 25 dollars once, and the [Apple Developer Program](https://developer.apple.com/programs/), 99 dollars a year.
 4. **A key from Apple,** once you are a member: [developer.apple.com/account](https://developer.apple.com/account) → *Keys* → **+** → *Sign in with Apple* → choose Retro Game → *Register* → download the file. It can be downloaded only once, so keep it safe. Then on Render: `APPLE_TEAM_ID` (top right on that page), `APPLE_KEY_ID` (next to the key) and `APPLE_PRIVATE_KEY` (the whole text of the file). It is a secret: never send it to anybody, and never put it into the app.

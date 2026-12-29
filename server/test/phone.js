@@ -10,6 +10,19 @@ export const app = (path) => new URL(path, src).href;
 export const missing = !existsSync(fileURLToPath(src)) ? 'mobile app not present' : !module.registerHooks ? 'needs Node 22.15 or newer' : false;
 
 /**
+ * Whether a match goes on: call it at every look with the table as it is. Only a table that stays the same for ten seconds is stuck. How
+ * often one looks says nothing: that depends on the computer, and a match by chance can take thousands of turns.
+ */
+export function goesOn(most = 10_000) {
+  let last = null;
+  let since = Date.now();
+  return (table) => {
+    if (table !== last) { last = table; since = Date.now(); }
+    if (Date.now() - since > most) throw new Error(`The match stands still: ${JSON.stringify({ status: table?.status, phase: table?.match?.phase ?? table?.round?.phase, turn: table?.match?.turn })}`);
+  };
+}
+
+/**
  * `files`: other endings to try first, e.g. ['.web.js'] to load the browser's version of a file.
  * `parts`: imports that only exist on a phone, by the name they are imported with, and the code to use in their place.
  */

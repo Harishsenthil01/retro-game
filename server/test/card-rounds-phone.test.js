@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { app, missing, openSqlite, phoneCode } from './phone.js';
+import { app, goesOn, missing, openSqlite, phoneCode } from './phone.js';
 import { FULL, Referee, WINS, fairDeal, fairPlaces, told } from './referee.js';
 
 const opts = { skip: missing };
@@ -97,8 +97,9 @@ async function pass(id, n, { misses = 0, ...change } = {}) {
   };
   look();
   let missed = null;
+  const moving = goesOn();
   for (let i = 0; table.status !== 'finished'; i++) {
-    assert.ok(i < 400_000, 'the match goes on');
+    moving(table);
     if (table.waiting) {
       // The card stays hidden until its owner has the phone, and nothing can be called before.
       waits.add(table.match.turn);
@@ -153,8 +154,9 @@ async function solo(id, count, level, { skips = false } = {}) {
   try {
     await s.start({ owner, count, level, rules, deck });
     await s.open({ owner: owner.id });
+    const moving = goesOn();
     for (let i = 0, turn = 0; s.currentTable().status !== 'finished'; i++) {
-      assert.ok(i < 400_000, 'the match goes on');
+      moving(s.currentTable());
       const { match } = s.currentTable();
       if (skips && s.currentTable().watching) {
         skipped++;

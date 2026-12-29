@@ -1,6 +1,6 @@
 # Retro Game: implementation status
 
-Checked on 29 December 2026, app version 2.5.0 (build 12), commit `c10d316` plus the changes that aren't published yet (see *Waiting to be published*). What comes next: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
+Checked on 29 December 2026, app version 2.5.1 (build 13), published on GitHub with pull request 9 (see [What is where](#what-is-where)). What comes next: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
 
 This file says what really exists, what is half done and what doesn't exist. Nothing is listed as finished because it was once talked about: every line under A was run. **Update it whenever something here changes.**
 
@@ -200,13 +200,17 @@ Searched for in the whole code and not found. "Recommended" is the developer's o
 
 ---
 
-## Waiting to be published
+## Waiting to ## What is where
 
-**The online server is still the one of version 2.4.0.** The app 2.5.0 works with it, but what needs the new server isn't there yet: messages, table talk, signed-in phones, rankings, and the new rules and figures in *online* rooms. On one phone and against computers everything is new already.
+| | Version | Since |
+|---|---|---|
+| Code on GitHub | 2.5.1 | 29 December 2026, pull request 9 |
+| Server on Render | 2.5.1 | 29 December 2026 |
+| Newest APK | 2.5.0, all five games | 29 December 2026 |
+| Store versions | not built yet | – |
 
-Tested and on this Mac only: short tokens and the list of signed-in phones, messages and table talk, the new start of a round in Ace, the 0 in Cricket Cards and the corrected figures, ratings, rankings, levels and achievements, matches that survive a crash, a database that is left alone when nobody plays, the pages for updates and repairs, clearer texts in the sign-in boxes, stars and red lines for required fields, more room for *Create account*, and the page that leads back into the app after a new password (`/auth/done`).
-
-## Noticed on the way
+The APK 2.5.0 has everything but the terms of use and what is for iPhones. Apps from 2.0.0 on work with the server.
+ the way
 
 - `npm audit`: the server's packages have no known hole. In the app's packages it reports 10 (2 high). `node-forge` and `minimatch` belong to the tools that build the app. `css-what` and `domutils` come with `react-native-svg` for a function that the app doesn't use. Worth renewing with the next build.
 - In Raja Rani in Tamil, the short message "your card has changed" lies over the row of roles for a moment.

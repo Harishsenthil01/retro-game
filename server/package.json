@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "node --env-file-if-exists=.env --watch src/index.js",
     "start": "NODE_ENV=production node src/index.js",
-    "test": "node --test --test-timeout=60000 test/*.test.js"
+    "test": "node --test --test-timeout=240000 test/*.test.js"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.3",

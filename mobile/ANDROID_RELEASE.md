@@ -4,7 +4,7 @@ One APK, shared with everyone. Each phone runs it on its own: no Mac, no develop
 
 > **The newest APK is `retro-game-2.5.0.apk`,** in the project folder, built on 29 December 2026 ([what changed](#6-what-changed)). The code has gone on since: it is 2.5.1 now, which hasn't been built yet. It is signed with the same key as before and installs over 2.3.0, 2.2.0, 2.1.0 and 2.0.0. **Everybody who wants to talk needs 2.3.0 or newer, and for friends, links and pictures 2.4.0.** There is no APK of 2.1.1.
 >
-> **The new server is online since 27 December 2026.** It works with the older APKs too. Everything that is decided on the server, such as the rules in rooms, is already new for them; the new screens come with the APK.
+> **The server online has version 2.5.1 since 29 December 2026.** It works with the older APKs too. Everything that is decided on the server, such as the rules in rooms, is already new for them; the new screens come with the APK.
 >
 > `retro-game-2.3.0.apk` is the one before it. `retro-game-2.0.0.apk` was the first with this name, with the first four games, and `raja-rani-1.2.0.apk` before that, with Raja Rani only.
 
@@ -124,7 +124,7 @@ Reading and writing goes through `src/db/repo.js`. In a browser, `repo.web.js` d
 
 ### 2.5.1 (not built yet)
 
-Made ready for both stores on 29 December 2026: terms of use, no insults as names, *Sign in with Apple* on iPhones, and a version without WWE and Cricket Cards (`npm run aab:store`, [STORES.md](STORES.md)). Checked in the browser and on the server, 923 tests. **No APK or bundle of it has been made, so nothing of it has run on a phone or the emulator.** For the new names and the terms the server has to be put online too.
+Made ready for both stores on 29 December 2026: terms of use, no insults as names, *Sign in with Apple* on iPhones, and a version without WWE and Cricket Cards (`npm run aab:store`, [STORES.md](STORES.md)). Checked in the browser and on the server, 923 tests. **No APK or bundle of it has been made, so nothing of it has run on a phone or the emulator.** The server with it is online.
 
 ### 2.5.0 (29 December 2026)
 
